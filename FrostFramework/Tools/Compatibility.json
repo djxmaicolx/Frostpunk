@@ -1,0 +1,10 @@
+{
+  "game_version": "1.6.1",
+  "platform": "macOS x86_64",
+  "files": {
+    "Contents/MacOS/Frostpunk": "e3c9d56e44c9452cc42f6d5a93600eeec230ec9de3dd6dd17ea514ab10a86c95",
+    "Contents/Info.plist": "0fac98686a123394e994e34427b853e7f64925cd411ff267df50d5da35330bbb",
+    "Contents/Resources/common.idx": "ab525e3d02bd8bbff5dbc0d77cdbea76f797f6319aba81250e6311bf6f884f9a",
+    "Contents/Resources/common.dat": "9fee9c207407c1d74e3c11bae7db49912030eabda76a12340f20e311ac05d743"
+  }
+}

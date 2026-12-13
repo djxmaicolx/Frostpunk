@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "version": "FrostFramework-AppEntry-r4.3",
+  "files": {
+    "DeveloperR2.json": {
+      "sha256": "ffc60f3f10debc79859a43384529eb9da52a8c6dd664a18824035a53fc15838b",
+      "bytes": 3766,
+      "mode": 420
+    },
+    "FrostAppEntry": {
+      "sha256": "c5a3f7ded952a1bec874139877ac9ee9a6db663dd96edeeb085a707961b463eb",
+      "bytes": 100688,
+      "mode": 493
+    },
+    "Native/AppEntry.c": {
+      "sha256": "b396b0cde167c91e3cf498bd8af1e4904e5404244fb9f69db52d97d1de286cef",
+      "bytes": 14205,
+      "mode": 420
+    },
+    "Native/AutoMenu.m": {
+      "sha256": "276ffa03cddc945972dcccc1a2bb19b620e1acad21b7cbe5781da09b874864a7",
+      "bytes": 6588,
+      "mode": 420
+    },
+    "Native/InputOwnership.h": {
+      "sha256": "1b3cf41b94816712327bac1c00e0a0f38db9b34312b37edd4c702764563f98ef",
+      "bytes": 773,
+      "mode": 420
+    },
+    "Native/Interface.m": {
+      "sha256": "074483a9a697c5919dcccfaeebee2daad80763aa6b186b12513bc971f4c4785f",
+      "bytes": 14631,
+      "mode": 420
+    },
+    "Native/JosefinSans-OFL.txt": {
+      "sha256": "aee5a4081e8a52f80428b30f178b719d115f18dad3e1fa15a986163e1078a85b",
+      "bytes": 4449,
+      "mode": 420
+    },
+    "Native/JosefinSans.ttf": {
+      "sha256": "9255abdb5f393bc51e101abbd07a716a977fd3e15472b1b84b260f426a342bfd",
+      "bytes": 118588,
+      "mode": 420
+    },
+    "Native/MenuGate.h": {
+      "sha256": "75cb01214065de5ca20ae18a608cf0de0f9f9a7e6e444bfb24ca91d7eceab2ef",
+      "bytes": 3035,
+      "mode": 420
+    },
+    "Native/ModAPI.h": {
+      "sha256": "6c8d76cfc64b117f2f9e1a28390b9b62d215175aae0aa307373ed1deeaaf7f1f",
+      "bytes": 769,
+      "mode": 420
+    },
+    "Native/ModLoader.m": {
+      "sha256": "ac5bb06922381f6355abe90127678517b8a571ca23c8ebc0426caf78f0d8d143",
+      "bytes": 5109,
+      "mode": 420
+    },
+    "Native/ObjectReader.h": {
+      "sha256": "6c15f843c4d27b6ecaf7df9b01ec2a89782d8c61574bf2ec38f8f73b3bb4a759",
+      "bytes": 945,
+      "mode": 420
+    },
+    "Native/RegisterApp.c": {
+      "sha256": "d24a6c9db09a927275d35d9fa30c4a2bf8e5d39ea14548bcd666879ce011bed6",
+      "bytes": 1993,
+      "mode": 420
+    },
+    "Native/SceneGate.h": {
+      "sha256": "8f92252db31918bbc3d2fd3a47ca32c12551596c9685c3200d2a4f90717ffbf9",
+      "bytes": 3860,
+      "mode": 420
+    },
+    "RegisterApp": {
+      "sha256": "5b208fe69ef8bc8fe4c9a233ad5a38031fd46fcc7c2c9582821b2d11d8574227",
+      "bytes": 83424,
+      "mode": 493
+    },
+    "auto_start.py": {
+      "sha256": "cbdf2c791d0971960575245d5bef66effd79243f7258148718c59ac9fa0862f0",
+      "bytes": 16400,
+      "mode": 420
+    },
+    "entry_host.py": {
+      "sha256": "a85b379f5f3a54d7d1ea00a0f3f626cd3f9553132cf0cb302a1bb8cb8fead86a",
+      "bytes": 14470,
+      "mode": 420
+    },
+    "integration.py": {
+      "sha256": "95286d7c96768ace1bb77c87f4841e4f87ab937644101593c61a3ad83cc39e1a",
+      "bytes": 13183,
+      "mode": 420
+    },
+    "macho_integrity.py": {
+      "sha256": "e912ac18ce98580916e3dad09fb718611c336aa3e6c8237108c4d2c5c5538e03",
+      "bytes": 3924,
+      "mode": 420
+    },
+    "manage.py": {
+      "sha256": "12ab38f117815a16afcb091a9980ef9e5c8dc62319331b16ddd9a95ad74caf5c",
+      "bytes": 35177,
+      "mode": 420
+    },
+    "mods.py": {
+      "sha256": "0c55e367da74f5242d71477925b42b7bd4d80aa7fd758887a74fdf3fac865fc6",
+      "bytes": 4201,
+      "mode": 420
+    },
+    "presentation.py": {
+      "sha256": "bad6b56afd6b9bdcdbf7f8d15a20bdf87d8988ce450a3dbafb8fdcb7b2b5e459",
+      "bytes": 1105,
+      "mode": 420
+    },
+    "universal_log.py": {
+      "sha256": "3bb41355a737097f275dc5ceb6cc55dab02e09d773ebb8814f5c272a0c60d32c",
+      "bytes": 11531,
+      "mode": 420
+    }
+  }
+}

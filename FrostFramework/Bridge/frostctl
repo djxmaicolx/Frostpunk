@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+
+import sys
+import os
+import re
+import uuid
+import time
+import fcntl
+import runpy
+import tempfile
+import subprocess
+
+from pathlib import Path
+
+BR = Path(__file__).resolve().parent
+REQUEST = BR / "request.lua"
+SESSION_FILE = BR / "session.lua"
+
+FP = str(BR.parent.parent / "Frostpunk.app/Contents/MacOS/Frostpunk")
+
+
+core = runpy.run_path(str(BR / "frostcmd"))
+
+read_log = core["read_log"]
+get_session = core["get_session"]
+get_response = core["get_response"]
+publish_signal = core["publish_signal"]
+reconcile_signal = core["reconcile_signal"]
+
+
+def game_processes():
+    result = subprocess.run(
+        ["pgrep", "-x", "Frostpunk"],
+        capture_output=True,
+        text=True
+    )
+
+    processes = []
+
+    for pid in result.stdout.split():
+        command = subprocess.run(
+            ["ps", "-ww", "-p", pid, "-o", "command="],
+            capture_output=True,
+            text=True
+        ).stdout.strip()
+
+        if command == FP or command.startswith(FP + " "):
+            processes.append(pid)
+
+    return processes
+
+
+def atomic_write(path, content):
+    fd, tmp = tempfile.mkstemp(
+        prefix=path.name + ".", dir=BR
+    )
+
+    try:
+        with os.fdopen(fd, "w") as file:
+            file.write(content)
+            file.flush()
+            os.fsync(file.fileno())
+
+        os.replace(tmp, path)
+
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def status():
+    processes = game_processes()
+    session = get_session()
+    lines = read_log()
+
+    print("FrostCTL v0.1.2")
+    print("==============================")
+    print("Game:", "RUNNING" if processes else "NOT FOUND")
+    print("PID:", ", ".join(processes) or "-")
+    print("Session:", session)
+
+    if f"[FFBRIDGE] STOPPED {session}" in lines:
+        print("Bridge: STOPPED (log)")
+
+    elif f"[FFBRIDGE] READY {session}" in lines:
+        print("Bridge: READY (log)")
+
+    else:
+        print("Bridge: NOT INITIALIZED (log)")
+
+    print("Live connection: not tested")
+    print("==============================")
+
+    return 0
+
+
+def logs():
+    lines = [
+        line for line in read_log()
+        if line.startswith("[FFBRIDGE]")
+    ]
+
+    for line in lines[-30:]:
+        print(line)
+
+    return 0
+
+
+def stop():
+    session = get_session()
+    lines = read_log()
+
+    if len(game_processes()) != 1:
+        raise RuntimeError("Expected one modding game process")
+
+    if f"[FFBRIDGE] STOPPED {session}" in lines:
+        print("Bridge already stopped")
+        return 0
+
+    if f"[FFBRIDGE] READY {session}" not in lines:
+        raise RuntimeError("Session not ready")
+
+    reconcile_signal(session, lines)
+
+    core["prepare_request"](session, lines)
+
+    request_id = str(uuid.uuid4()).upper()
+
+    payload = (
+        "FFBridgeV01Request = {\n"
+        f'    session = "{session}",\n'
+        f'    id = "{request_id}",\n'
+        '    action = "stop"\n'
+        "}\n"
+    )
+
+    atomic_write(REQUEST, payload)
+    publish_signal(session, request_id)
+
+    print("STOP request:", request_id)
+
+    deadline = time.monotonic() + 20
+
+    while time.monotonic() < deadline:
+        lines = read_log()
+        response = get_response(
+            lines, session, request_id
+        )
+
+        if response is not None:
+            if response[0] != 0:
+                raise RuntimeError("Stop request failed")
+
+            if f"[FFBRIDGE] STOPPED {session}" in lines:
+                reconcile_signal(session, lines)
+                print("Bridge: STOPPED")
+                return 0
+
+        time.sleep(0.25)
+
+    raise RuntimeError("Stop timeout; status unknown")
+
+
+def main():
+    transport = core["native_module"]()
+    explicit, args = transport["parse_cli"](sys.argv[1:])
+    if len(args) != 1:
+        print("Usage: frostctl [--native-descriptor PATH] status|logs|hello|stop")
+        return 2
+
+    command = args[0]
+    if command not in {"status", "logs", "hello", "stop"}:
+        print("Unknown command:", command)
+        return 2
+    descriptor = transport["select_descriptor"](BR, explicit)
+    if descriptor is not None:
+        return transport["main_native"](core["main"].__globals__, descriptor, command)
+    if command == "hello":
+        print("hello requires the native transport descriptor")
+        return 2
+
+    if command == "status":
+        return status()
+
+    if command == "logs":
+        return logs()
+
+    if command != "stop":
+        print("Unknown command:", command)
+        return 2
+
+    if (BR / ".frostcmd.lock").is_symlink():
+        raise RuntimeError("Unsafe Bridge lock")
+    with (BR / ".frostcmd.lock").open("a") as lock:
+        try:
+            fcntl.flock(
+                lock,
+                fcntl.LOCK_EX | fcntl.LOCK_NB
+            )
+        except BlockingIOError:
+            raise RuntimeError("Another bridge client is running")
+
+        if command == "stop":
+            return stop()
+
+        return 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+        print("[frostctl] ERROR:", error)
+        sys.exit(2)

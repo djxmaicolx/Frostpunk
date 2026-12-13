@@ -1,0 +1,4 @@
+Josefin Sans · The Josefin Sans Project Authors · SIL OFL 1.1 in Developer/AppEntry/Native/JosefinSans-OFL.txt
+Apple dyld-interposing.h · APSL 2.0 and original notice in Developer/AutoDevConsole/Native/Vendor
+https://github.com/apple-oss-distributions/dyld/blob/main/include/mach-o/dyld-interposing.h
+SDL2 links against the game library.

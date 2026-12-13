@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "kind": "DEVELOPER_DEVCONSOLE",
+  "version": "FrostFramework-Developer-r2",
+  "files": {
+    "BackendReference.json": {
+      "sha256": "74b76437d6edb267db4897aaec5461684b8d7388f1ef4512c30b97f73b32b1b3",
+      "bytes": 1485,
+      "mode": 420
+    },
+    "Native/AutoDevConsole.m": {
+      "sha256": "c3f288e66dbe1e5e03568c6c1de4c209836dd56f9d505e30d6cd0a68a2f79b8b",
+      "bytes": 47608,
+      "mode": 420
+    },
+    "Native/Vendor/APPLE_LICENSE": {
+      "sha256": "e5881019d8766c1e88a5fe1dbca4ba40c78011d41fcb18f6e9f50df60182685b",
+      "bytes": 19829,
+      "mode": 420
+    },
+    "Native/Vendor/dyld-interposing.h": {
+      "sha256": "763eeb269c19216b7963345567b9d20ca6591c73249571019a8763f8fcdc0e71",
+      "bytes": 2368,
+      "mode": 420
+    },
+    "Support/InstallSupport.py": {
+      "sha256": "583f9b2c99f81cb076143f98f88e0d7ef2664534a96d71a5cad3056812e14b34",
+      "bytes": 17985,
+      "mode": 420
+    },
+    "Support/NativeBaseline.json": {
+      "sha256": "67516c4e86dd10d3411ed8da13c3daa72e46bea59f593fa5e07874f76e8f55a6",
+      "bytes": 1105,
+      "mode": 420
+    },
+    "Support/ReadOnlyCollector.py": {
+      "sha256": "2013ce4b2a6bc44504cd6e6d7461aa3989bef0c5080a76744f868acc86f8aaf0",
+      "bytes": 17438,
+      "mode": 420
+    },
+    "Support/SessionSupport.py": {
+      "sha256": "1e721e853bb7e1b52e245b4a9621e2dc8936f66bc81dca19dff9cac9ca9bca95",
+      "bytes": 22131,
+      "mode": 420
+    },
+    "Support/TerminalInput.py": {
+      "sha256": "87ca51bf660be505a6d5cdd93af8bab42641653ac16b15cfccb0cf51fb5e6785",
+      "bytes": 22982,
+      "mode": 420
+    },
+    "Support/frostconfig.py": {
+      "sha256": "868a8b858bcce2308e755153c5a4895e6b8239655ed9476246fb1d889c8c35d7",
+      "bytes": 3321,
+      "mode": 420
+    },
+    "activation.py": {
+      "sha256": "813c37c992dfc8ded4b072766a5620275bc185243c5e604cfcd44ca4e7714df3",
+      "bytes": 19787,
+      "mode": 420
+    },
+    "developer.py": {
+      "sha256": "19cd238fc20b75f36ff1664597cc067361fbd8e9c75919102468d515a39ed295",
+      "bytes": 26627,
+      "mode": 420
+    }
+  }
+}

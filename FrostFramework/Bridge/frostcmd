@@ -1,0 +1,403 @@
+#!/usr/bin/env python3
+
+import sys
+import subprocess
+import json
+import os
+import re
+import uuid
+import time
+import html
+import fcntl
+import tempfile
+import datetime
+import runpy
+
+from pathlib import Path
+
+BR = Path(__file__).resolve().parent
+LOG = Path.home() / "Library/Application Support/11bitstudios/Frostpunk/ConsoleOutput.html"
+REQUEST = BR / "request.lua"
+
+TIMEOUT = 20
+
+
+def parse_log(raw):
+    raw = re.sub(r"<br\s*/?>", "\n", raw, flags=re.I)
+    raw = re.sub(
+        r"</?(?:html|head|body|title|meta|font|span|div|p|pre|b|i|u|strong|em|a)(?:\s+[^<>]*?)?\s*/?>",
+        "",
+        raw,
+        flags=re.I
+    )
+
+    raw = re.sub(
+        r"(?m)^[ \t]*<!--[ \t]*\d+[ \t]+\d+[ \t]*-->",
+        "",
+        raw
+    )
+    raw = html.unescape(raw)
+
+    return [
+        re.sub(
+            r"^\[f:\d+\](?:\[Day[ \t]+\d+,[ \t]*\d{1,2}:\d{2}\])?[ \t]*",
+            "",
+            line.strip()
+        )
+        for line in raw.splitlines()
+    ]
+
+
+
+C_ENV = dict(os.environ, LC_ALL="C", LANG="C")
+FP = str(BR.parent.parent / "Frostpunk.app/Contents/MacOS/Frostpunk")
+_LIVE_SESSION = None
+
+
+def live_identity():
+    if (LOG.parent / "FrostFramework").resolve() != BR.parent:
+        raise RuntimeError("VFS does not point to this framework")
+    p = subprocess.run(["/usr/bin/pgrep", "-x", "Frostpunk"],
+                       capture_output=True, text=True, timeout=5)
+    ids = p.stdout.split()
+    if p.returncode != 0 or len(ids) != 1 or not ids[0].isdigit():
+        raise RuntimeError("Expected exactly one Frostpunk process")
+    pid = ids[0]
+    def ps(field):
+        q = subprocess.run(["/bin/ps", "-ww", "-p", pid, "-o", field + "="],
+                           capture_output=True, text=True, env=C_ENV, timeout=5)
+        if q.returncode or not q.stdout.strip():
+            raise RuntimeError("Game process disappeared")
+        return q.stdout.strip()
+    identity = ps("lstart")
+    command = ps("command")
+    if command not in (FP, FP + " -devconsole", FP + " -console"):
+        raise RuntimeError("Unexpected game executable or arguments")
+    if ps("lstart") != identity:
+        raise RuntimeError("Process identity changed")
+    return pid, identity
+
+
+def parse_start(identity):
+
+    fields = identity.split()
+    months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    try:
+        _, month, day, clock, year = fields
+        hour, minute, second = map(int, clock.split(":"))
+        return datetime.datetime(int(year), months.index(month)+1, int(day),
+                                 hour, minute, second)
+    except (ValueError, IndexError) as e:
+        raise RuntimeError("Unrecognised process start time") from e
+
+
+def validate_log(lines, started, mtime):
+    headers = [x.removeprefix("Current time: ") for x in lines
+               if x.startswith("Current time: ")]
+    if len(headers) != 1:
+        raise RuntimeError("Missing or ambiguous log start time")
+    try:
+        begin = datetime.datetime.strptime(headers[0], "%d/%m/%Y %H:%M:%S")
+    except ValueError as e:
+        raise RuntimeError("Unrecognised log start time") from e
+    if not 0 <= (begin - started).total_seconds() <= 120 or mtime < started.timestamp():
+        raise RuntimeError("Log does not match process start time")
+    ready = {x.split()[-1] for x in lines
+             if re.fullmatch(r"\[FFBRIDGE\] READY [A-F0-9-]{36}", x)}
+    if len(ready) != 1:
+        raise RuntimeError("Missing or ambiguous Bridge session")
+    session = next(iter(ready))
+    try:
+        if str(uuid.UUID(session)).upper() != session:
+            raise ValueError()
+    except ValueError as e:
+        raise RuntimeError("Invalid Bridge GUID") from e
+    return session
+
+
+def read_log():
+    global _LIVE_SESSION
+    identity = live_identity()
+    started = parse_start(identity[1])
+    if not LOG.is_file() or LOG.is_symlink():
+        raise RuntimeError("No valid ConsoleOutput.html")
+    fd = os.open(LOG, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as file:
+        st = os.fstat(file.fileno())
+        lines = parse_log(file.read())
+    current = LOG.stat()
+    if (st.st_dev, st.st_ino) != (current.st_dev, current.st_ino):
+        raise RuntimeError("Log replaced during read")
+    if live_identity() != identity:
+        raise RuntimeError("Game changed during log read")
+    session = validate_log(lines, started, current.st_mtime)
+    key = (*identity, session)
+    if _LIVE_SESSION is not None and _LIVE_SESSION != key:
+        raise RuntimeError("Bridge session changed during client operation")
+    _LIVE_SESSION = key
+    return lines
+
+
+def get_session():
+    ready={x.split()[-1] for x in read_log() if re.fullmatch(r'\[FFBRIDGE\] READY [A-F0-9-]{36}',x)}
+    if len(ready)!=1: raise RuntimeError('Ambiguous Bridge session')
+    session=next(iter(ready))
+    if str(uuid.UUID(session)).upper()!=session: raise RuntimeError('Invalid Bridge GUID')
+    return session
+
+def get_response(lines, session, request_id):
+    begin = f"[FFBRIDGE] BEGIN {session} {request_id}"
+    ack = f"[FFBRIDGE] ACK {session} {request_id}"
+    error = f"[FFBRIDGE] ERROR {session} {request_id}"
+
+    started = False
+    output = []
+
+    for line in lines:
+        if line == begin:
+            started = True
+            output = []
+            continue
+
+        if not started:
+            continue
+
+        if line == ack:
+            return 0, output
+
+        if line == error or line.startswith(error + " "):
+            output.append(line)
+            return 1, output
+
+        if line:
+            output.append(line)
+
+    return None
+
+
+def lua_string(value):
+    return '"' + "".join(
+        "\\%03d" % byte
+        for byte in value.encode("utf-8")
+    ) + '"'
+
+
+def write_request(session, request_id, code):
+    payload = (
+        "FFBridgeV01Request = {\n"
+        f'    session = "{session}",\n'
+        f'    id = "{request_id}",\n'
+        f"    code = {lua_string(code)}\n"
+        "}\n"
+    )
+
+    fd, tmp = tempfile.mkstemp(
+        prefix="request.", dir=BR
+    )
+
+    try:
+        with os.fdopen(fd, "w") as file:
+            file.write(payload)
+            file.flush()
+            os.fsync(file.fileno())
+
+        os.replace(tmp, REQUEST)
+
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+
+FLAG = BR / "pending.flag"
+
+
+def publish_signal(session, request_id):
+    if os.path.lexists(FLAG):
+        raise RuntimeError("Pending signal already exists")
+
+    fd, tmp = tempfile.mkstemp(
+        prefix="pending.", dir=BR
+    )
+
+    try:
+        with os.fdopen(fd, "w") as file:
+            file.write(f"{session} {request_id}\n")
+            file.flush()
+            os.fsync(file.fileno())
+
+        os.replace(tmp, FLAG)
+
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def reconcile_signal(session, lines):
+    if not os.path.lexists(FLAG):
+        return
+
+    if FLAG.is_symlink() or not FLAG.is_file():
+        raise RuntimeError("Invalid pending signal")
+
+    parts = FLAG.read_text().split()
+
+    if len(parts) != 2 or parts[0] != session:
+        raise RuntimeError("Signal session mismatch")
+
+    request_id = parts[1]
+    if REQUEST.is_symlink() or not REQUEST.is_file():
+        raise RuntimeError("Invalid pending request path")
+    previous = REQUEST.read_text()
+
+    request_match = re.search(
+        r'\bid\s*=\s*"([A-Fa-f0-9-]+)"',
+        previous
+    )
+
+    session_match = re.search(
+        r'\bsession\s*=\s*"([A-Fa-f0-9-]+)"',
+        previous
+    )
+
+    if (
+        not request_match
+        or request_match.group(1) != request_id
+        or not session_match
+        or session_match.group(1) != session
+    ):
+        raise RuntimeError("Signal/request mismatch")
+
+    if get_response(lines, session, request_id) is None:
+        raise RuntimeError("Pending request unresolved")
+
+    FLAG.unlink()
+
+
+def prepare_request(session, lines):
+
+    if os.path.lexists(FLAG):
+        raise RuntimeError("Pending request unresolved; refusing rollover")
+    if not os.path.lexists(REQUEST):
+        with REQUEST.open("x") as f:
+            f.write("-- Waiting for request\n")
+        return
+    if REQUEST.is_symlink() or not REQUEST.is_file():
+        raise RuntimeError("Invalid request path")
+    previous = REQUEST.read_text()
+    if previous.strip() == "-- Waiting for request":
+        return
+    old = re.fullmatch(
+        r'FFBridgeV01Request = \{\n    session = "([A-F0-9-]{36})",\n'
+        r'    id = "([A-F0-9-]{36})",\n'
+        r'(?:    code = "(?:\\[0-9]{3})*"|    action = "stop")\n\}\n',
+        previous)
+    if not old:
+        raise RuntimeError("Unknown request contents; preserve for inspection")
+    old_session, old_id = old.groups()
+    try:
+        if any(str(uuid.UUID(x)).upper() != x for x in old.groups()):
+            raise ValueError()
+    except ValueError as e:
+        raise RuntimeError("Invalid previous request identity") from e
+    if old_session == session:
+        if get_response(lines, session, old_id) is None:
+            raise RuntimeError("Previous request unresolved")
+        return
+
+    if os.path.lexists(FLAG) or REQUEST.read_text()!=previous:
+        raise RuntimeError("Mailbox changed during rollover")
+    sys.path.insert(0,str(BR.parent/'Developer/AppEntry'))
+    import universal_log
+    universal_log.append(BR.parent,'Bridge','Previous request '+old_id+' cleared without replay · session '+old_session)
+
+
+def native_module():
+
+    return runpy.run_path(str(Path(__file__).resolve().parent / "frosttransport.py"))
+
+
+def main():
+    transport = native_module()
+    explicit, args = transport["parse_cli"](sys.argv[1:])
+    if len(args) != 1:
+        print("Usage: frostcmd [--native-descriptor PATH] 'Lua code'")
+        return 2
+    descriptor = transport["select_descriptor"](BR, explicit)
+    if descriptor is not None:
+        return transport["main_native"](globals(), descriptor, "code", args[0])
+
+    if (BR / ".frostcmd.lock").is_symlink():
+        raise RuntimeError("Unsafe Bridge lock")
+    with (BR / ".frostcmd.lock").open("a") as lock:
+        try:
+            fcntl.flock(
+                lock,
+                fcntl.LOCK_EX | fcntl.LOCK_NB
+            )
+        except BlockingIOError:
+            print("ERROR: Another frostcmd is running")
+            return 2
+
+        session = get_session()
+        lines = read_log()
+
+        if f"[FFBRIDGE] READY {session}" not in lines:
+            print("ERROR: FrostBridge session not found")
+            return 2
+
+        if f"[FFBRIDGE] STOPPED {session}" in lines:
+            print("ERROR: FrostBridge has stopped")
+            return 2
+
+        reconcile_signal(session, lines)
+
+        prepare_request(session, lines)
+
+        request_id = str(uuid.uuid4()).upper()
+
+        write_request(
+            session,
+            request_id,
+            args[0]
+        )
+
+        publish_signal(session, request_id)
+
+        print(f"[frostcmd] Request: {request_id}")
+
+        deadline = time.monotonic() + TIMEOUT
+
+        while time.monotonic() < deadline:
+            lines = read_log()
+
+            response = get_response(
+                lines, session, request_id
+            )
+
+            if response is not None:
+                status, output = response
+
+                reconcile_signal(session, lines)
+
+                for line in output:
+                    print(line)
+
+                if status == 0:
+                    print("[frostcmd] OK")
+
+                return status
+
+            time.sleep(0.25)
+
+        print("[frostcmd] TIMEOUT")
+        print("Request may still execute. Do not retry blindly.")
+        return 3
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+        print(f"[frostcmd] ERROR: {error}")
+        sys.exit(2)

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "kind": "WINDOW_OBSERVER_BASELINE",
+  "game_path": ".",
+  "game_uuid": "381A9DB7-5849-39B1-85BC-208861544E41",
+  "protected": {
+    "Contents/MacOS/Frostpunk": "e3c9d56e44c9452cc42f6d5a93600eeec230ec9de3dd6dd17ea514ab10a86c95",
+    "Contents/Info.plist": "0fac98686a123394e994e34427b853e7f64925cd411ff267df50d5da35330bbb",
+    "Contents/Resources/common.dat": "9fee9c207407c1d74e3c11bae7db49912030eabda76a12340f20e311ac05d743",
+    "Contents/Resources/common.idx": "ab525e3d02bd8bbff5dbc0d77cdbea76f797f6319aba81250e6311bf6f884f9a"
+  },
+  "sdl_relative": "Contents/Frameworks/SDL2.framework/Versions/A/SDL2",
+  "sdl_sha256": "ca51ba37958b4ce049caa47543628e52ee5b8d57292ec768112e9a7fb63cf23f",
+  "sdl_uuid": "A2FF9A95-FCC7-35A8-A5C1-AC59BA88950C",
+  "sdl_bundle_version": "2.0.12",
+  "sdl_version_scope": "bundle metadata only; runtime version checked by native observer",
+  "support_sources": {
+    "ReadOnlyCollector.py": "d3d944477a6e02e8cbb1853383cfd8a0d4dc61152fffaa314b8158adf2a48bb0",
+    "frostconfig.py": "e2a853cabb8a50c397bdced029b9f3b2de17c67ced524987e9a1e41e6b1b8142"
+  }
+}
