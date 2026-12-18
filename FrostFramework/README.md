@@ -12,6 +12,8 @@ python3 -B FrostFramework/check.py
 
 This compares the framework sources with the release archive, checks package and mod hashes, validates UI declarations and confirms the five-wood preset and conflict handling. It does not install or launch the game.
 
+Run the [preset tests](../sdk/test_plans.py) with `python3 -B -m unittest discover -s sdk`. They cover conflicts, disabled entries, duplicate keys, incompatible profiles, size limits and safe output.
+
 ## Make a balance mod
 
 1. Read the [Lua implementation](Core/Content.lua) and [tent example](../examples/Tent.lua). FrostBuildings and FrostEconomy share the same proposal ledger.
@@ -25,6 +27,8 @@ python3 -B sdk/export.py --luajit "$LUAJIT_LIB" \
 
 3. Check each value and enable only the intended changes. The [preset loader](Developer/AppEntry/gameplay_resources.py) checks field ownership and base values. Two enabled owners editing the same field trigger a conflict.
 4. Follow [installation and removal](../docs/install.md) with the game closed. Use a disposable city.
+
+Already have a JSON preset? [Check it or merge multiple files](../docs/gameplay.md#combine-presets) without LuaJIT. Try the [depot](../examples/Depot.lua) and [Cookhouse](../examples/Kitchen.lua) examples separately to isolate each change.
 
 ## Browse the components
 

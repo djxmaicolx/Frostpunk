@@ -8,6 +8,10 @@ Back up saves. Use a disposable city for testing. Download the [framework ZIP an
 
 Use a clean installation for this English preview. If an earlier framework is installed, quit Frostpunk and FrostShell and run that installation's `Uninstall.command`. Wait for successful restoration before moving its folder aside. Keep its backups. Never overlay this ZIP on another installation, including a different build labelled r4.21. Use the folder extracted from the downloaded ZIP. The [source tree](../FrostFramework/) contains only part of the runtime.
 
+### What about Update.command?
+
+The updater checks specific package fingerprints for r4.13 through r4.20. A matching version number alone cannot establish compatibility. For a supported update within the same distribution, leave the installed folder in place and run `Update.command` from the newly extracted package with the game and shell closed. Keep both folders if interrupted. Update each mod separately. When switching to this English preview, follow the clean installation steps above.
+
 ## Start the framework
 
 1. Launch the unmodified game once, reach the main menu and quit.

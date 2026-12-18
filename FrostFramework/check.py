@@ -12,6 +12,9 @@ import gameplay_resources as gameplay
 import mods
 import menu_templates
 
+sys.path.insert(0, str(ROOT / "sdk"))
+import export as sdk
+
 
 def require(ok, key):
     if not ok:
@@ -46,7 +49,13 @@ def main():
                 app = "FrostFramework/Developer/AppEntry/"
                 profile = json.loads(archive.read(app + "GameplayProfile.json"))
                 uuid = json.loads(archive.read(app + "DeveloperR2.json"))["baseline"]["game_uuid"]
-                plan = json.loads((ROOT / "examples/Gameplay.json").read_bytes())
+                example = ROOT / "examples/Gameplay.json"
+                plan = json.loads(example.read_bytes())
+                merged, _ = sdk.combine([example], profile)
+                require(not merged["mods"]["tent_test"]["enabled"], "merge must reset activation")
+                require(gameplay.select(merged, profile) == ({}, []), "inactive preset")
+                merged["mods"]["tent_test"]["enabled"] = True
+                require(merged == plan, "preset round trip")
                 fields, owners = gameplay.select(plan, profile)
                 field, = [v for group in fields.values() for v in group]
                 require(owners == ["tent_test"] and field[2:] == (10, 5), "tent price")
@@ -77,7 +86,7 @@ def main():
                 menu_templates.validate(spec["mainMenu"])
                 lua = (folder / "Lobby.lua").read_bytes().partition(b"\n")[2]
                 require(lua in library, "lobby source")
-    print("Source, package hashes, mod identities, UI, tent cost and conflict checks passed.")
+    print("Source, package hashes, mod identities, UI, preset round trip, tent cost and conflict checks passed.")
 
 
 if __name__ == "__main__":

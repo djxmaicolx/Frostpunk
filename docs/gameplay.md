@@ -41,4 +41,31 @@ The exporter checks the ZIP digest and uses its content registry and field profi
 
 Review the output, set the intended owner's `"enabled"` to `true` and copy the file as described above. Exported entries start disabled. The downloadable five-wood test is already enabled. Do not copy Lua files, ZIPs or a second preset folder into Mods. MANUAL mode skips gameplay presets.
 
+## Combine presets
+
+If you already have JSON files, you can check them together with Python 3.9+ from the repository root. The command reads the field profile from the verified English ZIP. It runs without LuaJIT, game files or a framework installation.
+
+```sh
+fw=downloads/FrostFramework-r4.21-macOS.zip
+python3 -B sdk/export.py --framework "$fw" --plans examples/Gameplay.json
+```
+
+The last two numbers on each line are the base value and proposed value. For the tent, expect `10 5`. Without `--output` the command only checks and prints changes.
+
+To try a merge, set `LUAJIT_LIB` as described above and run these commands from the same directory. The first two commands create separate presets. Skip them if you already have those files.
+
+```sh
+fw=downloads/FrostFramework-r4.21-macOS.zip
+python3 -B sdk/export.py --framework "$fw" --luajit "$LUAJIT_LIB" --output Depot.json examples/Depot.lua
+python3 -B sdk/export.py --framework "$fw" --luajit "$LUAJIT_LIB" --output Kitchen.json examples/Kitchen.lua
+python3 -B sdk/export.py --framework "$fw" --plans examples/Gameplay.json Depot.json Kitchen.json --output Combined.json
+python3 -B sdk/export.py --framework "$fw" --plans Combined.json
+```
+
+You should see one change per owner. The [depot](../examples/Depot.lua) doubles wood capacity from 300 to 600. The [Cookhouse](../examples/Kitchen.lua) makes 7 rations instead of 4 from the same 2 raw food. Both are offline examples. The tent price is the only one of these three effects confirmed in play.
+
+The checker tests **all entries together**, including disabled ones. It rejects duplicate owners, incompatible profiles and overlapping fields even when the proposed values agree. For example, combining Tent with WinterBalance will fail because both set the tent price. Choose one or edit the source and export again. Use up to 64 mod IDs and keep the JSON within 128 KiB.
+
+The merge leaves your inputs intact and refuses to overwrite an existing output. **Every merged entry starts disabled**, including the downloaded tent test. Review the values, enable just the entries you want and follow the [installation steps](#try-a-five-wood-tent) using your merged file renamed to `Gameplay.json`. To stop applying the changes, quit and move that file outside Mods before relaunching.
+
 [Research results](progress.md) · [Back to the project](../README.md)
