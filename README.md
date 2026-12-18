@@ -1,124 +1,41 @@
-# FrostFramework
+# Frostpunk modding for macOS
 
-**Modding framework for Frostpunk 1.6.1 on macOS**  
-**Version 0.1.0 · Stable**
+FrostFramework loads Lua components and native mods in the Steam edition of **Frostpunk 1.6.1 for macOS**. This repository also tracks what the project has learned about Liquid Engine and which changes have been tested in a running city.
 
-FrostFramework provides a shared foundation for mods and development tools in the original Frostpunk. It connects game startup, Lua scripting, native mod loading, an in-game status indicator and diagnostic logging.
+**A tent now costs five wood in the first gameplay test.** The menu showed 5 and placing one tent reduced the stockpile from 30 to 25. Dismantling the completed tent returned 4. [Reproduce the test](docs/gameplay.md) or [read the results and limitations](docs/progress.md).
 
-After installation, FrostFramework starts when you open `Frostpunk.app`. Gameplay mods are installed separately in the framework's `Mods` folder.
+## Choose a version
 
-[Nexus Mods](https://www.nexusmods.com/frostpunk/mods/18) · [Installation](#installation) · [Using mods](#using-mods) · [Developer reference](#developer-reference) · [Report an issue](https://github.com/djxmaicolx/FrostFramework/issues)
+| Channel | Get started | Scope |
+| --- | --- | --- |
+| Stable 0.1.0 · r4.3 | [Stable guide](docs/stable.md) · [Framework files](FrostFramework/) · [Nexus Mods](https://www.nexusmods.com/frostpunk/mods/18) | Automatic startup, Lua bridge, FrostShell, native loader and logs |
+| Development preview · r4.21 | [Installation and removal](docs/install.md) · [Packages](downloads/) | Gameplay presets, FrostUI v4, HUD composition and experimental mods |
 
-## Features
+Use **r4.21 in AUTO mode** for the packages below. Keep the stable and preview installations separate. The installer preserves the original application and prepares a locally signed working copy. Back up your saves. Use a new disposable city.
 
-- **Automatic startup** through `Frostpunk.app`.
-- **Lua integration** with FrostBridge and the FrostShell terminal connected to the active game session.
-- **In-game status indicator:** `FROST FRAMEWORK · READY` in the main menu and pause menu.
-- **Native mod loading** from individual folders inside `FrostFramework/Mods`.
-- **Compatibility and integrity checks** for the game, mod manifests, API versions, binary hashes and signatures.
-- **Shared diagnostic log** covering startup, Lua output, mod activity, scene changes and shutdown.
-- **Installation and removal tools** that preserve the original application and keep restoration records.
+## English preview downloads
 
-## Requirements
-
-| Component | Requirement |
+| Download | What to try |
 | --- | --- |
-| Game | Frostpunk 1.6.1, Steam edition for macOS |
-| Game architecture | x86_64; Rosetta is required on Apple silicon |
-| Storage | Game and framework on an APFS volume |
-| Tools | Apple Command Line Tools, including Clang and Python 3.9 or later |
-| Python path | The installer uses `/usr/bin/python3` |
-| Steam | Running when starting the game |
+| [FrostFramework r4.21](https://raw.githubusercontent.com/djxmaicolx/Frostpunk-macOS/main/downloads/FrostFramework-r4.21-macOS.zip) | [Install](docs/install.md) and check the READY indicator |
+| [Five-wood tent preset](https://raw.githubusercontent.com/djxmaicolx/Frostpunk-macOS/main/examples/Gameplay.json) | Place this single enabled file in `FrostFramework/Mods/`. [Test and remove](docs/gameplay.md) |
+| [FrostTrainer 1.3.1](https://raw.githubusercontent.com/djxmaicolx/Frostpunk-macOS/main/downloads/FrostTrainer-1.3.1-macOS.zip) | Change resources, Hope or Motivation, research and gathering from a city panel |
+| [FrostTrace 0.9.0](https://raw.githubusercontent.com/djxmaicolx/Frostpunk-macOS/main/downloads/FrostTrace-0.9.0-macOS.zip) | **Experimental recorder.** [Set up private local storage](docs/trace.md) before launch. Recording starts automatically |
+| [FrostMultiplayer 0.16.1](https://raw.githubusercontent.com/djxmaicolx/Frostpunk-macOS/main/downloads/FrostMultiplayer-0.16.1-alpha-macOS.zip) | **Experimental alpha.** [Test with a trusted peer](docs/multiplayer.md). Two local simulations can diverge |
 
-This release targets the native macOS game. Compatibility with other stores, game builds, Windows, Linux or CrossOver has not been established. The exact supported game identity is recorded in [Compatibility.json](FrostFramework/Tools/Compatibility.json).
+[SHA-256 checksums](downloads/SHA256SUMS) · [Report an issue](https://github.com/djxmaicolx/Frostpunk-macOS/issues)
 
-## Installation
+## Make a balance mod
 
-1. Open the original game once, reach the main menu, then quit.
-2. Extract the FrostFramework macOS distribution.
-3. Place the `FrostFramework` folder directly beside `Frostpunk.app`, in the same game directory.
-4. Open `FrostFramework/Install.command` and wait for confirmation.
-5. With Steam running, open `Frostpunk.app` normally.
-6. Terminal starts automatically. At the main menu, look for **FROST FRAMEWORK · READY**.
-
-The distribution enables automatic startup and FrostBridge. A manually entered `-devconsole` launch option is not required.
-
-### How installation handles the app
-
-The installer preserves the original application under `FrostFramework/Runtime/Developer/AppEntry/Transactions` and prepares a locally signed working copy with an adapted entry point. The installed application bundle therefore differs from the original.
-
-The working copy is locally signed and has not been notarized. macOS may request permission to open it. Keep the complete `FrostFramework` folder in place while the framework is installed.
-
-See the included [installation notes](FrostFramework/README.txt) for additional operational details.
-
-## FrostShell and logs
-
-FrostShell provides a terminal connected to the running game session. Enter Lua commands at its prompt or use its built-in commands:
-
-| Command | Action |
-| --- | --- |
-| `:help` | Show available commands |
-| `:quit` | Leave the shell while the game continues |
-
-The framework interface is in English. Mods manage their own language, and the game's language setting is preserved.
-
-The main log is:
-
-```text
-FrostFramework/Logs/FrostFramework.log
+```lua
+local B = FFCore.get("FrostBuildings")
+B.apply("tent_test", {B.modify("Tent", {construction={wood=5}})})
 ```
 
-It records launches, connection status, Lua messages, mod activity, scene changes, warnings and exits, retaining recent history.
+Use the [exporter](sdk/export.py) to turn a Lua batch into a numeric preset. Review and enable it before launch. [The authoring guide](docs/gameplay.md) explains how to avoid conflicts and try [FrostBuildings and FrostEconomy together](examples/WinterBalance.lua). The framework ZIP includes the Lua registry, native API headers, loader and startup tools. FrostAssets, FrostUI, FrostLaws, FrostTech and FrostScenarios also expose catalogs and preview operations. Custom laws, research trees and campaigns still need runtime integration.
 
-For detailed diagnostics, create an empty `FrostFramework/Logs/Diagnostics.flag` file before starting the game. Remove the flag to return to the standard single-log mode. Review logs for personal information before sharing them.
+## Research snapshot
 
-## Using mods
+**55% estimated overall progress** as of 18 December 2026. Recorded results include 30,844 indexed resources, 395 reconstructed configurations, 1,549 entity templates, 38 reconstructed scenes and 266 observed construction starts. [See all 17 estimates, measured counts and next experiments](docs/progress.md).
 
-1. Close Frostpunk.
-2. Place each compatible mod in its own folder inside `FrostFramework/Mods`.
-3. Check that `mod.json` and `mod.dylib` sit directly inside that mod folder. The folder name must match the manifest's `id`.
-4. Start the game to load the mod.
-
-To disable a mod, close the game and move its folder outside `Mods`. The change takes effect on the next launch.
-
-FrostFramework can run with no gameplay mods installed. Native mods run inside the game process and can change saved games; use a test city when trying a new mod.
-
-## Updating and uninstalling
-
-1. Close Frostpunk.
-2. Run `FrostFramework/Uninstall.command`.
-3. Wait for successful removal before moving, replacing or deleting the framework folder.
-
-Uninstall the framework before updating or verifying the game through Steam. To install a newer framework version, complete removal first, then follow the installation steps with the new distribution.
-
-If removal fails, keep the complete framework folder, including `Runtime`, so its restoration records remain available for recovery.
-
-## Developer reference
-
-The current native interface is **API v1 for city views**. Start with:
-
-- [Mod API contract](FrostFramework/Developer/AppEntry/Native/ModAPI.h)
-- [Native module loader](FrostFramework/Developer/AppEntry/Native/ModLoader.m)
-- [Mod discovery and validation](FrostFramework/Developer/AppEntry/mods.py)
-
-Mods must satisfy the framework's manifest, game identity, API and binary validation requirements. Mod loading occurs at startup; hot reload and dependency resolution are not implemented in this version.
-
-## Versioning
-
-**0.1.0** is the public stable version. **r4.3** identifies the underlying internal runtime revision and remains in component manifests and compatibility checks.
-
-## Support
-
-Report problems through [GitHub Issues](https://github.com/djxmaicolx/FrostFramework/issues). Include:
-
-- Your macOS version and Mac architecture.
-- The game version and store.
-- The framework version and installed mods.
-- Steps to reproduce the problem and the relevant error message.
-- A relevant excerpt from `FrostFramework.log`, with personal information removed.
-
-## Credits and notices
-
-FrostFramework is maintained by **DJxmaicolx**. It is an unofficial community project for Frostpunk by **11 bit studios**.
-
-Bundled third-party components retain their original licenses and notices, including Josefin Sans and Apple's dyld interposition header. See [Notices.txt](FrostFramework/Notices.txt) for the corresponding files and attribution.
+Current builds target macOS. Windows and Raspberry Pi work are future possibilities. The project is an unofficial community effort for Frostpunk by 11 bit studios. Obtain the game separately. Bundled components retain their [notices](FrostFramework/Notices.txt). Keep private captures, logs, contact lists and game files out of public issues.

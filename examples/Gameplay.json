@@ -1,0 +1,12 @@
+{
+  "mods": {
+    "tent_test": {
+      "changes": {
+        "6373a47b5aae7aad2d40767fbe2a88e2.construction.wood": 5
+      },
+      "enabled": true
+    }
+  },
+  "profile": "932c7dd828096d52088ca0b7ae5397bc396e00bd7a6cee53e94a955f9f7929c6",
+  "schema": "FrostGameplay/1"
+}
