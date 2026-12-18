@@ -4,6 +4,12 @@ FrostFramework loads Lua components and native mods in the Steam edition of **Fr
 
 **A tent now costs five wood in the first gameplay test.** The menu showed 5 and placing one tent reduced the stockpile from 30 to 25. Dismantling the completed tent returned 4. [Reproduce the test](docs/gameplay.md) or [read the results and limitations](docs/progress.md).
 
+## Current source · r4.21
+
+[Browse the r4.21 source](src/) · [FrostBuildings and FrostEconomy](src/FrostFramework/Core/Content.lua) · [Gameplay loader](src/FrostFramework/Developer/AppEntry/gameplay_resources.py) · [Mod sources](src/Mods/) · [SDK](sdk/)
+
+The top-level `FrostFramework/` directory retains the older stable r4.3 release. The `src/` directory contains the r4.21 Lua and Python modules and selected mod sources. Native builds are available through the English ZIPs below. See the [source guide](src/README.md) for the scope of this edition and a runnable preset example.
+
 ## Choose a version
 
 | Channel | Get started | Scope |

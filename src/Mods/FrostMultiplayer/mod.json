@@ -1,0 +1,54 @@
+{
+  "id": "FrostMultiplayer",
+  "version": "0.16.1",
+  "api": 1,
+  "game_uuid": "381A9DB7-5849-39B1-85BC-208861544E41",
+  "mainMenu": {
+    "schema": 6,
+    "board": true,
+    "frostUI": {
+      "version": 3,
+      "city": true,
+      "notices": {"HOME": "Could not open the selector. Press Create game again."},
+      "pages": {
+        "HOME": [
+          {"key": "create", "size": 274, "y": 283},
+          {"key": "join", "size": 274, "y": 320}
+        ]
+      }
+    },
+    "prefix": "FFMP",
+    "title": "MULTIPLAYER",
+    "pages": {
+      "MODES": {
+        "title": "MULTIPLAYER",
+        "choices": [
+          ["One City", "One generator", "One player builds housing while the other builds a cookhouse or workshop."],
+          ["Two Cities", "Allies in the ice", "Run separate cities. Trade food and wood to survive the winter."]
+        ]
+      },
+      "HOME": {
+        "title": "MULTIPLAYER GAME",
+        "choices": [
+          ["Create game", "As host", "Choose a scenario or Endless map and invite a friend."],
+          ["Join", "Play with a friend", "Check invitations or connect by ID or IP."]
+        ]
+      },
+      "GUEST": {
+        "title": "JOIN A GAME",
+        "choices": [
+          ["Invitations", "Inbox", "Accept a Steam invitation."],
+          ["My Friends", "Saved contacts", "Find the player who invited you."],
+          ["ID or IP", "Direct connection", "Enter a Steam ID or local IP address."]
+        ]
+      },
+      "HOST": {
+        "title": "INVITE TO GAME",
+        "choices": [
+          ["My Friends", "Invite by name", "Pick a contact to invite."],
+          ["ID or IP", "Direct connection", "Share your Steam ID or local IP address."]
+        ]
+      }
+    }
+  }
+}

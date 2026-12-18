@@ -1,0 +1,32 @@
+# Local build and editor artifacts
+/build/
+/build-*/
+.DS_Store
+._*
+__pycache__/
+*.py[cod]
+*.dSYM/
+.env
+.env.*
+
+# Local installations and session data
+/FrostFramework/Runtime/
+/FrostFramework/Logs/
+/FrostFramework/Mods/
+/FrostFramework/Repository/*
+!/FrostFramework/Repository/common_001.dat
+!/FrostFramework/Repository/common_001.idx
+CaptureRoot.txt
+Enabled.json
+ConsoleOutput.html
+*.log
+*.jsonl
+*.sav
+*.save
+*.crash
+*.ips
+*.dylib
+/FrostLibrary/
+/Recovery/
+/github.md
+/AGENTS.md
