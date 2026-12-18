@@ -37,7 +37,7 @@ def package(folder, game_uuid, pin=None):
     return spec, binary, record['sha256']
 
 
-def prepare(framework, output, reader, game_uuid):
+def prepare(framework, output, reader, game_uuid, menus=None):
     root = framework / 'Mods'
     plan, skipped = [], []
     errors = (OSError, RuntimeError, ValueError, RecursionError, subprocess.SubprocessError)
@@ -79,6 +79,21 @@ def prepare(framework, output, reader, game_uuid):
             api.require(slot < LIMIT, 'MOD_LIMIT_REACHED')
             spec, binary, _ = package(api.safe_path(root, name), game_uuid, pin)
             api.require(spec['id'] == name, 'MOD_ID_MISMATCH')
+            contributions=[]
+            if menus is not None and ('mainMenu' in spec or 'cityHUD' in spec):
+                import menu_templates
+                if 'mainMenu' in spec:
+                    menu_templates.validate(spec['mainMenu'])
+                    contributions.append(menu_templates.frost_ui.bind(spec['mainMenu'],binary))
+                if 'cityHUD' in spec:
+                    hud=spec['cityHUD']
+                    menu_templates.frost_ui.validate_hud(hud)
+                    contributions.append(dict(prefix=hud['prefix'],cityHUD=hud))
+                combined=menus+contributions
+                api.require(len({m['prefix'] for m in combined})==len(combined) and
+                            sum('cityHUD' in m for m in combined)<=6 and
+                            sum('schema' in m for m in combined)<=6,
+                            'MENU_SLOT_CONFLICT')
             dest = output / ('Mod-%d.dylib' % slot)
 
             reader.write_bytes(dest, binary)
@@ -88,6 +103,8 @@ def prepare(framework, output, reader, game_uuid):
             except errors:
                 dest.unlink(missing_ok=True)
                 raise
+            if menus is not None:
+                menus.extend(contributions)
             plan.append(dict(id=name, version=spec['version'], sha256=spec['sha256'], slot=slot))
         except errors as error:
             skipped.append({'id': name[:48], 'reason': str(error)[:200]})

@@ -6,7 +6,7 @@ Use the Steam edition of Frostpunk 1.6.1 for macOS, an APFS game volume, Apple C
 
 Back up saves. Use a disposable city for testing. Download the [framework ZIP and checksums](../downloads/) and any desired mod ZIPs. If you have all four packages, run `shasum -a 256 -c SHA256SUMS` in their download directory. For one package run `shasum -a 256` followed by its file name and compare the entire digest with [SHA256SUMS](../downloads/SHA256SUMS).
 
-Use a clean installation for this English preview. If an earlier framework is installed, quit Frostpunk and FrostShell and run that installation's `Uninstall.command`. Wait for successful restoration before moving its folder aside. Keep its backups. Never overlay this ZIP on another installation, including a different build labelled r4.21. Do not mix the repository's stable folder with preview files.
+Use a clean installation for this English preview. If an earlier framework is installed, quit Frostpunk and FrostShell and run that installation's `Uninstall.command`. Wait for successful restoration before moving its folder aside. Keep its backups. Never overlay this ZIP on another installation, including a different build labelled r4.21. Use the folder extracted from the downloaded ZIP. The [source tree](../FrostFramework/) contains only part of the runtime.
 
 ## Start the framework
 

@@ -12,7 +12,22 @@ if type(FFCore) ~= "table"
     return
 end
 
-print("[FFBOOT] FrostFramework r4.2")
+print("[FFBOOT] FrostFramework r4.21")
+
+local sdkOK, sdkError = pcall(function()
+    if not FFCore.contentReady then
+        gLua:ExecuteFile("FrostFramework/Core/Content", "project")
+    end
+    for _, name in ipairs({"FrostUI","FrostAssets","FrostLaws","FrostTech","FrostScenarios","FrostBuildings","FrostEconomy"}) do
+        if not FFCore.get(name) then error("Missing " .. name) end
+    end
+    if not FFCore.contentReady then error("Content API unavailable") end
+end)
+if sdkOK then
+    print("[FFBOOT] CONTENT_READY FrostUI FrostAssets FrostLaws FrostTech FrostScenarios FrostBuildings FrostEconomy")
+else
+    print("[FFBOOT] CONTENT_UNAVAILABLE " .. tostring(sdkError))
+end
 
 local function optionalMod(name)
     local path="FrostFramework/Mods/"..name

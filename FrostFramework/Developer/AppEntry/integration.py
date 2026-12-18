@@ -22,7 +22,7 @@ MODULE = 'Developer/AppEntry'
 RUNTIME = 'Runtime/Developer/AppEntry'
 ENTRY = 'FrostAppEntry'
 INFO = 'Contents/Info.plist'
-STATUSES = {'PREPARING', 'PAYLOAD_READY', 'APPLYING_PLIST', 'PLIST_APPLIED',
+STATUSES = {'PREPARING', 'REGISTRATION_PENDING', 'PAYLOAD_READY', 'APPLYING_PLIST', 'PLIST_APPLIED',
             'INSTALLED', 'RECOVERY_REQUIRED', 'RESTORING', 'PLIST_RESTORED', 'REMOVED'}
 
 
@@ -239,6 +239,8 @@ def verify_links(app, links):
 
 
 def effective_baseline(paths, state, original):
+    require(state.get('status') != 'REGISTRATION_PENDING',
+            'Registration pending. Close the game and run Install.command again in the same folder.')
     require(state.get('version') == VERSION and state.get('status') == 'INSTALLED',
             'Installation is incomplete. Close the game and run Uninstall.command to recover.')
     require(state.get('game') == str(paths.game) and state.get('framework') == str(paths.framework),

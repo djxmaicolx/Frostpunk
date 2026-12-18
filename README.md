@@ -4,20 +4,13 @@ FrostFramework loads Lua components and native mods in the Steam edition of **Fr
 
 **A tent now costs five wood in the first gameplay test.** The menu showed 5 and placing one tent reduced the stockpile from 30 to 25. Dismantling the completed tent returned 4. [Reproduce the test](docs/gameplay.md) or [read the results and limitations](docs/progress.md).
 
-## Current source · r4.21
+## FrostFramework r4.21 for macOS
 
-[Browse the r4.21 source](src/) · [FrostBuildings and FrostEconomy](src/FrostFramework/Core/Content.lua) · [Gameplay loader](src/FrostFramework/Developer/AppEntry/gameplay_resources.py) · [Mod sources](src/Mods/) · [SDK](sdk/)
+[Installation and removal](docs/install.md) · [Framework source](FrostFramework/) · [Mod sources](FrostFramework/Mods/) · [SDK](sdk/)
 
-The top-level `FrostFramework/` directory retains the older stable r4.3 release. The `src/` directory contains the r4.21 Lua and Python modules and selected mod sources. Native builds are available through the English ZIPs below. See the [source guide](src/README.md) for the scope of this edition and a runnable preset example.
+Use the ZIPs below to play. The [FrostFramework folder](FrostFramework/README.md) contains the public source for the current release, including the [FrostBuildings and FrostEconomy API](FrostFramework/Core/Content.lua) and the [gameplay loader](FrostFramework/Developer/AppEntry/gameplay_resources.py). The source folder alone cannot run the game.
 
-## Choose a version
-
-| Channel | Get started | Scope |
-| --- | --- | --- |
-| Stable 0.1.0 · r4.3 | [Stable guide](docs/stable.md) · [Framework files](FrostFramework/) · [Nexus Mods](https://www.nexusmods.com/frostpunk/mods/18) | Automatic startup, Lua bridge, FrostShell, native loader and logs |
-| Development preview · r4.21 | [Installation and removal](docs/install.md) · [Packages](downloads/) | Gameplay presets, FrostUI v4, HUD composition and experimental mods |
-
-Use **r4.21 in AUTO mode** for the packages below. Keep the stable and preview installations separate. The installer preserves the original application and prepares a locally signed working copy. Back up your saves. Use a new disposable city.
+Use **AUTO mode** for gameplay presets. The installer preserves the original application and prepares a locally signed working copy. Back up your saves and use a disposable city for testing.
 
 ## English preview downloads
 

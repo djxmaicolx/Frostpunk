@@ -10,9 +10,12 @@ __pycache__/
 .env.*
 
 # Local installations and session data
+# The tracked Mods directory contains source files.
 /FrostFramework/Runtime/
 /FrostFramework/Logs/
-/FrostFramework/Mods/
+/FrostFramework/Mods/Gameplay.json
+/FrostFramework/Mods/*.zip
+/FrostFramework/Mods/*/Build/
 /FrostFramework/Repository/*
 !/FrostFramework/Repository/common_001.dat
 !/FrostFramework/Repository/common_001.idx
