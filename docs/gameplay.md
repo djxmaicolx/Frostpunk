@@ -1,13 +1,13 @@
 # FrostBuildings and FrostEconomy
 
-The r4.21 preview has two distinct steps. Lua describes and checks a batch in memory. AUTO applies an enabled numeric preset when the game starts. Running `modify()` in FrostShell alone will leave the current city's prices unchanged.
+The r4.35 preview has two distinct steps. Lua describes and checks a batch in memory. AUTO applies an enabled numeric preset when the game starts. Running `modify()` in FrostShell alone will leave the current city's prices unchanged.
 
 ## Try a five-wood tent
 
 Use the [preview installation guide](install.md) and a disposable city. The preset applies across cities while enabled. Keep valuable saves backed up.
 
 1. Quit Frostpunk and FrostShell. Keep a copy of any existing `Gameplay.json` outside Mods.
-2. Download [Gameplay.json](https://raw.githubusercontent.com/djxmaicolx/Frostpunk-macOS/main/examples/Gameplay.json) as a file. Place **only that file** at `FrostFramework/Mods/Gameplay.json`. It already has `tent_test` enabled. A folder named `FrostBuildings-TentTest` would be treated as a native mod and skipped for lack of `mod.json`.
+2. Download [Gameplay.json](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/examples/Gameplay.json) as a file. Place **only that file** at `FrostFramework/Mods/Gameplay.json`. It already has `tent_test` enabled. A folder named `FrostBuildings-TentTest` would be treated as a native mod and skipped for lack of `mod.json`.
 3. Start in AUTO. Choose A New Home on medium difficulty, pause immediately and check People → Tent. Expect **5 wood**. Place one tent beside an existing road without building a street. Leave placement mode. A starting balance of 30 should now be 25.
 4. For a cancellation test, stay paused and cancel the unfinished order. Record whether all five wood return. For a demolition test, start separately and let the tent finish before dismantling it. Avoid other wood income or spending. The recorded completed-building test returned four wood, ending at 29.
 5. Quit without keeping the test city. Move `Gameplay.json` out of Mods and restart in a fresh equivalent city. Expect **10 wood** and a deduction of ten. Restore your previous preset only after closing the game.
@@ -29,11 +29,11 @@ Both modules share one list of changes. `modify` checks a proposal, `apply` repl
 
 ## Export from trusted source
 
-Use Python 3.9 or later and a trusted LuaJIT 2.1 shared library matching the architecture of Python. Set `LUAJIT_LIB` to its absolute path. From a checkout containing the [exporter](../sdk/export.py) and the original r4.21 English ZIP, run
+Use Python 3.9 or later and a trusted LuaJIT 2.1 shared library matching the architecture of Python. Set `LUAJIT_LIB` to its absolute path. From a checkout containing the [exporter](../sdk/export.py) and the original r4.35 English ZIP, run
 
 ```sh
 python3 -B sdk/export.py --luajit "$LUAJIT_LIB" \
-  --framework downloads/FrostFramework-r4.21-macOS.zip \
+  --framework downloads/FrostFramework-r4.35-macOS.zip \
   --output Gameplay.json examples/Tent.lua
 ```
 
@@ -46,7 +46,7 @@ Review the output, set the intended owner's `"enabled"` to `true` and copy the f
 If you already have JSON files, you can check them together with Python 3.9+ from the repository root. The command reads the field profile from the verified English ZIP. It runs without LuaJIT, game files or a framework installation.
 
 ```sh
-fw=downloads/FrostFramework-r4.21-macOS.zip
+fw=downloads/FrostFramework-r4.35-macOS.zip
 python3 -B sdk/export.py --framework "$fw" --plans examples/Gameplay.json
 ```
 
@@ -55,14 +55,14 @@ The last two numbers on each line are the base value and proposed value. For the
 To try a merge, set `LUAJIT_LIB` as described above and run these commands from the same directory. The first two commands create separate presets. Skip them if you already have those files.
 
 ```sh
-fw=downloads/FrostFramework-r4.21-macOS.zip
+fw=downloads/FrostFramework-r4.35-macOS.zip
 python3 -B sdk/export.py --framework "$fw" --luajit "$LUAJIT_LIB" --output Depot.json examples/Depot.lua
 python3 -B sdk/export.py --framework "$fw" --luajit "$LUAJIT_LIB" --output Kitchen.json examples/Kitchen.lua
 python3 -B sdk/export.py --framework "$fw" --plans examples/Gameplay.json Depot.json Kitchen.json --output Combined.json
 python3 -B sdk/export.py --framework "$fw" --plans Combined.json
 ```
 
-You should see one change per owner. The [depot](../examples/Depot.lua) doubles wood capacity from 300 to 600. The [Cookhouse](../examples/Kitchen.lua) makes 7 rations instead of 4 from the same 2 raw food. Both are offline examples. The tent price is the only one of these three effects confirmed in play.
+You should see one change per owner. The [depot](../examples/Depot.lua) doubles wood capacity from 300 to 600. The [Cookhouse](../examples/Kitchen.lua) makes 7 rations instead of 4 from the same 2 raw food. Both are offline examples. The tent price was confirmed in play with r4.21. The r4.35 results are from offline tests.
 
 The checker tests **all entries together**, including disabled ones. It rejects duplicate owners, incompatible profiles and overlapping fields even when the proposed values agree. For example, combining Tent with WinterBalance will fail because both set the tent price. Choose one or edit the source and export again. Use up to 64 mod IDs and keep the JSON within 128 KiB.
 

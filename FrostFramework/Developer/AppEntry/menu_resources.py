@@ -1,4 +1,4 @@
-'Publish VFS templates and textures together before launch under the startup lock.'
+"""Publicación coordinada de plantillas y texturas VFS bajo el bloqueo de arranque y con el juego cerrado."""
 import hashlib
 import json
 import os

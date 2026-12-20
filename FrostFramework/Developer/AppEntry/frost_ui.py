@@ -1,4 +1,4 @@
-'FrostUI v4 pages, fields and HUD elements.'
+"""FrostUI v4. Páginas, campos y elementos del HUD."""
 import hashlib
 import re
 import struct
@@ -12,7 +12,7 @@ MAX_IMAGES=12
 
 
 class BoundMenu(dict):
-    'Use pixels from the verified mod binary.'
+    """Los píxeles proceden de los mismos bytes que pasaron la firma del mod."""
 
 
 def require(condition,reason='INVALID_FROSTUI'):
@@ -87,7 +87,7 @@ CARD_SIZES={'crown':(388,42),'rail':(388,28),'foot':(388,30),'key':(44,22)}
 
 
 def hud_texture(name):
-    'Polygons in logical coordinates. The engine uses straight BGRA.'
+    """Polígonos en coordenadas lógicas. La textura del motor usa BGRA recto."""
     pixels=bytearray(LENGTH)
     width,height=CARD_SIZES.get(name,(32,32) if name=='pointer' else (108,26))
     def fill(tint,*points):

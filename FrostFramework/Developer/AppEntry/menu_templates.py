@@ -1,4 +1,4 @@
-'Build local menus from declarative mod data.'
+"""Composición de menús locales. Los mods declaran datos, nunca código de instalación."""
 from collections import defaultdict
 from copy import deepcopy
 from itertools import count
@@ -207,7 +207,7 @@ class Builder:
                 color={'FF_CATEGORY':'d5e0e5','FF_INFO':'99ced8','FF_DLC':'ffda90'}[key]+'ff0000803f'
                 self.set(label,Color=color,**{'Bottom color':color})
             return label
-        text(root,'HEADER_LAYOUT/TEXT','FF_TITLE','SELECT SCENARIO',124,540,48,30)
+        text(root,'HEADER_LAYOUT/TEXT','FF_TITLE','SELECCIONAR ESCENARIO',124,540,48,30)
         stories=['DEFAULT','TechHaven','REFUGEES','WINTERHOME','BUILDERS','Reconquest']
         endless=['765','820','027','929','519','112','403','715']
         pictures=['New Home','TechHaven','Refugees','Winterhome','Builders','On_The_Edge',
@@ -226,7 +226,7 @@ class Builder:
             story=i<len(stories)
             key=('Generated/ScenariosConfig/Scenarios/'+k if story else
                  'Generated/EndlessModeConfig/Endless modes/Endurance/Maps/EndlessModeMapDefinition'+k)
-            text(slide,'SUB_TITLE_TEXT','FF_CATEGORY','Story' if story else 'Endless Mode · Endurance',158,390,28,17)
+            text(slide,'SUB_TITLE_TEXT','FF_CATEGORY','Historia' if story else 'Modo infinito · Resistencia',158,390,28,17)
             title=text(slide,'TITLE_TEXT','FF_NAME',key+('/DisplayName' if story else '/Display name'),224,254,48,22,True)
             self.set(title,Color='ffe3a2ff0000803f',**{'Bottom color':'ffd477ff0000803f'})
             desc=text(slide,'SUB_TITLE_TEXT','FF_DESCRIPTION',key+'/Description',353 if story else 325,345,195 if story else 147,16,True)
@@ -234,12 +234,12 @@ class Builder:
             if not story:
                 text(slide,'SHORT_DESCRIPTION_TEXT','FF_INFO',key+'/Info',448,346,90,14,True)
             if i in (4,5,6):
-                text(slide,'SHORT_DESCRIPTION_TEXT','FF_DLC','Both players need this expansion',505,372,31,13)
+                text(slide,'SHORT_DESCRIPTION_TEXT','FF_DLC','Requiere la expansión en ambos equipos',505,372,31,13)
         for i,side in enumerate(('LEFT','RIGHT')):
             button=self.clone(t,'SCENARIOS_ARROW_'+side,root,'FF_ACTION_'+str(i))
             self.set(button,Position=(817+298*i,224,0,10),Size=(24,24),**{'Bi-state':True,'Focusable with mouse':True})
             button['sounds']=deepcopy(find(s,'BACK_BUTTON')['sounds'])
-        for key,x,title in [('FF_ACTION_2',895,'SELECT'),('FF_BACK',1037,'BACK')]:
+        for key,x,title in [('FF_ACTION_2',895,'ELEGIR'),('FF_BACK',1037,'VOLVER')]:
             button=self.clone(s,'BACK_BUTTON',root,key)
             self.set(button,Position=(x,569,0,10),Size=(130,44),**{'Bi-state':True})
             label=self.label(button,'BACK_BUTTON/TEXT','TEXT',title,(65,22),(130,44))
@@ -272,7 +272,7 @@ class Builder:
             txt=self.label(parent,'HEADER_LAYOUT/TEXT','FF_TITLE',title,(966,y,0,9),(534,48))
             self.set(txt,Dock=0,**{'Font size':size})
         browse=group('CONTENT',root,'FF_BROWSE',8)
-        heading(browse,'SELECT SCENARIO',119,30)
+        heading(browse,'SELECCIONAR ESCENARIO',119,30)
         title=self.clone(t,'SCENARIO_TITLE',browse)
         self.set(title,Position=(966,183))
         stories=['DEFAULT','TechHaven','REFUGEES','WINTERHOME','BUILDERS','Reconquest']
@@ -287,7 +287,7 @@ class Builder:
                      Hidden=mode,**{'Anchor by':0,'Ignore hidden children in layout':True})
             for side in ('LEFT','RIGHT'):
                 if side=='RIGHT':
-                    entries=['Endurance','The Builders','Serenity'] if mode else [
+                    entries=['Resistencia','Constructores','Apacible'] if mode else [
                         k+('/DisplayName' if i<6 else '/Display name') for i,k in enumerate(keys)]
                     for i,k in enumerate(entries):
                         label=self.clone(t,'SCENARIO_SELECTOR/TITLE_TEXT',layout,('FF_VARIANT_' if mode else 'FF_NAME_')+str(i))
@@ -331,7 +331,7 @@ class Builder:
                 self.set(label,Localized=True,Dock=0,Color='f1eee9ff0000803f',
                          **{'Font size':14,'Wrap text':True,'Vertical alignment':2,'Bottom color':'f1eee9ff0000803f'})
             if i in (4,5,6):
-                self.choice_label(info,'SUB_TITLE_TEXT','FF_DLC','Both players need this expansion',
+                self.choice_label(info,'SUB_TITLE_TEXT','FF_DLC','Requiere la expansión en ambos equipos',
                                   (966,491),(355,20),12,'ffda90','ffda90')
         for child in self.children[id(t),find(t,'SCENARIO_DETAILS')['offset']]:
             if child['name'] in ('Line','DOTS_UNDERLINE','CUSTOMIZE_BUTTON'):
@@ -340,15 +340,15 @@ class Builder:
                 self.set(node,Position=(x+791,y+363))
                 if child['name']=='CUSTOMIZE_BUTTON':
                     self.set(node,**{'Bi-state':True})
-        button(browse,'FF_ACTION_2','SELECT',895,568)
-        button(browse,'FF_BACK','BACK',1037,568)
+        button(browse,'FF_ACTION_2','ELEGIR',895,568)
+        button(browse,'FF_BACK','VOLVER',1037,568)
         settings=group('SCENARIO_CUSTOMISATION',root,'SCENARIO_CUSTOMISATION',10)
         self.set(settings,Hidden=True)
-        heading(settings,'CUSTOMIZE',119,30)
+        heading(settings,'PERSONALIZAR',119,30)
         layout=self.clone(t,'SCENARIO_CUSTOMISATION_LAYOUT',settings)
         self.set(layout,Position=(966,312),Size=(400,282),**{'Ignore hidden children in layout':True})
         self.clone(t,'CUSTOMISATION_CATEGORIES',layout,deep=True)
-        for i,caption in enumerate(('Overall difficulty',"People's needs",'Economy','Weather',"Society's attitude",'Generator')):
+        for i,caption in enumerate(('Dificultad general','Necesidades de la gente','Economía','Clima','Actitud de la sociedad','Generador')):
             row=self.clone(t,'DIFFICULTY_SLIDER' if i else 'MAIN_DIFFICULTY_SLIDER',layout,'FF_ROW_'+str(i),True)
             self.set(row,Size=(360,42))
             text=next(x for x in self.target['recipes'] if x['parent_offset']==row['offset'] and x['name']=='TITLE_TEXT')
@@ -357,7 +357,7 @@ class Builder:
         button(settings,'FF_ACTION_11',' ',966,489,382,14)
         button(settings,'FF_ACTION_9','RESTABLECER',966,527,255,14)
         button(settings,'FF_ACTION_7','APLICAR',895,568)
-        button(settings,'FF_ACTION_8','BACK',1037,568)
+        button(settings,'FF_ACTION_8','VOLVER',1037,568)
 
     def unified_scenarios(self,endless):
 
@@ -414,26 +414,26 @@ class Builder:
                 text(endless,'ENDLESS_MAP_INFO',card,'FF_INFO',key+'/Info',(175,228),(335,86),14,True)
         modes=group(details,'FFMP_MODES')
         self.set(modes,Position=(0,283,0,9),Size=(350,40))
-        for i,caption in enumerate(('Endurance','The Builders','Serenity')):
+        for i,caption in enumerate(('Resistencia','Constructores','Apacible')):
             label=text(t,'SCENARIO_SELECTOR/TITLE_TEXT',modes,'FF_VARIANT_'+str(i),caption,(175,18),(218,36),19)
             self.runtime_visibility(label)
         for i,side in enumerate(('LEFT','RIGHT')):
             arrow=self.clone(t,'SCENARIOS_ARROW_'+side,modes,'FF_MODE_'+str(i))
             self.set(arrow,Position=(46+258*i,18),Size=(18,18),**{'Bi-state':True})
         start=at('START_BUTTON')
-        for name,caption in [('FFMP_CREATE','CREATE LOBBY'),('FFMP_LOCK','LOCKED')]:
+        for name,caption in [('FFMP_CREATE','CREAR SALA'),('FFMP_LOCK','BLOQUEADO')]:
             label=self.clone(t,'START_BUTTON/TEXT',start,name)
             self.set(label,Text=caption,Localized=False,Hidden=True,**{'Font size':15})
         settings=group(at('SCENARIO_CUSTOMISATION'),'FFMP_OPTIONS')
         self.set(settings,Position=(0,62,0,8),Size=(350,300))
         categories=self.clone(t,'CUSTOMISATION_CATEGORIES',settings,'FF_CATEGORIES',True)
         self.set(categories,Position=(175,12))
-        for i,caption in enumerate(("People's needs",'Economy',"Society's attitude",'Generator')):
+        for i,caption in enumerate(('Necesidades de la gente','Economía','Actitud de la sociedad','Generador')):
             row=self.clone(endless,'DIFFICULTY_SLIDER',settings,'FF_ROW_'+str(i),True)
             self.set(row,Position=(175,45+36*i))
             label=next(x for x in self.target['recipes'] if x['parent_offset']==row['offset'] and x['name']=='TITLE_TEXT')
             self.set(label,Text=caption,Localized=False,**{'Font size':11,'Wrap text':True})
-        for i,caption in enumerate(('Random hazards','Settlements')):
+        for i,caption in enumerate(('Peligros aleatorios','Asentamientos')):
             toggle=self.clone(endless,'PARAMETER_TOGGLE',settings,'FF_TOGGLE_'+str(i),True)
             self.set(toggle,Position=(175,186+32*i))
             label=next(x for x in self.target['recipes'] if x['parent_offset']==toggle['offset'] and x['name']=='TITLE_TEXT')
@@ -640,7 +640,7 @@ def compile_menu(repo,menus):
             editor=Builder(tr,b.selector,None if tr is b.scenarios else b.scenarios)
             start=find(editor.target,'START_BUTTON')
             label=editor.clone(tr,'START_BUTTON/TEXT',start,'FFMP_CREATE')
-            editor.set(label,Text='CREATE LOBBY',Localized=False,Hidden=True,**{'Font size':15})
+            editor.set(label,Text='CREAR SALA',Localized=False,Hidden=True,**{'Font size':15})
             if tr is not b.scenarios:
                 title=find(editor.target,'ENDLESS_MODE_NAME')
                 for i,side in enumerate(('LEFT','RIGHT')):

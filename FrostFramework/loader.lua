@@ -12,7 +12,7 @@ if type(FFCore) ~= "table"
     return
 end
 
-print("[FFBOOT] FrostFramework r4.21")
+print("[FFBOOT] FrostFramework r4.35")
 
 local sdkOK, sdkError = pcall(function()
     if not FFCore.contentReady then

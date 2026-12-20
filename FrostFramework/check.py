@@ -37,7 +37,21 @@ def main():
             if target == "FrostFramework":
                 package = json.loads(archive.read("FrostFramework/Tools/Package.json"))
                 require(path.name == f"FrostFramework-{package['release']}-macOS.zip", "release label")
-                for name in ("loader.lua", "Core/Content.lua", "Developer/AppEntry/gameplay_resources.py"):
+                files = package["files"]
+                members = {f"FrostFramework/{name}" for name in files}
+                members.add("FrostFramework/Tools/Package.json")
+                require(len(archive.infolist()) == len(members) and set(archive.namelist()) == members,
+                        "package inventory")
+                for name, record in files.items():
+                    require(not name.startswith("Repository/"), "startup files must be created locally")
+                    key = "FrostFramework/" + name
+                    data = archive.read(key)
+                    require(hashlib.sha256(data).hexdigest() == record["sha256"]
+                            and len(data) == record["bytes"]
+                            and archive.getinfo(key).external_attr >> 16 & 0o777 == record["mode"], key)
+                for name in ("loader.lua", "Core/Content.lua", "Developer/AppEntry/gameplay_resources.py",
+                             "Developer/AppEntry/frostmaps.py", "Developer/AppEntry/frosttrees.py",
+                             "Tools/frostinstall.py"):
                     require((HERE / name).is_file(), name)
                 for src in HERE.rglob("*"):
                     rel = src.relative_to(HERE)

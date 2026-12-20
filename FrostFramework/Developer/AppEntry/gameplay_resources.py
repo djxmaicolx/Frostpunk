@@ -1,4 +1,4 @@
-'Numeric gameplay presets. Requires the session lock and a closed game.'
+"""Planes numéricos de jugabilidad. Solo bajo el bloqueo de sesión y con el juego cerrado."""
 import json
 import os
 from pathlib import Path
@@ -36,7 +36,11 @@ def select(plan, profile):
             if field in owners:
                 raise ValueError('GAMEPLAY_CONFLICT '+owners[field]+' '+owner+' '+field)
             key, offset, fmt, base = profile['fields'][field]
-            require(type(value) in (int,float) and 0 < value <= 16777215, 'GAMEPLAY_RANGE')
+            allowed = profile.get('allowed', {})
+            free_core = (field=='98c676299c50c1841a4568ff11d61bde.construction.steam_cores'
+                         and fmt=='<i' and base==1 and allowed.get(field)==0 and type(value) is int and value==0)
+            require(free_core or (type(value) in (int,float) and 0 < value <= 16777215), 'GAMEPLAY_RANGE')
+            require(field not in allowed or value == allowed[field], 'GAMEPLAY_UNSUPPORTED_VALUE')
             if fmt == '<i':
                 require(int(value) == value, 'GAMEPLAY_INTEGER')
                 value = int(value)
@@ -44,15 +48,18 @@ def select(plan, profile):
                 require(fmt == '<f' and value >= 2**-126, 'GAMEPLAY_FLOAT')
             selected.setdefault(key, []).append((offset,fmt,base,value))
             owners[field] = owner
+    if 'research_curve' in profile:
+        rates = {f'workshops.rate.{i}' for i in range(1,5)}
+        require(rates.isdisjoint(owners) or rates <= owners.keys(), 'GAMEPLAY_PARTIAL_RESEARCH_CURVE')
     return selected, sorted(set(owners.values()))
 
 
 def members(framework, profile, selected):
-    'Read the verified edition directly without an F4 runtime dependency.'
+    """Usar los índices y bloques de la edición verificada. Sin depender de F4 en ejecución."""
     repo = api.safe_path(framework, 'Repository')
     resources = framework.parent/'Frostpunk.app/Contents/Resources'
     result = {}
-    for family in ('common','templates'):
+    for family in ('common','templates','scenes','localizations'):
         keys = {int(k,16): k for k in selected if profile['members'][k][0] == family}
         if not keys:
             continue
@@ -87,7 +94,16 @@ def members(framework, profile, selected):
                 body = bytearray(raw)
                 for pos, fmt, before, after in selected[key]:
                     require(struct.unpack_from(fmt,body,pos)[0] == before, 'GAMEPLAY_INVALID_BASE_VALUE')
-                    struct.pack_into(fmt,body,pos,after)
+                    if before != after:
+                        struct.pack_into(fmt,body,pos,after)
+
+                curve = profile.get('research_curve')
+                if curve and key == curve[0]:
+                    start = curve[1]
+                    if any(pos == start+4 for pos, *_ in selected[key]):
+                        require(struct.unpack_from('<Iff',body,start-4)==(4,1.0,3.0),
+                                'GAMEPLAY_INVALID_RESEARCH_CURVE')
+                        body[start-4:start] = struct.pack('<Iff',5,2**-20,3*2**-20)
                 payload[ident] = bytes(body)
         require(payload.keys() == keys.keys(), 'GAMEPLAY_MISSING_MEMBER')
         result[family] = payload
@@ -107,7 +123,7 @@ def pack(payload):
 
 
 def compose(payload, previous):
-    'Preserve HUD and bootstrap blocks and sort the index by hash.'
+    """Mantener intactos los bloques del HUD o del arranque y ordenar el índice por hash."""
     extra, index = pack(payload)
     if not previous:
         return extra, index
@@ -137,14 +153,17 @@ def slots(framework, payloads):
     repo = api.safe_path(framework, 'Repository')
     files, originals = {}, {}
     for family, payload in payloads.items():
-        require(family in ('templates','common') and payload and
+        require(family in ('templates','common','scenes','localizations') and payload and
                 not any(repo.glob(family+'_00[23].*')), 'GAMEPLAY_PRIORITY_CONFLICT')
         paths = [repo/(family+'_001.'+ext) for ext in ('dat','idx')]
+        if family in ('scenes','localizations'):
+            require(not any(repo.glob(family+'_[0-9][0-9][0-9].*')), 'MAP_SLOT_OCCUPIED')
         pair = []
-        if family == 'common' or any(os.path.lexists(p) for p in paths):
+        if family == 'common' or (family == 'templates' and any(os.path.lexists(p) for p in paths)):
             if family == 'common':
-                package = api.read_json(framework/'Tools/Package.json')
-                hashes = [package['files']['Repository/'+p.name]['sha256'] for p in paths]
+
+                hashes = ['7776d9de70eb82c8f0569608f74de65307553153ae041a6ef707a3821c6be69c',
+                          'dff2a277df6d904170765014c50a09436fc85ddfb350face977d2e84d7daa10b']
             else:
                 journal = api.read_json(api.safe_path(framework,'Runtime/MenuResources.json'),0o600)
                 require(journal['schema'] in (1,2) and len(journal['pairs']) == 1, 'GAMEPLAY_PENDING_MENU')
@@ -179,10 +198,10 @@ def inspect_session(framework, complete):
                 and isinstance(doc.get('originals'),dict), 'GAMEPLAY_INVALID_JOURNAL')
         files, originals = doc['files'], doc['originals']
     names = set(files)
-    allowed = r'(common_002|templates_00[12])\.(dat|idx)' if legacy else r'(common|templates)_001\.(dat|idx)'
+    allowed = r'(common_002|templates_00[12])\.(dat|idx)' if legacy else r'(common|templates|scenes|localizations)_001\.(dat|idx)'
     def paired(keys):
         return all(Path(n).with_suffix(ext).name in keys for n in keys for ext in ('.idx','.dat'))
-    require(len(names) in (2,4) and all(re.fullmatch(allowed,n) for n in names)
+    require(len(names) in (2,4,6,8) and not any(n.startswith(('scenes_','localizations_')) for n in originals) and all(re.fullmatch(allowed,n) for n in names)
             and paired(names) and originals.keys() <= names and paired(originals),
             'GAMEPLAY_INVALID_PATH')
     actual = {p.name for p in stage.iterdir()}
@@ -268,20 +287,108 @@ def publish(framework, files, originals):
         raise
 
 
-def prepare(framework, menu_status):
-    if not os.path.lexists(framework/PLAN):
-        return None
-    path = api.safe_path(framework, PLAN)
-    try:
-        plan = api.parse_json(api.read_verified(path,max_bytes=131072)[0])
-        profile = api.read_json(Path(__file__).with_name('GameplayProfile.json'))
-        selected, mods = select(plan, profile)
+def combine(plans):
+
+
+    profiles, merged, owners, taken = {}, {}, [], {}
+    effective = {'members':{},'indices':{}}
+    for plan in plans:
+        require(isinstance(plan,dict) and isinstance(plan.get('profile'),str),'GAMEPLAY_PROFILE_MISMATCH')
+        digest = plan['profile']
+        if digest not in profiles:
+            for name in ('Profile','Extended','Range','Accelerated','Research'):
+                profile = api.read_json(Path(__file__).with_name('Gameplay'+name+'.json'))
+                profiles[api.identity(profile)] = profile
+                if digest in profiles:
+                    break
+        require(digest in profiles,'GAMEPLAY_PROFILE_MISMATCH')
+        profile = profiles[digest]
+        selected, names = select(plan,profile)
         if not selected:
+            continue
+        for owner in names:
+            require(owner not in owners,'GAMEPLAY_DUPLICATE_OWNER '+owner)
+            owners.append(owner)
+            require(len(owners)<=64,'GAMEPLAY_INVALID_MODS')
+            for field in plan['mods'][owner]['changes']:
+                if field in taken:
+                    raise ValueError('GAMEPLAY_CONFLICT '+taken[field]+' '+owner+' '+field)
+                taken[field]=owner
+        require(not effective['indices'] or effective['indices']==profile['indices'],'GAMEPLAY_INDEX_CONFLICT')
+        effective['indices']=profile['indices']
+        if 'research_curve' in profile and any('workshops.rate.1' in plan['mods'][n]['changes'] for n in names):
+            effective['research_curve']=profile['research_curve']
+        for key,edits in selected.items():
+            member = profile['members'][key]
+            require(effective['members'].setdefault(key,member)==member,'GAMEPLAY_MEMBER_CONFLICT')
+            merged.setdefault(key,[]).extend(edits)
+    for edits in merged.values():
+        edits.sort()
+        require(all(a[0]+4<=b[0] for a,b in zip(edits,edits[1:])),'GAMEPLAY_OVERLAP')
+    return effective,merged,sorted(owners)
+
+
+def compile_content(framework, packages, legacy=True, replace_scene=None):
+    """Misma composición en el editor y en AUTO. Solo prepare publica la sesión."""
+    import mods, frostmaps, frosttrees
+    plans=[]
+    maps={}
+    trees={}
+    if legacy:
+        if os.path.lexists(framework/PLAN):
+            path=api.safe_path(framework,PLAN)
+            plans.append(api.parse_json(api.read_verified(path,max_bytes=131072)[0]))
+        for path in frostmaps.paths(framework):
+            if replace_scene and api.read_json(path).get('scene')==replace_scene:
+                continue
+            maps[path]=None
+        trees.update(dict.fromkeys(frosttrees.paths(framework)))
+    for folder,spec,content in packages:
+        name=folder.name
+        for key,digest in content.items():
+            path=api.safe_path(folder,key)
+            if key==mods.NATIVE:
+                continue
+            if mods.MAP.fullmatch(key):
+                maps[path]=digest
+            elif mods.TREE.fullmatch(key):
+                trees[path]=digest
+            else:
+                require(key in (mods.GAMEPLAY,'Gameplay.json'),'MOD_CONTENT_PATH '+name)
+                raw,info=api.read_verified(path,max_bytes=131072)
+                require(digest==info['sha256'],'GAMEPLAY_CHANGED '+name)
+                doc=api.parse_json(raw)
+                require(isinstance(doc,dict) and isinstance(doc.get('mods'),dict) and
+                        list(doc['mods'])==[name.lower()] and isinstance(doc['mods'][name.lower()],dict) and
+                        doc['mods'][name.lower()].get('enabled') is True,'GAMEPLAY_OWNER '+name)
+                plans.append(doc)
+    profile,selected,owners=combine(plans)
+    payload,report=frostmaps.payloads(framework,members,files=maps)
+    for family,data in members(framework,profile,selected).items() if selected else ():
+        target=payload.setdefault(family,{})
+        require(target.keys().isdisjoint(data),'MAP_GAMEPLAY_MEMBER_CONFLICT')
+        target.update(data)
+    edits=frosttrees.apply(framework,members,payload,trees) if trees else None
+    result=dict(mods=owners,fields=sum(map(len,selected.values())),
+                plan_sha256=api.identity(plans[0] if len(plans)==1 else plans))
+    if packages:
+        result['packages']=[folder.name for folder,_,_ in packages]
+    if edits:
+        result['trees']=edits
+    if report:
+        result['maps']=report
+    return payload,result
+
+
+def prepare(framework, menu_status, packages=(), *, compiled=None):
+    try:
+        payload,result=compiled if compiled is not None else compile_content(framework,packages)
+        if not payload:
             return None
         require(menu_status != 'BLOCKED', 'GAMEPLAY_MENU_BLOCKED')
-        files, originals = slots(framework, members(framework, profile, selected))
+        files, originals = slots(framework, payload)
+        result.update(files=sorted(files),merged=sorted(originals))
         publish(framework, files, originals)
-        return dict(mods=mods, fields=sum(map(len,selected.values())), files=sorted(files),
-                    plan_sha256=api.identity(plan), merged=sorted(originals))
+        return result
     except (KeyError,TypeError,RecursionError,struct.error,zlib.error) as error:
         raise ValueError('GAMEPLAY_INVALID_DATA') from error
