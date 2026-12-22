@@ -2,6 +2,14 @@
 
 Use two Macs with Steam Frostpunk 1.6.1, separate Steam accounts, matching expansions, FrostFramework r4.21 in AUTO mode and this same build. Play only with someone you trust. **Back up your saves and use disposable new cities.** Both games can autosave. A peer can affect your inventory and place buildings. Disconnecting does not undo those changes.
 
+![FrostMultiplayer two-city lobby preview](images/multiplayer-preview.png)
+
+The lobby supports separate Join and Create flows.
+
+![FrostMultiplayer join screen](images/multiplayer-join.png)
+
+![FrostMultiplayer create screen](images/multiplayer-create.png)
+
 ## Install and check the menu
 
 Close the game. Move any previous FrostMultiplayer folder out of Mods. Extract the archive and place `FrostMultiplayer` in `FrostFramework/Mods/` with `mod.json`, `mod.dylib` and `README.md` directly inside. Launch normally. The framework respects exclusions and pinned versions.
