@@ -4,11 +4,11 @@
 
 ## Main menu and gameplay HUD
 
-FrostEditor can inspect main-menu and scenario views with assets from a local game. The macOS 0.39.0 menu bench checked campaign and Endless selectors, return navigation and settings in a local WebKit view. Interactive behavior in the live game has its own acceptance tests.
+FrostEditor can inspect main-menu and scenario views with assets from a local game. I used the macOS 0.39.0 menu bench to check campaign and Endless selectors, return navigation and settings in a local WebKit view. Interactive behavior in the live game has its own acceptance tests.
 
 FrostFramework composes supported menu and HUD additions from declared recipes. UI element identity, ancestry, visibility and transitions govern which element can be selected. A runtime test should open the game menu or city HUD, interact with the new control, return to its original screen and repeat after a scene change. [Menu templates](../../FrostFramework/Developer/AppEntry/menu_templates.py) · [FrostUI implementation](../../FrostFramework/Developer/AppEntry/frost_ui.py)
 
-FrostEditor's menu authoring tests reconstructed campaign and Endless selectors with local images and UI recipes, including difficulty views. A historical branch tested adding a ninth Endless entry in an isolated copy. Development builds also exercised a map selection opening a panel for the selected instance. The remaining work is to check control receivers, navigation transitions and native layout against the individual game destinations.
+In my FrostEditor authoring tests I reconstructed the campaign and Endless selectors, including the difficulty views, with local images and UI recipes. I tested a ninth Endless entry in an isolated copy. I also verified that selecting an instance on the map could open its panel in a development build. The remaining work is to check control receivers, navigation transitions and native layout against the individual game destinations.
 
 ## Input, panels and property updates
 

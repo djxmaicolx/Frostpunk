@@ -22,6 +22,6 @@ The unofficial Frost162 update adapts selected Windows 1.6.2 data to macOS 1.6.1
 
 ## Campaign observations
 
-The Fall of Winterhome was run with a reference profile and a modified profile to measure selected costs, stock limits and evacuation objectives. The recorded modified run reached the final evacuation on Medium with 500 places and the fifth deck completed. Its evidence includes checkpoints for expedition objectives, shipments, construction and research. A separate A New Home campaign reached victory on day 40, and an On The Edge run recorded a day-35 victory and three trade routes. These are scenario-specific observations that complement the configuration readers. [Winterhome gameplay test record](play-tests.md#the-fall-of-winterhome)
+I played The Fall of Winterhome with a reference profile and modified profiles to measure selected costs, stock limits and evacuation objectives. I finished the modified run on Medium with 500 places and the fifth deck completed. I recorded checkpoints for expedition objectives, shipments, construction and research. I won a separate A New Home campaign on day 40 and finished On The Edge on day 35 after building three trade routes. These are scenario-specific observations that complement the configuration readers. [Winterhome gameplay test record](play-tests.md#the-fall-of-winterhome)
 
 [Research library](README.md)

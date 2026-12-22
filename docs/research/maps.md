@@ -4,7 +4,7 @@
 
 ## Scene format and placement
 
-The 38 binary scenes in the macOS 1.6.1 reference set were decoded to end of file and re-encoded byte for byte. The reader tracks scene identity, group and layer structure, each entity's parent, template and type, and the entity body. It validates links before regeneration. Collision, visibility and pathfinding require separate checks after placement. [Scene reader](../../FrostEditor/Readers/scenes.py) · [Map application](../../FrostFramework/Developer/AppEntry/frostmaps.py)
+I decoded the 38 binary scenes in my macOS 1.6.1 reference set to end of file and re-encoded them byte for byte. The reader tracks scene identity, group and layer structure, each entity's parent, template and type, and the entity body. It validates links before regeneration. Collision, visibility and pathfinding require separate checks after placement. [Scene reader](../../FrostEditor/Readers/scenes.py) · [Map application](../../FrostFramework/Developer/AppEntry/frostmaps.py)
 
 Template and instance identities represent different parts of the scene. The template supplies reusable components. The instance supplies identity and state in a scene. Upgrading a structure can change its appearance or role while preserving the original instance. Treat that transition separately from creating a new building. [Entity template reader](../../FrostEditor/Readers/entities.py) · [Building resource preparation](../../FrostFramework/Developer/AppEntry/frostbuilding.py)
 
@@ -14,7 +14,7 @@ FrostEditor reads original game data from the local installation and can preview
 
 ## Original 3D models
 
-On 20 December, Bóreas 01, an original airship model, was exported through FrostEditor 0.22.0 and rendered in The Last Autumn with macOS r4.40. Liquid Engine loaded two mesh parts totaling 61,320 triangles with custom textures. The first experiment temporarily used the Dreadnought's resource references. In r4.41, Bóreas and a lighthouse loaded together under their own graphics identifiers. That test used static models. A separate r4.42 run in A New Home verified loading the two Bóreas parts and their custom color and material textures. A later snow-cover experiment passed Metal and offline composition checks across 14 maps. [Mesh and material processing](../../FrostFramework/Developer/AppEntry/frostmesh.py) · [Public account of the original model test](https://www.nexusmods.com/frostpunk/mods/18)
+On 20 December, I exported my original airship Bóreas 01 through FrostEditor 0.22.0 and saw it render in The Last Autumn with macOS r4.40. Liquid Engine loaded two mesh parts totaling 61,320 triangles with custom textures. In my first experiment, I temporarily used the Dreadnought's resource references. In r4.41, I loaded Bóreas and a lighthouse together as static models under their own graphics identifiers. I verified the two Bóreas parts and their custom color and material textures in a separate r4.42 run in A New Home. I later checked a snow-cover experiment in Metal and composed it offline across 14 maps. [Mesh and material processing](../../FrostFramework/Developer/AppEntry/frostmesh.py) · [Public account of the original model test](https://www.nexusmods.com/frostpunk/mods/18)
 
 ## Custom terrain and cities
 
@@ -22,7 +22,7 @@ The external FrostEditor can prepare terrain from a height map, place objects an
 
 ## In-game map editor
 
-FrostMapEditor opens from the Frostpunk main menu on macOS. Development sessions tested terrain height, leveling, placement, movement, undo, project save and reopen, and loading an edited scene as a city in The Last Autumn. The public 0.4.0 installer generates six campaign layouts and 150 object entries from a local Steam copy. It passed installation, upgrade with backup, AUTO mounting and removal checks in an isolated game copy. The clean-install interactive test of that package remains open. The Windows edition exports edits for the next launch through its companion utility. [macOS editor and requirements](../../FrostFramework/Mods/FrostMapEditor/) · [Windows utility](../../FrostFramework/Windows/Utilities/Map/)
+FrostMapEditor opens from the Frostpunk main menu on macOS. In my development sessions, I changed and leveled terrain, placed and moved objects, undid edits, saved and reopened a project, and loaded my edited scene as a city in The Last Autumn. The public 0.4.0 installer generates six campaign layouts and 150 object entries from a local Steam copy. I verified installation, upgrade with backup, AUTO mounting and removal in an isolated game copy. The clean-install interactive test of that package remains open. The Windows edition exports edits for the next launch through its companion utility. [macOS editor and requirements](../../FrostFramework/Mods/FrostMapEditor/) · [Windows utility](../../FrostFramework/Windows/Utilities/Map/)
 
 ## Lighting and animation
 

@@ -1,6 +1,6 @@
 # Frostpunk modding tools
 
-I’m building FrostFramework to help people make and share mods for the original Frostpunk. The project includes a mod loader, an external editor, an in-game map editor on macOS, a Windows map utility, and gameplay tools.
+I’m building FrostFramework to help people make and share mods for the original Frostpunk. I built a mod loader, an external editor, an in-game map editor on macOS, a Windows map utility, and gameplay tools.
 
 [Installation guide](docs/install.md) · [Verify downloads](downloads/SHA256SUMS) · [Make a gameplay preset](docs/gameplay.md) · [Research library](docs/research/) · [Coverage and evidence](docs/progress.md)
 
@@ -21,7 +21,7 @@ The Windows map editor and trainer use a companion panel and a local browser. Th
 
 ## Windows and macOS compatibility
 
-Both editions of FrostFramework 0.6 b12 load compatible single-mod data ZIPs directly from `Mods`. Nine previously exported ZIPs passed both data readers in isolated tests. On an earlier build, a Windows ROG Ally loaded two custom cities into Endurance and removed the temporary resources at exit. Both city packages also passed composition on macOS. The current packages were checked in local installations. In-game verification of b12 on native Windows and its companion utilities remains pending. Native libraries are platform-specific. [Platform test details](docs/research/tools.md#framework-and-platform-scope)
+Both editions of FrostFramework 0.6 b12 load compatible single-mod data ZIPs directly from `Mods`. I ran nine previously exported ZIPs through both data readers in isolated tests. On an earlier build, I loaded two custom cities into Endurance on my Windows ROG Ally and verified removal of the temporary resources at exit. I also checked composition of both city packages on macOS and verified the current packages in local installations. In-game verification of b12 on native Windows and its companion utilities remains pending. Native libraries are platform-specific. [Platform test details](docs/research/tools.md#framework-and-platform-scope)
 
 The repository has one current edition per project and platform. The [framework source notes](FrostFramework/README.md) describe the source layout and local build inputs. [FrostEditor’s source notes](FrostEditor/README.md) explain the files required for a native build.
 
@@ -49,7 +49,7 @@ B.apply("tent_test", {B.modify("Tent", {construction={wood=5}})})
 | [Kitchen](examples/Kitchen.lua) | Standard Cookhouse output from 4 rations to 7 for the same 2 raw food | Seven-ration preset checked offline. Six per two measured in Winterhome |
 | [WinterBalance](examples/WinterBalance.lua) | Eleven changes across construction, storage, gathering and recipes | Combined preset checked offline. Related changes were measured in Winterhome |
 
-See the [gameplay test record](docs/research/play-tests.md) for depot assignments and upgrades, Cookhouse production, steel extraction, construction costs, research and evacuation.
+I also doubled the Gathering Post range and reduced the Generator coal use while playing The Fall of Winterhome. The [gameplay test record](docs/research/play-tests.md) gives my measurements for storage, Cookhouse production, industry, construction, research and evacuation.
 
 For interface mods, [FrostUI v4](FrostFramework/Developer/AppEntry/frost_ui.py) composes menu pages, textures and HUD panels. Compare [FrostTrainer’s city panel](FrostFramework/Mods/FrostTrainer/mod.json) with [FrostMultiplayer’s lobby](FrostFramework/Mods/FrostMultiplayer/Lobby.lua). The [Lua registry](FrostFramework/Core/Content.lua) also exposes catalogs and previews for assets, UI, laws, technology and scenarios. AUTO can apply supported changes to laws, research, events and campaign starting conditions. See the [runtime implementation](FrostFramework/Developer/AppEntry/frosttrees.py).
 
@@ -57,7 +57,7 @@ For interface mods, [FrostUI v4](FrostFramework/Developer/AppEntry/frost_ui.py) 
 
 FrostEditor 0.39.0 includes a macOS authoring interface and a Windows editor for data projects. The Windows edition lets you validate and export changes to supported buildings, recipes and behavior projects. The macOS arm64 app reads resources from a local Steam installation and prepares its cache on first launch. It includes a minute-step city simulation for testing selected rules and mod behaviors. Windows includes BehaviorLab for supported behavior programs. [Simulation and play evidence](docs/research/city.md#simulation)
 
-The screenshots below are from earlier macOS builds. Lighting and placement can differ in the game.
+I took these screenshots in earlier macOS builds. Lighting and placement can differ in the game.
 
 [![FrostEditor preview](docs/images/frost-editor-preview.png)](docs/images/frost-editor-preview.png)
 
@@ -76,7 +76,7 @@ The screenshots below are from earlier macOS builds. Lighting and placement can 
 
 [![Rescue Shift selected in the Adaptation law tree](docs/images/rescue-shift.jpg)](docs/images/rescue-shift.jpg)
 
-**The Last Convoy** · A watchman spots a light in the snow. The player can light a fire to guide the convoy or save the coal for the Generator.
+**The Last Convoy** · A watchman spots a light in the snow. I wrote two choices for the dilemma, to light a fire for the convoy or save the coal for the Generator.
 
 [![A custom dilemma with two responses and their effects on hope and discontent](docs/images/convoy.jpg)](docs/images/convoy.jpg)
 

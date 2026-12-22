@@ -4,11 +4,11 @@
 
 ## Buildings, production and stocks
 
-Building definitions connect cost, construction time and templates. A complete placement test observes both the displayed cost and the deducted stock. Cancellation, completed construction, upgrades and dismantling are separate operations. In the documented Tent test, placement consumed five wood and later dismantling returned four. The observation establishes the result for that Tent and that scenario. [Tent test](../progress.md#why-the-first-cost-test-failed)
+Building definitions connect cost, construction time and templates. A complete placement test observes both the displayed cost and the deducted stock. Cancellation, completed construction, upgrades and dismantling are separate operations. In my Tent test, I paid five wood on placement and got four back when I dismantled it. I measured that result for the Tent in A New Home. [Tent test](../progress.md#why-the-first-cost-test-failed)
 
 Blueprints describe recipe inputs, outputs and cycle time. Extraction reads a rate per unit time while production often runs in cycles. To measure a mod, record starting inventory, workforce, active recipes and other income or expenses over the same interval. Size limits and transport can affect whether production reaches city inventory. [Preset workflow](../gameplay.md) · [Recipe and building examples](../../examples/)
 
-The Winterhome campaign trials measured depot capacity before and after assignment, and compared Cookhouse inputs and output from saved city histories across two mod revisions. They also recorded the extraction rate of an active Advanced Steelworks and paused construction debits. [Recorded gameplay tests](play-tests.md)
+In my Winterhome runs, I measured depot capacity before and after assignment and compared Cookhouse inputs and output from saved city histories across two revisions. I also doubled the Gathering Post range, reduced generator coal use, and measured the output of an active Advanced Steelworks and the costs of construction while paused. [Recorded gameplay tests](play-tests.md)
 
 ## Population, difficulty and weather
 
@@ -28,6 +28,6 @@ An earlier macOS development build exercised construction, occupancy, heating an
 
 ## Simulation
 
-FrostSimulator 0.1.1 ran 1,000,000 modeled campaign attempts and a separate set of 98,304 modeled Endless attempts. The model approximates city rules and provides a repeatable comparison across policies and starting conditions. FrostEditor 0.39.0 on macOS includes the minute-step TestCity model for parts of construction, production, weather and behavior. The Windows edition includes BehaviorLab for selected behavior programs. The shared project and export formats cover supported data changes. Engine effects, full scenario transitions, exact native panel behavior and persistence require separate game tests. [FrostEditor city test](../../FrostEditor/TestCity.swift) · [Play evidence](../progress.md)
+With FrostSimulator 0.1.1, I ran 1,000,000 modeled campaign attempts and a separate set of 98,304 modeled Endless attempts. The model approximates city rules and provides a repeatable comparison across policies and starting conditions. FrostEditor 0.39.0 on macOS includes the minute-step TestCity model for parts of construction, production, weather and behavior. The Windows edition includes BehaviorLab for selected behavior programs. The shared project and export formats cover supported data changes. Engine effects, full scenario transitions, exact native panel behavior and persistence require separate game tests. [FrostEditor city test](../../FrostEditor/TestCity.swift) · [Play evidence](../progress.md)
 
 [Research library](README.md)
