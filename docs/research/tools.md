@@ -4,11 +4,11 @@
 
 ## Framework and platform scope
 
-FrostFramework 0.6 b12 targets Steam 1.6.1 on macOS and Steam 1.6.2 build 20303936 on Windows x64. Both hosts accept the same compatible single-mod data ZIP directly in `Mods`. I ran nine unchanged export packages through both readers and checked composition against each target installation. The tested packages included scenes, building types and behavior data. Each native library uses the ABI of its host.
+FrostFramework 0.6 b12 targets Steam 1.6.1 on macOS and Steam 1.6.2 build 20303936 on Windows x64. Both hosts accept the same compatible single-mod data ZIP directly in `Mods`. The comparison bank ran nine unchanged export packages through both readers and checked composition against the target installation. The tested packages included scenes, building types and behavior data. Each native library uses the ABI of its host.
 
-On 21 December, I saw the readiness indicator in the earlier r4.60 Windows build on my ROG Ally. I loaded Test Canyon and Pass of the Dreadnought in separate Endurance sessions and verified that the supplements were removed at each exit. I also composed both city ZIPs with the macOS reader in an isolated installation with Frost162. In-game construction and save/reload were outside those Windows runs.
+On 21 December, the earlier r4.60 Windows build showed the readiness indicator on a ROG Ally. It loaded Test Canyon and Pass of the Dreadnought in separate Endurance sessions and removed the supplements at each exit. The macOS reader also composed both city ZIPs in an isolated installation with Frost162. In-game construction and save/reload were outside those Windows runs.
 
-For b12, I verified 129 files in the Mac installation and 94 on the Ally. I exercised the Windows editor and companion utilities under CrossOver and in isolated tests. A native Windows playthrough of the current b12 packages remains pending. [Release downloads](../../README.md#source-and-downloads) · [Framework checks](../../FrostFramework/README.md#verify-the-published-files)
+For b12, the Mac and Ally installation checks verified 129 and 94 files respectively. The Windows editor and companion utilities were exercised under CrossOver and in isolated tests. A native Windows playthrough of the current b12 packages remains pending. [Release downloads](../../README.md#source-and-downloads) · [Framework checks](../../FrostFramework/README.md#verify-the-published-files)
 
 ## FrostTrainer
 
@@ -30,6 +30,6 @@ Report a representative result with the build, scenario, difficulty, action and 
 
 ## Community interoperability
 
-Community mods and format notes help identify compatibility questions. Match the target edition and version before comparing archives. In a Windows Solitude 5.1 comparison, I used an adapted local profile to reconstruct 49 of 51 selected target configurations byte for byte. Automatons and Modifiers remained separate gaps. The result supports those format checks for that input. Use the mod author's distribution and respect its terms. [Third-party notices](../../FrostFramework/Notices.txt)
+Community mods and format notes help identify compatibility questions. Match the target edition and version before comparing archives. In a Windows Solitude 5.1 comparison, an adapted local profile reconstructed 49 of 51 selected target configurations byte for byte. Automatons and Modifiers remained separate gaps. The result supports those format checks for that input. Use the mod author's distribution and respect its terms. [Third-party notices](../../FrostFramework/Notices.txt)
 
 [Research library](README.md)
