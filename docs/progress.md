@@ -28,7 +28,7 @@ The play measure counts up to four checks per system. An attributed signal count
 | Five-wood Tent | The menu showed five wood and the city balance changed from 30 to 25 on placement. | A New Home on macOS, with r4.21. |
 | Workshop and resource changes | Resource balances and selected city actions were matched to recorded changes. | [FrostTrainer](../FrostFramework/Mods/FrostTrainer/), with close attention to simultaneous income and spend. |
 | Custom maps and models | The project generated terrain and scenery changes and observed a revised map in play. | The [macOS FrostMapEditor installer](../FrostFramework/Mods/FrostMapEditor/) was verified separately through local generation and AUTO in an isolated game copy. |
-| Windows utilities | The host and editor processed data packages and companion panels under CrossOver. | Windows x64 Steam build 20303936. Native Windows and current in-game checks remain pending. |
+| Shared Windows and macOS data | Nine unchanged ZIPs passed both b12 readers. An earlier Windows build loaded two custom cities in Endurance on a ROG Ally. | The two FrostCity ZIPs also passed macOS composition checks. Current b12 in-game tests and native Windows utility tests remain open. [Platform evidence](research/tools.md#framework-and-platform-scope) |
 | Laws, technology, events and scenarios | The editors read, compose and export supported data changes. | Compatibility depends on the selected game build, scenario and field. |
 
 ## Why the first cost test failed
@@ -46,4 +46,4 @@ FrostLibrary reconstructed **395 configuration members byte for byte** across th
 
 The public [preset guide](gameplay.md) reproduces the Tent change with a local copy of Frostpunk. The original numeric profile includes 418 mapped fields. Compare a menu value, action and resulting city state on the same scenario and difficulty when evaluating another field.
 
-[Research library](research/README.md) · [The 200-system catalog](research/systems.md)
+[Research library](research/README.md) · [Development milestones](research/milestones.md) · [The 200-system catalog](research/systems.md)

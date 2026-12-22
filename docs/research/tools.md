@@ -4,7 +4,11 @@
 
 ## Framework and platform scope
 
-FrostFramework 0.6 b12 has a macOS host for Steam 1.6.1 and a Windows x64 host for Steam 1.6.2 build 20303936. The Windows host and utility panels were tested under CrossOver and in isolated checks. Native Windows and current in-game checks remain pending. A compatible data mod can target both readers, while a native library uses the ABI of the host for which it was built. [Release downloads](../../README.md#source-and-downloads) · [Framework checks](../../FrostFramework/README.md#verify-the-published-files)
+FrostFramework 0.6 b12 targets Steam 1.6.1 on macOS and Steam 1.6.2 build 20303936 on Windows x64. Both hosts accept the same compatible single-mod data ZIP directly in `Mods`. The comparison bank ran nine unchanged export packages through both readers and checked composition against the target installation. The tested packages included scenes, building types and behavior data. Each native library uses the ABI of its host.
+
+On 21 December, the earlier r4.60 Windows build showed the readiness indicator on a ROG Ally. It loaded Test Canyon and Pass of the Dreadnought in separate Endurance sessions and removed the supplements at each exit. The macOS reader also composed both city ZIPs in an isolated installation with Frost162. In-game construction and save/reload were outside those Windows runs.
+
+For b12, the Mac and Ally installation checks verified 129 and 94 files respectively. The Windows editor and companion utilities were exercised under CrossOver and in isolated tests. A native Windows playthrough of the current b12 packages remains pending. [Release downloads](../../README.md#source-and-downloads) · [Framework checks](../../FrostFramework/README.md#verify-the-published-files)
 
 ## FrostTrainer
 

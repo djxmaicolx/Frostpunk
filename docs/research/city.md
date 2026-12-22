@@ -20,8 +20,12 @@ Ability definitions, entity components, requirements and effects work together. 
 
 The behavior SDK can run programs against a controlled host that supplies time, inventory and event inputs. Local tests covered state transitions, timers, capacity and contention between inventory requests. A macOS construction trial exercised selected behavior scenarios in play. This evidence is scoped to the tested host and program. [Behavior SDK](../../sdk/Behaviors/) · [Native host](../../FrostFramework/Developer/AppEntry/Native/BehaviorHost.m)
 
+### Building authoring and instance tests
+
+An earlier macOS development build exercised construction, occupancy, heating and reload for selected derived housing and heating types in A New Home. A separate run displayed a custom building tab. Later editor tests separated a new type from one derived from the catalog, and saved and exported two types with independent behavior documents. The 0.38.0 authoring bank covered 125 building cases for import, zoom, save and reopen. It recorded 113 cases in the downstream bank and 12 generator phases still blocked in that cut. Five base types were observed in city panels under the earlier macOS b7 runtime. Those numbers describe that test cut. Later local generator phase checks and map selection tests remain distinct from the public 0.39.0 package and its in-game acceptance.
+
 ## Simulation
 
-FrostSimulator 0.1.1 ran 1,000,000 modeled campaign attempts and a separate set of 98,304 modeled Endless attempts. The model approximates city rules and provides a repeatable comparison across policies and starting conditions. FrostEditor also has a minute-step local city test that can exercise selected data and behavior before deployment. Both methods use models and controlled inputs. [FrostEditor city test](../../FrostEditor/TestCity.swift) · [Play evidence](../progress.md)
+FrostSimulator 0.1.1 ran 1,000,000 modeled campaign attempts and a separate set of 98,304 modeled Endless attempts. The model approximates city rules and provides a repeatable comparison across policies and starting conditions. FrostEditor 0.39.0 on macOS includes the minute-step TestCity model for parts of construction, production, weather and behavior. The Windows edition includes BehaviorLab for selected behavior programs. The shared project and export formats cover supported data changes. Engine effects, full scenario transitions, exact native panel behavior and persistence require separate game tests. [FrostEditor city test](../../FrostEditor/TestCity.swift) · [Play evidence](../progress.md)
 
 [Research library](README.md)

@@ -4,6 +4,7 @@ FrostLibrary documents how the original Frostpunk stores data, starts a game ses
 
 | Chapter | Topics |
 | --- | --- |
+| [Development milestones](milestones.md) | Versioned results from the original entry point through the current public releases |
 | [Coverage and evidence](../progress.md) | Score, scoring method, play observations and representative mod tests |
 | [The 200-system catalog](systems.md) | Engine class, play evidence, structural evidence and modification evidence for every system ID |
 | [Engine and resources](engine.md) | Research method, lifecycle, native integration, event receivers, Lua bridges, archives, diagnostics and compatibility |
