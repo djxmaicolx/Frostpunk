@@ -11,12 +11,13 @@ Use the download for your platform. These are development builds. On macOS, the 
 | Project | Source | macOS | Windows x64 |
 | --- | --- | --- | --- |
 | FrostFramework 0.6 b12 | [Core and macOS host](FrostFramework/) · [Windows host](FrostFramework/Windows/) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-b12-macOS.zip) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-b12-Windows.zip) |
+| Frost162 1.0.0 · **Unofficial 1.6.2 update** | [Source and installation guide](FrostFramework/Updates/Frost162/) | [Nexus Mods · Update files](https://www.nexusmods.com/frostpunk/mods/18?tab=files) | — |
 | FrostEditor 0.39.0 | [macOS editor](FrostEditor/) · [Windows editor](FrostEditor/Windows/) | [arm64 app ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-macOS.zip) | [Data editor ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-Windows.zip) |
 | FrostMapEditor 0.4.0 / 0.1.0 | [macOS mod](FrostFramework/Mods/FrostMapEditor/) · [Windows utility](FrostFramework/Windows/Utilities/Map/) | [Source and local build requirements](FrostFramework/Mods/FrostMapEditor/) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.1.0-Windows.zip) |
 | FrostTrainer 1.3.1 / 0.1.0 | [macOS mod](FrostFramework/Mods/FrostTrainer/) · [Windows utility](FrostFramework/Windows/Utilities/Trainer/) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-1.3.1-macOS.zip) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-0.1.0-Windows.zip) |
 | FrostMultiplayer 0.16.1 alpha | [macOS mod](FrostFramework/Mods/FrostMultiplayer/) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMultiplayer-0.16.1-alpha-macOS.zip) | — |
 
-The Windows map editor and trainer use a companion panel and a local browser. They export changes for the next launch. The macOS trainer adds a city HUD with live controls. The macOS in-game map editor depends on the local Frost162 layer and game-derived scenes and textures. Its public download is pending. The separate FrostEditor app is available on macOS and Windows.
+The Windows map editor and trainer use a companion panel and a local browser. They export changes for the next launch. The macOS trainer adds a city HUD with live controls. The macOS in-game map editor requires the [unofficial Frost162 update](FrostFramework/Updates/Frost162/) and a scene and texture cache generated from the local game. Its public installer is pending. The separate FrostEditor app is available on macOS and Windows.
 
 ## What changed in 0.6 b12
 

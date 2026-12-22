@@ -3,6 +3,7 @@
 - [Bootstrap](Bootstrap/), [Lua core](Core/), and [loader](loader.lua) implement the common runtime.
 - [AppEntry](Developer/AppEntry/) contains the macOS host source, native interfaces, and data preparation.
 - [Windows](Windows/) contains the x64 host and the [shared native panel and browser utilities](Windows/Utilities/).
+- [Frost162](Updates/Frost162/) is the optional, unofficial 1.6.2 update for macOS.
 - [Mods](Mods/) contains the native macOS utilities and FrostMultiplayer. The [SDK](../sdk/) and [examples](../examples/) contain authoring interfaces and presets.
 
 For installation, use the [download table](../README.md#source-and-downloads) and [installation guide](../docs/install.md). This checkout contains the released macOS runtime sources and the development sources for the Windows host. Rebuilding the complete macOS distribution also requires the local release inputs and original game files used by the build. Installation uses the packaged profiles and helpers.
