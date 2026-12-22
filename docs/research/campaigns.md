@@ -20,4 +20,8 @@ Event tables reference conditions and effects and may participate in a scenario-
 
 The unofficial Frost162 update adapts selected Windows 1.6.2 data to macOS 1.6.1. Its source verifies both Steam inputs and reconstructs a pinned update manifest. [Frost162 source and guide](../../FrostFramework/Updates/Frost162/)
 
+## Campaign observations
+
+The Fall of Winterhome was run with a reference profile and a modified profile to measure selected costs, stock limits and evacuation objectives. The recorded modified run reached the final evacuation on Medium with 500 places and the fifth deck completed. Its evidence includes checkpoints for expedition objectives, shipments, construction and research. A separate A New Home campaign reached victory on day 40, and an On The Edge run recorded a day-35 victory and three trade routes. These are scenario-specific observations that complement the configuration readers.
+
 [Research library](README.md)

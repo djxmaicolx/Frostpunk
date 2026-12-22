@@ -9,7 +9,7 @@ Use [the ZIP for your platform](../README.md#source-and-downloads). Back up your
 3. Keep Steam running and open Frostpunk normally. Look for **FROST FRAMEWORK · READY**. Type `:help` in FrostShell for commands.
 4. To update a compatible installation, quit Frostpunk and FrostShell first. Run `Update.command` from the newly extracted ZIP. For earlier public builds, use their `Uninstall.command` and wait for restoration before installing b12.
 
-The installer reads startup resources from the local Steam installation and preserves the original application in its transaction directory.
+The installer reads startup resources from the local Steam installation and preserves the original application in its transaction directory. It generates a supplementary startup archive and configures the game's external repository. [How the macOS entry point works](research/engine.md#how-the-macos-entry-point-works)
 
 ### Frost162 · Unofficial 1.6.2 update for macOS
 
@@ -34,7 +34,7 @@ For FrostMapEditor and FrostTrainer, extract each mod folder into `FrostFramewor
 
 ## Add a mod
 
-Close the game and FrostShell first. b12 accepts a supported single-mod data ZIP directly in `FrostFramework/Mods`. Put extracted native mods in their own directory, with `mod.json` alongside `mod.dylib` on macOS or `mod.dll` on Windows. Extract multi-mod bundles and retain one copy of each mod ID.
+Close the game and FrostShell first. b12 accepts a supported single-mod data ZIP directly in `FrostFramework/Mods`. Put extracted native mods in their own directory, with `mod.json` alongside `mod.dylib` on macOS or `mod.dll` on Windows. Extract multi-mod bundles and retain one copy of each mod ID. A compatible data ZIP can be copied to both systems without repackaging. The [platform tests](research/tools.md#framework-and-platform-scope) describe the configurations checked.
 
 - [Tent preset](gameplay.md). Check that People → Tent costs five wood.
 - [FrostTrainer for macOS](../FrostFramework/Mods/FrostTrainer/). Use the hammer below Settings. Set research and gathering back to ×1 before saving if you want their normal rates.

@@ -14,6 +14,14 @@ The inspected macOS loop dispatches input, updates game state and renders. Initi
 
 The macOS AppEntry path verifies the configured game and framework, prepares an isolated resource plan and lets AUTO compose the active mods at launch. Restoration is part of the installation and session lifecycle. On Windows the host and adapter have separate integration code and validation. [AUTO startup](../../FrostFramework/Developer/AppEntry/auto_start.py) · [Windows host](../../FrostFramework/Windows/) · [Installation](../install.md)
 
+## How the macOS entry point works
+
+Liquid Engine mounts `~/Library/Application Support/11bitstudios/Frostpunk/` as `project`. In the first local tests on 8 December, the engine loaded a Lua file from that mount and read a changed version when the file was executed again during the same session. During the normal startup sequence, the game already loads `scripts/gamemain.lua` from its `common` resources.
+
+On 9 December, a Finder startup verified that the engine follows the `Repository` field in the user configuration file `config.bin` to an external archive directory. Liquid read a `common_001.dat` and `common_001.idx` supplement there. The supplement supplied the startup script with one additional call to `gLua:ExecuteFile("FrostFramework/Bootstrap/entry", "project")`. Two startup passes were observed. The bootstrap guard initialized the core once. The historical validation copy matched its 3,801-entry application inventory after startup. [Configuration reader](../../FrostFramework/Tools/repository_config.py) · [Supplement generator](../../FrostFramework/Tools/frostinstall.py) · [Bootstrap](../../FrostFramework/Bootstrap/entry.lua)
+
+The current installer generates that supplement from the locally installed Steam resources. It sets `Repository` to the framework's resource directory and creates a link from the user-data directory so that `project/FrostFramework` resolves to the local framework. AppEntry prepares the session, while the Lua bootstrap starts the core and its content APIs inside the engine. A recovery journal tracks the settings and resources managed by the installer. [Installation](../install.md) · [Lua loader](../../FrostFramework/loader.lua) · [Session resource preparation](../../FrostFramework/Developer/AppEntry/gameplay_resources.py)
+
 ## Archives and Lua
 
 A resource index maps IDs to byte ranges in a data archive. In the Tent case the game used the first numbered supplement on the tested build, so the framework had to combine HUD and template changes before launch. The [cost experiment](../progress.md#why-the-first-cost-test-failed) documents the resulting price and inventory deduction. [Resource composer](../../FrostFramework/Developer/AppEntry/gameplay_resources.py)

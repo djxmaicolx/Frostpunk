@@ -19,13 +19,15 @@ Use the download for your platform. These are development builds. On macOS, the 
 
 The Windows map editor and trainer use a companion panel and a local browser. They export changes for the next launch. The macOS trainer adds a city HUD with live controls. The [macOS map editor installer](FrostFramework/Mods/FrostMapEditor/) builds the scenes and textures from your Steam installation and uses the [unofficial Frost162 update](FrostFramework/Updates/Frost162/). The separate FrostEditor app is available on macOS and Windows.
 
-## What changed in 0.6 b12
+## Windows and macOS compatibility
 
-FrostFramework now has a Windows x64 data host. Both editions load compatible single-mod data ZIPs directly from `Mods`. Native modules and multi-mod bundles have separate installation steps. The latest framework was checked in local installations. The Windows editor and utilities were also exercised under CrossOver. Native Windows and current in-game checks remain pending.
+Both editions of FrostFramework 0.6 b12 load compatible single-mod data ZIPs directly from `Mods`. Nine previously exported ZIPs passed both data readers in isolated tests. On an earlier build, a Windows ROG Ally loaded two custom cities into Endurance and removed the temporary resources at exit. Both city packages also passed composition on macOS. The current packages were checked in local installations. In-game verification of b12 on native Windows and its companion utilities remains pending. Native libraries are platform-specific. [Platform test details](docs/research/tools.md#framework-and-platform-scope)
 
 The repository has one current edition per project and platform. The [framework source notes](FrostFramework/README.md) describe the source layout and local build inputs. [FrostEditor’s source notes](FrostEditor/README.md) explain the files required for a native build.
 
 ## FrostLibrary
+
+The [development milestones](docs/research/milestones.md) trace the macOS entry point, shared mod format, original 3D assets, city simulation, in-game map editing and the rest of the technical work, with the version and test environment for each result.
 
 The research inventory covers **200 game systems**. The latest review records **87.35% technical coverage**, with **99.50% tool support** and **56.25% on the play-evidence measure**. Browse the research notes by topic and open the system catalog for the evidence recorded for each system. [Research library](docs/research/) · [System catalog](docs/research/systems.md)
 
@@ -51,7 +53,7 @@ For interface mods, [FrostUI v4](FrostFramework/Developer/AppEntry/frost_ui.py) 
 
 ## FrostEditor preview
 
-FrostEditor 0.39.0 includes a macOS authoring interface and a Windows editor for data projects. The Windows edition lets you validate and export changes to supported buildings, recipes and behavior projects. The macOS arm64 app reads resources from a local Steam installation and prepares its cache on first launch.
+FrostEditor 0.39.0 includes a macOS authoring interface and a Windows editor for data projects. The Windows edition lets you validate and export changes to supported buildings, recipes and behavior projects. The macOS arm64 app reads resources from a local Steam installation and prepares its cache on first launch. It includes a minute-step city simulation for testing selected rules and mod behaviors. Windows includes BehaviorLab for supported behavior programs. [Simulation and play evidence](docs/research/city.md#simulation)
 
 The screenshots below are from earlier macOS builds. Lighting and placement can differ in the game.
 

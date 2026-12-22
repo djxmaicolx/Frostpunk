@@ -8,6 +8,8 @@ FrostEditor can inspect main-menu and scenario views with assets from a local ga
 
 FrostFramework composes supported menu and HUD additions from declared recipes. UI element identity, ancestry, visibility and transitions govern which element can be selected. A runtime test should open the game menu or city HUD, interact with the new control, return to its original screen and repeat after a scene change. [Menu templates](../../FrostFramework/Developer/AppEntry/menu_templates.py) · [FrostUI implementation](../../FrostFramework/Developer/AppEntry/frost_ui.py)
 
+FrostEditor's menu authoring tests reconstructed campaign and Endless selectors with local images and UI recipes, including difficulty views. A historical branch tested adding a ninth Endless entry in an isolated copy. Development builds also exercised a map selection opening a panel for the selected instance. The remaining work is to check control receivers, navigation transitions and native layout against the individual game destinations.
+
 ## Input, panels and property updates
 
 Keyboard and pointer events reach the active screen when the game accepts input. Focus and control ownership can change when a mod switches between the map, city or native HUD. Panel opening, text input and command execution are separate paths. Validate each action on the screen that owns it. [Native input ownership](../../FrostFramework/Developer/AppEntry/Native/InputOwnership.h)
