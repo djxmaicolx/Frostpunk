@@ -11,12 +11,12 @@ Use the download for your platform. These are development builds. On macOS, the 
 | Project | Source | macOS | Windows x64 |
 | --- | --- | --- | --- |
 | FrostFramework 0.6 b12 | [Core and macOS host](FrostFramework/) · [Windows host](FrostFramework/Windows/) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-b12-macOS.zip) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-b12-Windows.zip) |
-| FrostEditor 0.39.0 | [macOS editor](FrostEditor/) · [Windows editor](FrostEditor/Windows/) | Source preview | [Data editor ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-Windows.zip) |
-| FrostMapEditor 0.4.0 / 0.1.0 | [macOS mod](FrostFramework/Mods/FrostMapEditor/) · [Windows utility](FrostFramework/Windows/Utilities/Map/) | Source preview | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.1.0-Windows.zip) |
+| FrostEditor 0.39.0 | [macOS editor](FrostEditor/) · [Windows editor](FrostEditor/Windows/) | [arm64 app ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-macOS.zip) | [Data editor ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-Windows.zip) |
+| FrostMapEditor 0.4.0 / 0.1.0 | [macOS mod](FrostFramework/Mods/FrostMapEditor/) · [Windows utility](FrostFramework/Windows/Utilities/Map/) | [Source and local build requirements](FrostFramework/Mods/FrostMapEditor/) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.1.0-Windows.zip) |
 | FrostTrainer 1.3.1 / 0.1.0 | [macOS mod](FrostFramework/Mods/FrostTrainer/) · [Windows utility](FrostFramework/Windows/Utilities/Trainer/) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-1.3.1-macOS.zip) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-0.1.0-Windows.zip) |
 | FrostMultiplayer 0.16.1 alpha | [macOS mod](FrostFramework/Mods/FrostMultiplayer/) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMultiplayer-0.16.1-alpha-macOS.zip) | — |
 
-The Windows map editor and trainer use a companion panel and a local browser. They export changes for the next launch. The macOS trainer adds a city HUD with live controls. The macOS map editor’s native integration still needs an in-game test with the current framework.
+The Windows map editor and trainer use a companion panel and a local browser. They export changes for the next launch. The macOS trainer adds a city HUD with live controls. The macOS in-game map editor depends on the local Frost162 layer and game-derived scenes and textures. Its public download is pending. The separate FrostEditor app is available on macOS and Windows.
 
 ## What changed in 0.6 b12
 
@@ -46,7 +46,7 @@ For interface mods, [FrostUI v4](FrostFramework/Developer/AppEntry/frost_ui.py) 
 
 ## FrostEditor preview
 
-FrostEditor 0.39.0 includes a macOS authoring interface and a Windows editor for data projects. The Windows edition lets you validate and export changes to supported buildings, recipes and behavior projects. The native macOS build uses resources from the user’s own game installation.
+FrostEditor 0.39.0 includes a macOS authoring interface and a Windows editor for data projects. The Windows edition lets you validate and export changes to supported buildings, recipes and behavior projects. The macOS arm64 app reads resources from a local Steam installation and prepares its cache on first launch.
 
 The screenshots below are from earlier macOS builds. Lighting and placement can differ in the game.
 

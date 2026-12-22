@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 from pathlib import Path, PurePosixPath
+import plistlib
 import stat
 import sys
 import zipfile
@@ -12,6 +13,7 @@ ROOT = HERE.parent
 PACKAGES = {
     "FrostFramework-0.6-b12-macOS.zip": ("FrostFramework/Tools/Package.json", "FrostFramework/"),
     "FrostFramework-0.6-b12-Windows.zip": ("FrostFramework/Package.json", ""),
+    "FrostEditor-0.39.0-macOS.zip": ("FrostEditor-0.39.0.app/Contents/Info.plist", "FrostEditor-0.39.0.app/Contents/"),
     "FrostEditor-0.39.0-Windows.zip": ("FrostEditor/Package.json", "FrostEditor/"),
     "FrostMapEditor-0.1.0-Windows.zip": ("FrostMapEditor/mod.json", "FrostMapEditor/"),
     "FrostTrainer-0.1.0-Windows.zip": ("FrostTrainer/mod.json", "FrostTrainer/"),
@@ -60,6 +62,18 @@ def check_preset(archive, prefix):
 def check_package(path, manifest, prefix):
     with zipfile.ZipFile(path) as archive:
         members = inventory(archive)
+        if manifest.endswith("Info.plist"):
+            info = plistlib.loads(archive.read(manifest))
+            require(info["CFBundleShortVersionString"] == "0.39.0" and info["CFBundleVersion"] == "60"
+                    and info["CFBundleExecutable"] == "FrostEditor", path.name)
+            require(all(name.startswith(prefix) for name in members), "Mac editor bundle")
+            for name in ("MacOS/FrostEditor", "MacOS/Thumbnails", "Resources/BehaviorLab"):
+                key = prefix + name
+                require(archive.read(key).startswith(bytes.fromhex("cffaedfe"))
+                        and archive.getinfo(key).external_attr >> 16 & 0o111, key)
+            require(prefix + "_CodeSignature/CodeResources" in members, "Mac editor signature inventory")
+            return
+
         info = json.loads(archive.read(manifest))
         if "files" in info:
             expected = {prefix + name for name in info["files"]}
