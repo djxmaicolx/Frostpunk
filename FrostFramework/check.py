@@ -15,6 +15,10 @@ PACKAGES = {
     "FrostFramework-0.6-b12-Windows.zip": ("FrostFramework/Package.json", ""),
     "FrostEditor-0.39.0-macOS.zip": ("FrostEditor-0.39.0.app/Contents/Info.plist", "FrostEditor-0.39.0.app/Contents/"),
     "FrostEditor-0.39.0-Windows.zip": ("FrostEditor/Package.json", "FrostEditor/"),
+    "FrostMapEditor-0.4.0-macOS-Installer.zip": (
+        "FrostMapEditor-0.4.0-macOS-Installer/Installer.json",
+        "FrostMapEditor-0.4.0-macOS-Installer/",
+    ),
     "FrostMapEditor-0.1.0-Windows.zip": ("FrostMapEditor/mod.json", "FrostMapEditor/"),
     "FrostTrainer-0.1.0-Windows.zip": ("FrostTrainer/mod.json", "FrostTrainer/"),
     "FrostTrainer-1.3.1-macOS.zip": ("FrostTrainer/mod.json", "FrostTrainer/"),
@@ -75,6 +79,22 @@ def check_package(path, manifest, prefix):
             return
 
         info = json.loads(archive.read(manifest))
+        if manifest.endswith("Installer.json"):
+            require(info["version"] == "0.4.0", "Mac map editor installer version")
+            files = info["files"]
+            require(members == {prefix + name for name in files} | {manifest}, path.name)
+            launcher = files["Install FrostMapEditor.command"]
+            require(launcher["mode"] == 0o755, "Mac map editor launcher mode")
+            for name, record in files.items():
+                key = prefix + name
+                data = archive.read(key)
+                require(len(data) == record["bytes"] and digest(data) == record["sha256"]
+                        and data == (ROOT / record["source"]).read_bytes()
+                        and archive.getinfo(key).external_attr >> 16 & 0o777 == record["mode"], key)
+            require(all(PurePosixPath(key).suffix not in {".dat", ".idx", ".dylib", ".zip"}
+                        for key in members), "source-only Mac map editor installer")
+            return
+
         if "files" in info:
             expected = {prefix + name for name in info["files"]}
             require(members == expected | {manifest}, path.name)

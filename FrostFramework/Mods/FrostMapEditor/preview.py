@@ -147,11 +147,11 @@ def live_scene(files, base, profile, catalog):
     return dict(files, binaryscene=scene.encode(),reslist=deps)
 
 
-def compile_pair(framework, path, scratch):
+def compile_pair(framework, path, scratch, steam_index):
     """El diseño se compila por FrostMaps sin activar reglas ni registrar una campaña."""
     import visual_catalog
     profile = api.read_json(Path(frostmaps.__file__).with_name('MapProfile.json'))
-    visual_catalog.bind(profile)
+    visual_catalog.bind(framework, profile, steam_index)
     city = profile['cities'][canvas.SOURCE]
     index = scene_index(framework, profile)
     base = originals(framework, profile, index)
@@ -197,7 +197,7 @@ def compile_pair(framework, path, scratch):
     import live_objects
     rows = [dict(row,parts=live_objects.parts(profile,row['asset']))
             for row in structures.catalog(profile)] + models
-    bar = native_build.compile_bar(profile,bundle,rows)
+    bar = native_build.compile_bar(framework, profile, bundle, rows, steam_index)
     return bundle, dict(plays=plays, models=models, buildings=rows, bar=bar,
         new=new, custom=existing, filter=removed,
         placed=placed, markers=markers, design=stats['design'], ground=ground, title=project.name,
@@ -205,6 +205,10 @@ def compile_pair(framework, path, scratch):
 
 
 def compile_editor(fw, path, scratch):
+    from steam_assets import run
+
+    steam_index = scratch / "SteamIndex.sqlite"
+    run(fw, steam_index, "index", {})
     import story
     profile=api.read_json(fw/'Developer/AppEntry/MapProfile.json')
     if path is not None and path.suffix.lower()=='.frostproject':
@@ -218,7 +222,7 @@ def compile_editor(fw, path, scratch):
     else:
         key=canvas.SOURCE
     # La costa vacía sirve de base privada al elegir una historia de nieve.
-    bundle, report = compile_pair(fw, path if key==canvas.SOURCE else None, scratch)
+    bundle, report = compile_pair(fw, path if key==canvas.SOURCE else None, scratch, steam_index)
     report['customSource']=story.SCENES.index(key)
     if key!=canvas.SOURCE:
         report['title']=current.name

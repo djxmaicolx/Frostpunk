@@ -7,18 +7,15 @@ vista del modelo y FrostUI la presenta como una celda de UIPictureRecipe.
 """
 from contextlib import closing
 from functools import lru_cache
-import json
 import math
 from pathlib import Path
 import re
 import sqlite3
 import struct
 import subprocess
-import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
-ROOT=HERE.parents[2]
 NAME=r'UI\Tiles\FFME_Meshes.dds'
 TILE=128
 COLUMNS=16
@@ -91,29 +88,27 @@ def render(packets):
 
 
 def originals(request):
-    # Aislar el lector F4 de los módulos del mismo nombre en AppEntry.
-    sys.path[:0]=[str(ROOT/'Development/Source/Archive'),str(ROOT/'FrostLibrary/Tools/FrostDecompiler/F4'),
-                  str(HERE.parent/'FrostEditor/Readers')]
-    import spatial
     import campaigns
-    frost=spatial.frost
+    import frost
+    from scene_profile import schema
+    from entities import Codec
+
     with closing(frost.db_open()) as db:
-        db.row_factory=sqlite3.Row
-        rows={r['key']:r for r in spatial.graphics.inventory(db) if r['kind']==1}
-        codec=campaigns.scenes.entities.Codec(campaigns.scenes.profile.schema())
-        textures={r['resolved']:r for r in db.execute("SELECT * FROM resource WHERE pack='textures-s3'")}
-        check(not db.execute("SELECT 1 FROM resource WHERE pack='textures-s3' AND id=?",
-                             (request['id'],)).fetchone(),'COLLISION')
+        db.row_factory = sqlite3.Row
+        rows = {r['key']: r for r in campaigns.spatial.graphics.inventory(db) if r['kind'] == 1}
+        codec = Codec(schema())
+        entries = frost.ARCHIVE.entries('textures-s3')
+        check(request['id'] not in entries, 'COLLISION')
 
         class Palette:
             @lru_cache(maxsize=128)
             def material(self,path):
-                return mip(frost.ARCHIVE.read(textures[path]),'environment/tree/' in path)
+                return mip(frost.ARCHIVE.unpack('textures-s3', frost.key(path)), 'environment/tree/' in path)
 
             def color(self,block):
                 for match in re.finditer(rb'[ -~]{3,170}\.dds',block,re.I):
                     path=match[0].decode().lower().replace('\\','/')[:-4]+'.texture'
-                    if path in textures and re.search(r'(?:_(alb|col|dif|diff|color|c)(_|\.| )|[0-9]col\.|/re_wood_002\.)',path):
+                    if frost.key(path) in entries and re.search(r'(?:_(alb|col|dif|diff|color|c)(_|\.| )|[0-9]col\.|/re_wood_002\.)',path):
                         return self.material(path)
                 return None
 
@@ -126,11 +121,6 @@ def originals(request):
             return raw[k+28:end],stride,[(tex or default,indices) for tex,indices in groups]
 
         return render(packet([(m,*mesh(guid)) for guid,m in model]) for model in request['models'])
-
-
-@lru_cache(maxsize=2)
-def compiled(request):
-    return subprocess.check_output([sys.executable,'-IB',__file__,'--render'],input=request,timeout=90)
 
 
 def custom(row,bundle):
@@ -148,7 +138,7 @@ def custom(row,bundle):
     return packet([(IDENTITY,raw[473:end],stride,[(mip(albedo),raw[end+20:end+20+6*count])])])
 
 
-def prepare(profile,bundle,rows):
+def prepare(framework, profile, bundle, rows, index):
     from frost_ids import murmur2
     import native_build
     key=murmur2((NAME[:-4].lower().replace('\\','/')+'.texture').encode())
@@ -171,7 +161,8 @@ def prepare(profile,bundle,rows):
     if models or external:
         tiles=originals+external
         check(len(tiles)<=COLUMNS*COLUMNS,'LIMIT')
-        pixels=compiled(json.dumps({'id':f'{key:08x}','models':models},separators=(',',':')).encode()) if models else b''
+        from steam_assets import run
+        pixels = run(framework, index, "icons", {"id": f"{key:08x}", "models": models}) if models else b''
         if external:
             pixels+=render(custom(r,bundle) for r in external)
         check(len(pixels)==4*len(tiles)*TILE*TILE,'SIZE')
@@ -191,7 +182,3 @@ def prepare(profile,bundle,rows):
         images[key]=bytes(data)
     check(len(icons)==len(rows),'CATALOG')
     return icons
-
-
-if __name__=='__main__' and sys.argv[1:]==['--render']:
-    sys.stdout.buffer.write(originals(json.load(sys.stdin.buffer)))
