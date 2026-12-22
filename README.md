@@ -2,7 +2,7 @@
 
 I’m building FrostFramework to help people make and share mods for the original Frostpunk. The project includes a mod loader, an external editor, an in-game map editor on macOS, a Windows map utility, and gameplay tools.
 
-[Installation guide](docs/install.md) · [Verify downloads](downloads/SHA256SUMS) · [Make a gameplay preset](docs/gameplay.md) · [Research notes](docs/progress.md)
+[Installation guide](docs/install.md) · [Verify downloads](downloads/SHA256SUMS) · [Make a gameplay preset](docs/gameplay.md) · [Research library](docs/research/) · [Coverage and evidence](docs/progress.md)
 
 ## Source and downloads
 
@@ -24,6 +24,10 @@ The Windows map editor and trainer use a companion panel and a local browser. Th
 FrostFramework now has a Windows x64 data host. Both editions load compatible single-mod data ZIPs directly from `Mods`. Native modules and multi-mod bundles have separate installation steps. The latest framework was checked in local installations. The Windows editor and utilities were also exercised under CrossOver. Native Windows and current in-game checks remain pending.
 
 The repository has one current edition per project and platform. The [framework source notes](FrostFramework/README.md) describe the source layout and local build inputs. [FrostEditor’s source notes](FrostEditor/README.md) explain the files required for a native build.
+
+## FrostLibrary
+
+The research inventory covers **200 game systems**. The latest review records **87.35% technical coverage**, with **99.50% tool support** and **56.25% on the play-evidence measure**. Browse the research notes by topic and open the system catalog for the evidence recorded for each system. [Research library](docs/research/) · [System catalog](docs/research/systems.md)
 
 ## Make your own mod
 
