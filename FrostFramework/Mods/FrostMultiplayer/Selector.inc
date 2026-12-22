@@ -291,3 +291,4 @@ static void MPDots(CGFloat y,CGFloat half) {
     self.layer.contents=(__bridge id)frame;
     CGImageRelease(frame);
 }
+

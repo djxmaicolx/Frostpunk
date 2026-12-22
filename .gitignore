@@ -17,8 +17,6 @@ __pycache__/
 /FrostFramework/Mods/*.zip
 /FrostFramework/Mods/*/Build/
 /FrostFramework/Repository/*
-!/FrostFramework/Repository/common_001.dat
-!/FrostFramework/Repository/common_001.idx
 CaptureRoot.txt
 Enabled.json
 ConsoleOutput.html
@@ -33,3 +31,10 @@ ConsoleOutput.html
 /Recovery/
 /github.md
 /AGENTS.md
+
+# Compiled platform binaries and editor bundles
+*.app/
+*.dll
+*.exe
+*.asi
+*.pyz

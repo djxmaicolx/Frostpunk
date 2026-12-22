@@ -10,6 +10,8 @@ if __name__=='__main__':
     import sys
     sys.path.insert(0,str(Path(__file__).resolve().parent))
 import integration as api
+import frostmesh
+import frostroles
 
 require=api.require
 BUILDERS='0d8ed6c5'
@@ -328,7 +330,7 @@ def sector(item,at,center,root,added,scale=1):
 
 def validate_object(o):
     keys={'amount','asset','elevation','enabled','footprint','id','name','pos','rotation','scale','solid'}
-    require(type(o) is dict and set(o) in (keys,keys|{"polar"}) and type(o['id']) is str and
+    require(type(o) is dict and keys<=set(o)<=keys|{'polar','role'} and type(o['id']) is str and
             re.fullmatch('[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}',o['id'])
             and type(o['asset']) is str and type(o['name']) is str and 0<len(o['name'])<=100
             and type(o['enabled']) is bool and type(o['solid']) is bool
@@ -644,7 +646,80 @@ def street_contact(s,roads):
     return False
 
 
-def objects(scene,profile,source,design,info,moves):
+
+
+
+LANDSHIP = (
+    ('507c82be9381c1b5134c69454a11b4df','eff_dreadnought_01'),
+    ('12f2c0589f98e89c0840604ad6554062','eff_dreadnought_02'),
+)
+LANDSHIP_PATH='graphics/effects/00sequences/winterhome/'
+
+
+def steel_templates(load, *, windows=None):
+    """Solo sobre los cuatro miembros verificados por MapProfile. Conservar buffers y rangos de dibujo."""
+    from frost_ids import murmur2
+    table=load('fdf27723')
+    first,second,metal=map(load,('e6e18f50','5dd5174d','746fcfb5'))
+
+
+    material=metal[701552:702591]
+    require(material.startswith(struct.pack('<I',608)) and
+            material.endswith(b'ALBEDO_TEXTURE INTERIOR_AFFECT_EMISSIVE MATERIAL_TEXTURE NORMAL_MAPPING'+bytes(1))
+            and b'RES_Metal_002_ALB_00.dds' in material and b'RES_Metal_002_NOR_00.dds' in material,
+            'MAP_STEEL_MATERIAL')
+    if windows is None: windows=bool(api.platform_io)
+    start=323690 if windows else 323081
+    require(struct.unpack_from('<II',table)==(0xc0deeeef,6305 if windows else 6292) and
+            table[start:start+11]==b'Winterhome'+bytes(1) and
+            struct.unpack_from('<I',table,start+11)==(15,) and
+            table[start+31:start+63]==first[:16]+second[:16], 'MAP_STEEL_CATALOG')
+
+
+    neutral=metal[702591+249:702591+289]
+    require(neutral==metal[704023+249:704023+289]==struct.pack('<10f',1,0,1,0,1,1,1,1,0,0)
+            and metal[702591+16]==metal[704023+16]==1,'MAP_STEEL_PARAMETERS')
+    result={}
+    for (guid,name),(raw,start,end,triangles) in zip(LANDSHIP,(
+            (first,1404900,1405904,31042),(second,1440104,1441084,32277))):
+        key=bytes.fromhex(guid)
+        ident=murmur2((LANDSHIP_PATH+name+'.binarytemplate').encode())
+        require(raw[:16]==key and b'EFF_'+name[4:].encode()+bytes(1)+key+struct.pack('<I',1) in table and
+                raw[start:start+4]==material[:4] and b'EMISSIVE_MASK' in raw[start:end] and
+                struct.unpack_from('<II',raw,end+17)==(0,triangles),'MAP_STEEL_GROUP')
+
+
+        groups=([(end,0,triangles,3500),(1407292,93126,60,4000)] if raw is first else
+                [(end,0,triangles,3000)])
+        body=bytearray(raw)
+        for at,offset,count,power in groups:
+            require(raw[at-1]==0 and raw[at+16]==0x10 and
+                    struct.unpack_from('<II',raw,at+17)==(offset,count) and
+                    raw[at+149:at+185]==struct.pack('<III',offset,count,0)*3 and
+                    struct.unpack_from('<f',raw,at+285)==(power,),'MAP_LANDSHIP_PARAMETERS')
+            body[at+16]=metal[702591+16]
+            body[at+249:at+289]=neutral
+        body[start:end]=material
+        result[ident]=bytes(body)
+    require(set(result)=={0xe6e18f50,0x5dd5174d},'MAP_STEEL_IDS')
+    return result
+
+
+def place_static(scene,profile,source,key,o,parts,scale,directory):
+    donor=source(BUILDERS).items['3a3ac61d140b248fd749142e568a6a05']
+    require(donor.kind==1 and len(donor.body)==238 and
+            donor.template=='fde19ae408dbe0bf014a53b5ad386508','MAP_LANDSHIP_PROFILE')
+    for guid,name in parts:
+        _,obj=scene.clone(donor,key+'/'+name,scene.root,scene.city['layer'])
+        obj.template=guid
+
+        struct.pack_into('<16f',obj.body,43,1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)
+        obj.transform(*o['pos'],o['elevation'],o['rotation'],scale*o['scale'])
+        profile['dependencies'][guid]=['templates/'+directory+name,1,0,[]]
+        scene.templates.add(guid)
+
+
+def objects(scene,profile,source,design,info,moves,parts=(),roles=None):
     seen=set()
     info.update(objects=0,markers={},buildings=0)
     variants=profile['variants'] if scene.city==profile['cities'][BUILDERS] else {}
@@ -664,22 +739,37 @@ def objects(scene,profile,source,design,info,moves):
             continue
         asset=o['asset']
         sector_data=o.get('polar')
+        lot=profile['lots'].get(asset)
+        if 'role' in o:
+            base,lot=frostroles.resolve(profile,o,scene.map_id==BUILDERS)
         if 'polar' in o:
-            require(asset in profile['lots'] and o['scale']==1 and o['solid'],'MAP_POLAR_ASSET')
-            pos,angle,outline=polar_pose(net,center,profile['lots'][asset],sector_data)
+            require(lot and o['scale']==1 and o['solid'],'MAP_POLAR_ASSET')
+            pos,angle,outline=polar_pose(net,center,lot,sector_data)
             require(math.dist(pos,o['pos'])<.002 and abs(angle-o['rotation'])<.002,'MAP_POLAR_POSE')
             require(polar_free(net,sector_data,occupied,scene.bounds,piles,outline),'MAP_POLAR_BLOCKED')
             occupied.append(sector_data)
             info['polar']+=1
             if 'streets' in design and street_contact(sector_data,net['roads']):
                 info['streetContacts']+=1
-        elif asset in profile['lots'] and math.dist(center,o['pos'])-profile['lots'][asset]['depth']*net['step']*o['scale']/2<reserve(net,profile['lots'][asset]):
+        elif lot and math.dist(center,o['pos'])-lot['depth']*net['step']*o['scale']/2<reserve(net,lot):
             info['legacyReserved']+=1
+        if 'role' in o:
+            require(roles is not None,'ROLE_CONTEXT')
+            roles.place(scene,source,key,o,base,parts,info,center)
+            info['objects']+=1
+            continue
         if asset in MARKERS:
             info['markers'][asset]=info['markers'].get(asset,0)+1
             continue
         require(o['amount']==1,'MAP_OBJECT_QUANTITY_UNSUPPORTED')
-        place(scene,profile,source,asset,key,o['pos'],o['rotation'],o['scale'],o['elevation'],variants.get(asset),sector_data)
+        if asset=='wh_dreadnought':
+            place_static(scene,profile,source,key,o,LANDSHIP,8,LANDSHIP_PATH)
+            info["landship"]="steel"
+        elif asset.startswith('ff_static'):
+            require(asset in parts,'MESH_MISSING_PACKAGE')
+            place_static(scene,profile,source,key,o,parts[asset],1,frostmesh.DIRECTORY)
+        else:
+            place(scene,profile,source,asset,key,o['pos'],o['rotation'],o['scale'],o['elevation'],variants.get(asset),sector_data)
         info['objects']+=1
     if not counts:
         return
@@ -772,7 +862,7 @@ def paths(framework):
                   p.name.lower().endswith(('.frostmap.json','.frostdesign.json')))
 
 
-def payloads(framework,members,project=None,files=None):
+def payloads(framework,members,project=None,files=None,external=None,changes=None):
     if files is None:
         files=[project] if project is not None else paths(framework)
     if not files:
@@ -794,9 +884,23 @@ def payloads(framework,members,project=None,files=None):
         return donors[key]
 
     result,info,edits={},{},{}
+    roles=frostroles.Roles(framework,profile,load,result,changes or {})
+    registered={}
+    require(sum(1 for doc,_ in projects.values() for o in doc.get('design',{}).get('objects',[])
+                if isinstance(o,dict) and 'role' in o and o.get('enabled'))<=1500,'ROLE_LIMIT')
+    if external:
+        require(external.keys()<={digest for _,digest in projects.values()},'MESH_MISSING_MAP')
+        registered=frostmesh.compile_static(framework,external,load,profile,result)
     for key,(doc,digest) in projects.items():
         stats=info[key]=dict(moves=len(doc['moves']),sha256=digest)
         raw=move_resources(load(key),profile['points'][key],doc['moves'])
+        parts={}
+        if digest in registered:
+            parts,stats['external']=registered[digest]
+            used={o['asset'] for o in doc.get('design',{}).get('objects',[])
+                  if type(o) is dict and o.get('enabled') and type(o.get('asset')) is str
+                  and o['asset'].startswith('ff_static')}
+            require(used==parts.keys(),'MESH_ASSET_MISMATCH')
         if 'design' in doc:
             d=doc['design']
             city=profile['cities'][key]
@@ -808,13 +912,16 @@ def payloads(framework,members,project=None,files=None):
                 patch_rules(profile,city,d['rules'],load,edits)
             scene.map_id=key
             scene.bounds=d.get('zones') or original_bounds(scene)
-            objects(scene,profile,source,d,stats,doc['moves'])
+            objects(scene,profile,source,d,stats,doc['moves'],parts,roles)
             stats.update(anchors=len(d['anchors']),zones=len(d.get('zones') or []),rules=bool(city['campaign'] and d.get('rules') is not None))
+            if stats.get('landship') and 0xe6e18f50 not in result.get('templates',{}):
+                result.setdefault('templates',{}).update(steel_templates(load))
             preload(scene,profile,load,result,stats)
             raw=scene.encode()
         stats['scene_sha256']=api.sha(raw)
         if raw!=load(key):
             result.setdefault('scenes',{})[int(key,16)]=raw
+    roles.finish()
     if edits:
         result['common']=apply_rules(edits,load)
     require(result,'MAP_NO_GAME_CHANGES')

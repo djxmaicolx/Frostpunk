@@ -1,0 +1,87 @@
+{
+  "api": 1,
+  "version": 1,
+  "component": "PressureStorage",
+  "template": "d3aee53d931e86bd204dab5ab7d320d1",
+  "interval": 5,
+  "defaults": {
+    "pressure": 0,
+    "mode": "Inactivo",
+    "enabled": false,
+    "testing": false,
+    "rate": 2,
+    "loss": 0.2,
+    "coalCost": 1,
+    "valve": 40,
+    "failures": 0,
+    "vented": 0,
+    "heat": "Sin enlace térmico"
+  },
+  "city": {
+    "installed": 0
+  },
+  "resources": {
+    "steam": 0
+  },
+  "panel": {
+    "title": "Acumulador de vapor",
+    "lines": [
+      "Presión {pressure} / 100",
+      "{mode}",
+      "Carbón por ciclo {coalCost}",
+      "Vapor liberado {vented}",
+      "Vapor de la ciudad {resources.steam}",
+      "Averías {failures}",
+      "{heat}"
+    ],
+    "buttons": [
+      {
+        "label": "Encender / parar",
+        "event": "toggle"
+      },
+      {
+        "label": "Liberar vapor",
+        "event": "release"
+      },
+      {
+        "label": "Ensayo sin inventario",
+        "event": "test"
+      }
+    ]
+  },
+  "script": "-- El carbón se cobra sólo cuando puede confirmarse una carga completa.\nif event == \"toggle\" and e.mode ~= \"Emergencia\" then\n    e.testing = false\n    e.enabled = not e.enabled\n    e.mode = e.enabled and \"En marcha\" or \"Inactivo\"\nelseif event == \"test\" and e.mode ~= \"Emergencia\" then\n    if api.world.canSpend then\n        api.notify(\"Hay conexión con el inventario. Se aplica el coste configurado.\")\n    else\n        e.testing = not e.testing\n        e.enabled = e.testing\n        e.mode = e.testing and \"Ensayo sin carbón\" or \"Inactivo\"\n        api.notify(e.mode)\n    end\nelseif event == \"release\" and e.pressure > 0 then\n    local output = math.min(e.pressure, e.valve)\n    e.pressure = e.pressure - output\n    resources.steam = resources.steam + output\n    e.vented = e.vented + output\n    if api.heat(output) then e.heat = \"Aplicado\" end\n    api.publish(\"steam\", {units=output, source=id})\n    api.emit(\"released\", output)\n    if e.mode ~= \"Emergencia\" then\n        e.mode = e.enabled and \"En marcha\" or \"Inactivo\"\n    end\nelseif event == \"tick\" then\n    if e.mode == \"Emergencia\" then return end\n    if api.world.canSpend and e.testing then\n        e.testing = false\n        e.enabled = false\n        api.notify(\"Inventario disponible. Reactiva el depósito para consumir carbón.\")\n    end\n    if not e.enabled or not api.spend(e.testing and 0 or e.coalCost) then\n        e.mode = \"Inactivo\"\n        e.pressure = math.max(0, e.pressure - dt * e.loss)\n        return\n    end\n    e.pressure = math.min(100, e.pressure + dt * e.rate)\n    if e.pressure >= 100 then\n        e.mode = \"Emergencia\"\n        e.pressure = 0\n        e.enabled = false\n        e.failures = e.failures + 1\n        api.after(30, \"cooled\")\n        api.emit(\"rupture\")\n    elseif e.pressure >= 80 then\n        if e.mode ~= \"Sobrepresión\" then api.emit(\"warning\") end\n        e.mode = \"Sobrepresión\"\n    else\n        e.mode = e.testing and \"Ensayo sin carbón\" or \"En marcha\"\n    end\nelseif event == \"cooled\" then\n    e.mode = \"Inactivo\"\n    api.notify(\"Reparación terminada. Puedes reactivar el depósito.\")\nelseif event == \"rupture\" then\n    api.notify(\"Válvula dañada. Se pierde la carga y el depósito se detiene 30 minutos.\")\n    api.publish(\"emergency\", {source=id})\nelseif event == \"warning\" then\n    api.notify(\"Sobrepresión. Libera vapor antes de alcanzar 100.\")\nelseif event == \"released\" then\n    api.notify(\"Vapor liberado: \" .. data)\nelseif event == \"remove\" then\n    api.publish(\"dismantled\", {source=id})\nend\n",
+  "nodes": [
+    {
+      "id": "new",
+      "op": "on",
+      "event": "create",
+      "next": "inc",
+      "x": 24,
+      "y": 30
+    },
+    {
+      "id": "inc",
+      "op": "add",
+      "key": "city.installed",
+      "value": "1",
+      "x": 240,
+      "y": 30
+    },
+    {
+      "id": "gone",
+      "op": "on",
+      "event": "remove",
+      "next": "dec",
+      "x": 24,
+      "y": 160
+    },
+    {
+      "id": "dec",
+      "op": "add",
+      "key": "city.installed",
+      "value": "-1",
+      "x": 240,
+      "y": 160
+    }
+  ]
+}

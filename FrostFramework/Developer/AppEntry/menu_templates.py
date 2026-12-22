@@ -10,10 +10,20 @@ import zlib
 
 BASE = '28b359783464c4c41cb8a2bb0baea47ad0a281ab8d156da46decaf00d277464a'
 ENDLESS = 'e3933d9b74878c9de7b1bc02675e09cc6bb0635764732bb510881f51ee11491a'
+EDITOR_MENU = True
 PANEL = 0x3763b071
 SELECTOR = 0x34f4f70d
 ROW = struct.Struct('<IQQQB')
 HEADER = b'\x00\x02\x01'
+
+
+
+LABEL_STYLE = {
+    'Localized':False, 'Transparent':False, 'Hidden':False, 'Anchor by':0,
+    'Horizontal alignment':2, 'Focusable with mouse':False,
+    'Focusable with gamepad':False, 'Clickable with gamepad':False,
+    'Shadow color':'000000dc0000803f'
+}
 
 
 def check(ok, reason='INVALID_MENU'):
@@ -41,7 +51,7 @@ def validate(menu):
                 label(s,n)
     frost_ui.validate(menu)
 
-def inputs(repo,carousel=False,configuration=False,fields=False,city=False):
+def inputs(repo,carousel=False,configuration=False,fields=False,city=False,*,digests=None):
     from recipe_reader import parse
     from recipe_roundtrip import serialize
     index=(repo/'templates.idx').read_bytes()
@@ -58,6 +68,7 @@ def inputs(repo,carousel=False,configuration=False,fields=False,city=False):
         if city:
             sources.append(frost_ui.CITY)
         for ident,expected in sources:
+            if digests is not None: expected=digests[ident]
             entry,=[r for r in entries if r[0]==ident]
             _,size,length,offset,flag=entry
             check(size<=300000 and length<=300000 and flag==1)
@@ -132,13 +143,7 @@ class Builder:
 
     def label(self,parent,src,name,text,center,size):
         x=self.clone(self.selector,src,parent,name)
-
-
-        self.set(x,Text=text,Localized=False,Transparent=False,Hidden=False,
-                 Position=center,Size=size,**{'Anchor by':0,'Horizontal alignment':2,
-                 'Focusable with mouse':False,'Focusable with gamepad':False,
-                 'Clickable with gamepad':False,'Shadow position':(1.5,2),
-                 'Shadow color':'000000dc0000803f'})
+        self.set(x,Text=text,Position=center,Size=size,**LABEL_STYLE,**{'Shadow position':(1.5,2)})
         return x
 
     def choice_label(self,parent,src,name,text,center,size,points,normal,hot):
@@ -598,7 +603,7 @@ class Builder:
         self.set(back,**{'Bi-state':True})
 
 
-def compile_menu(repo,menus):
+def compile_menu(repo,menus,*,digests=None):
     from recipe_reader import parse
     from recipe_roundtrip import serialize
     check(len({m['prefix'] for m in menus})==len(menus),'MENU_SLOT_CONFLICT')
@@ -614,7 +619,7 @@ def compile_menu(repo,menus):
     fields=any(m.get('frostUI',{}).get('version',0)>=2 for m in menus)
     cities=[m for m in menus if m.get('frostUI',{}).get('city')]
     check(len(cards)<=6 and len(menus)<=6,'MENU_LIMIT')
-    sources=list(inputs(repo,any(menu['schema']>=3 for menu in menus),vanilla or unified,fields,bool(cities or cards)))
+    sources=list(inputs(repo,any(menu['schema']>=3 for menu in menus),vanilla or unified,fields,bool(cities or cards),digests=digests))
     city=sources.pop() if cities or cards else None
     editor=sources.pop() if fields else None
     b=Builder(*sources[:3],editor=editor)
@@ -652,6 +657,10 @@ def compile_menu(repo,menus):
     index=HEADER+struct.pack('<Q',len(panels))
     for ident,panel in sorted(panels.items()):
         raw=serialize(panel)
+        if ident == PANEL and any(m['prefix']=='FFME' and m['schema']==4 for m in menus):
+            import editor_menu
+            import sys
+            raw=editor_menu.adapt_panel(raw, sys.modules[__name__])
         check(serialize(parse(raw))==raw and len(raw)<=(6000000 if ident==frost_ui.CITY[0] else 2000000),'MENU_LIMIT')
         codec=zlib.compressobj(9,zlib.DEFLATED,31)
         block=codec.compress(raw)+codec.flush()

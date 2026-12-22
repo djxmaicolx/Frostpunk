@@ -1,0 +1,25 @@
+FrostEditor 0.39.0 · Windows x64 · edición de datos experimental
+
+Extrae todo fuera de Steam. Ejecuta FrostEditor.exe y selecciona Frostpunk.exe
+de Steam 1.6.2 (20303936). No se ejecuta el juego. Se abre el navegador local.
+No se necesita Python instalado. Cierra con Salir. El servidor se limita a
+127.0.0.1 y termina tras diez minutos sin contacto. No compartas la dirección.
+
+Guardar proyecto descarga un ZIP de trabajo. Para abrirlo en Mac, extrae la
+carpeta .frostmod. Para pasar un proyecto básico de Mac, usa Abrir .frostmod
+o comprime la carpeta. El editor rechaza proyectos avanzados no admitidos.
+Exportar mod genera otro ZIP: copia solo ese ZIP en FrostFramework/Mods con
+el juego cerrado, una sola versión por identificador. Usa FrostFramework 0.6
+b12 y, en Mac, Frost162. No se instala nada desde el editor. Prueba en ciudades
+desechables. Conserva los mods de los que dependan tus partidas.
+
+Incluye catálogo, tipos derivados sin modelos propios, posiciones XZ, menú,
+grafos de leyes y tecnologías, eventos, dilemas, JSON y lógica API 1 con
+BehaviorLab. Los grafos se generan desde tu instalación, sin galería de
+ilustraciones ni atlas de desbloqueos. No sustituye la edición Mac:
+sin Metal, composición 3D, importación de activos, simulador completo de ciudad,
+paneles nativos, proyectos múltiples, dev1, FrostBridge ni despliegue automático.
+La lógica de Windows no modifica carbón ni temperatura del motor. No instales
+mods de terceros sin revisar su origen. Los hashes comprueban integridad, no firma.
+
+CPython 3.13.12 x64 y Lua 5.4.8: Runtime/LICENSE.txt y Runtime/LICENSE-Lua.txt.

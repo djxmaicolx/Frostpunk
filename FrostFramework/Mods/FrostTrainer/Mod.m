@@ -7,7 +7,7 @@
 #include "TrainerGate.h"
 #undef FF_CUSTOM_SCENARIO_READER
 #include "ModAPI.h"
-#include "../../SDK/CityHUD.h"
+#include "../../../sdk/CityHUD.h"
 #include "TrainerLanguage.h"
 #include "TrainerArt.h"
 #include "TrainerIcons.h"

@@ -1,44 +1,32 @@
-# FrostFramework r4.35 · Public source
+# FrostFramework 0.6 b12 source
 
-Use this source edition to inspect how a Lua proposal becomes a gameplay preset and how the framework prepares menus for a city. These modules correspond to the [English macOS packages](../downloads/). For installation use the [framework ZIP](../downloads/FrostFramework-r4.35-macOS.zip) and [setup guide](../docs/install.md).
+- [Bootstrap](Bootstrap/), [Lua core](Core/), and [loader](loader.lua) implement the common runtime.
+- [AppEntry](Developer/AppEntry/) contains the macOS host source, native interfaces, and data preparation.
+- [Windows](Windows/) contains the x64 host and the [shared native panel and browser utilities](Windows/Utilities/).
+- [Mods](Mods/) contains the native macOS utilities and FrostMultiplayer. The [SDK](../sdk/) and [examples](../examples/) contain authoring interfaces and presets.
 
-## Run the checks
+For installation, use the [download table](../README.md#source-and-downloads) and [installation guide](../docs/install.md). This checkout contains the released macOS runtime sources and the development sources for the Windows host. Rebuilding the complete macOS distribution also requires the local release inputs and original game files used by the build. Installation uses the packaged profiles and helpers.
 
-From the repository root with Python 3.9 or later, run
+## Verify the published files
+
+Run these commands from the repository root.
 
 ```sh
 python3 -B FrostFramework/check.py
+(cd downloads && shasum -a 256 -c SHA256SUMS)
+python3 -B sdk/export.py --framework downloads/FrostFramework-0.6-b12-macOS.zip --plans examples/Gameplay.json
 ```
 
-This compares the framework sources with the release archive, checks package and mod hashes, validates UI declarations and confirms the five-wood preset and conflict handling. It does not install or launch the game.
+The check validates the published ZIP inventory, package manifests, the Windows tool sources embedded in the utility packages and the example preset. See [third-party notices](Notices.txt) and the [Windows loader license](Windows/LICENSE-UAL.txt).
 
-Run the [preset tests](../sdk/test_plans.py) with `python3 -B -m unittest discover -s sdk`. They cover conflicts, disabled entries, duplicate keys, incompatible profiles, size limits and safe output.
+## Build on Windows x64 or cross-compile
 
-## Make a balance mod
-
-1. Read the [Lua implementation](Core/Content.lua) and [tent example](../examples/Tent.lua). FrostBuildings and FrostEconomy share the same proposal ledger.
-2. Follow the [authoring guide](../docs/gameplay.md) to export your Lua file using the [SDK](../sdk/export.py) and the r4.35 ZIP. With a trusted LuaJIT library in `LUAJIT_LIB`, run the following from the repository root.
+The framework builder takes the matching macOS b12 package, the pinned embeddable Python ZIP from python.org, the pinned Ultimate ASI Loader x64 ZIP and an existing output directory. It uses Zig and the [Lua behavior source](../sdk/Behaviors/).
 
 ```sh
-python3 -B sdk/export.py --luajit "$LUAJIT_LIB" \
-  --framework downloads/FrostFramework-r4.35-macOS.zip \
-  --output Gameplay.json examples/Tent.lua
+python3 -B FrostFramework/Windows/build.py downloads/FrostFramework-0.6-b12-macOS.zip \
+  /path/to/python-3.13.12-embed-amd64.zip /path/to/Ultimate-ASI-Loader-NoPDB_x64.zip /path/to/output
+python3 -B FrostFramework/Windows/Utilities/build.py --help
 ```
 
-3. Check each value and enable only the intended changes. The [preset loader](Developer/AppEntry/gameplay_resources.py) checks field ownership and base values. Two enabled owners editing the same field trigger a conflict.
-4. Follow [installation and removal](../docs/install.md) with the game closed. Use a disposable city.
-
-Already have a JSON preset? [Check it or merge multiple files](../docs/gameplay.md#combine-presets) without LuaJIT. Try the [depot](../examples/Depot.lua) and [Cookhouse](../examples/Kitchen.lua) examples separately to isolate each change.
-
-## Browse the components
-
-| Component | Available files |
-| --- | --- |
-| Framework | [Startup](loader.lua), [Lua core](Core/), [mod discovery](Developer/AppEntry/mods.py) and [UI composition](Developer/AppEntry/frost_ui.py) |
-| Installation | [Local startup files](Tools/frostinstall.py) and [update checks](Tools/update.py) |
-| Mod content | [Map and street handling](Developer/AppEntry/frostmaps.py) and [laws, technologies and events](Developer/AppEntry/frosttrees.py) |
-| FrostTrainer 1.3.1 | [City HUD declaration](Mods/FrostTrainer/mod.json) and [localization table](Mods/FrostTrainer/locales.json) with English keys |
-| FrostTrace 0.9.0 | [Local collector](Mods/FrostTrace/collector.py), [default settings](Mods/FrostTrace/Trace.json) and [privacy guide](../docs/trace.md) |
-| FrostMultiplayer 0.16.1 | [Lua lobby](Mods/FrostMultiplayer/Lobby.lua), [menu declaration](Mods/FrostMultiplayer/mod.json) and [experimental test guide](../docs/multiplayer.md) |
-
-This directory contains a subset of the source. Some native integrations, internal console manifests and executable address tables are omitted. The [mod declarations](Mods/) are build inputs. The distributed packages include the compiled libraries, their hashes and the final installation manifests. Install the ZIPs linked from [the project page](../README.md).
+The utility builder uses the released Windows framework ZIP and compiles the corresponding native panel with Zig.

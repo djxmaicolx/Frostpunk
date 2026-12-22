@@ -1,4 +1,4 @@
-"""Check and combine JSON presets or export trusted Lua scripts for the English r4.35 preview."""
+"""Check and combine JSON presets or export trusted Lua scripts for the English 0.6 b12 preview."""
 import argparse
 import ctypes as ct
 import hashlib
@@ -143,10 +143,10 @@ def main():
             parser.error("Use --plans separately from Lua input")
     elif not args.luajit or not args.scripts:
         parser.error("Provide --plans or a LuaJIT library and at least one script")
-    digest = "ef895a87e2d6149465cfb23fc8091a24b4a775b6cebb3b6921f8e0eb1982187b"
+    digest = "6ef365cd68fa7479267209df802c6e4ef876cc46ba5b16dbbd0d519eec467832"
     with args.framework.open("rb") as stream:
         if hashlib.sha256(stream.read()).hexdigest() != digest:
-            parser.error("Expected the English FrostFramework r4.35 preview ZIP")
+            parser.error("Expected the English FrostFramework 0.6 b12 preview ZIP")
         stream.seek(0)
         with zipfile.ZipFile(stream) as archive:
             lua = archive.read("FrostFramework/Core/Content.lua").decode()

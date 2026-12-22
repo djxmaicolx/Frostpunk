@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Mapa de campaña</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#0c1720;color:#e3eff5;font:12px -apple-system,sans-serif;user-select:none;-webkit-user-select:none}
+#stage{position:absolute;inset:0;margin:auto;background:#0c1720}
+canvas,img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#overlay{touch-action:none;cursor:grab;pointer-events:auto}
+nav,aside,footer{display:flex;align-items:center;gap:3px;position:absolute;top:10px;padding:4px;border:1px solid #7691a65c;border-radius:9px;background:#0c1a26e8;box-shadow:0 3px 12px #0002}
+nav{left:12px}aside{right:12px}
+button{color:inherit;border:none;border-radius:5px;font:inherit;font-weight:500;cursor:pointer;padding:6px 9px;background:transparent}
+button:hover{background:#324655}button[aria-pressed=true]{color:#10202a;background:#9bd5ed}
+input{width:88px;accent-color:#98d8ee}#note{position:absolute;bottom:54px;left:12px;border-radius:6px;background:#09151edb;color:#edf6fb;padding:6px 10px;pointer-events:none}
+#note:empty{display:none}
+#note.editing:empty{display:block;color:#ffcf94}
+#note.editing:empty::after{content:"Arrastra un recurso o su punto · Esc cancela"}
+footer{max-width:calc(100% - 24px);flex-wrap:wrap;top:auto;bottom:9px;right:12px}
+select{font:inherit;color:inherit;background:#253846;border:0;border-radius:4px;padding:4px;color-scheme:dark}
+footer label{padding:0 3px 0 6px}
+@media(max-width:790px){nav,aside,footer{font-size:11px}button{padding:5px}input{width:60px}}
+@media(max-width:630px){aside{top:54px}#note{bottom:84px}}
+</style>
+<div id="stage"><img id="photo" hidden alt="Encuadre de referencia"><canvas id="render" width="1512" height="982"></canvas><canvas id="overlay" width="3024" height="1964"></canvas></div>
+<nav><button id="home">Inicio</button><button id="general">General</button><button id="first"></button><button id="second"></button><button id="compare">Comparar</button>
+<input hidden id="opacity" aria-label="Opacidad del modelo" type="range" min="0" max="100" value="50"></nav>
+<aside><button id="pins" title="Arrastra un recurso o su punto. Esc cancela el movimiento.">Editar 3D</button><button id="minus" aria-label="Alejar">−</button><button id="plus" aria-label="Acercar">+</button></aside>
+<footer>
+<label for="speed">Cámara</label><select id="speed" title="Velocidad de WASD">
+<option value="1">1×</option><option value="2">2×</option><option value="3" selected>3×</option><option value="5">5×</option></select>
+<label for="hour">Luz</label><select id="hour" title="Perfil de luz de la escena"></select>
+<button id="heat" title="Previsualizar el humo y las luces del generador sin cambiar el proyecto">Generador</button>
+<button id="network" title="Resaltar los tramos guardados en la escena">Calles</button>
+<button id="motion" title="Pausar o reanudar los efectos ambientales">Animación</button>
+</footer>
+<div id="note"></div>
+<script src="atlas.js"></script><script src="campaign_model.js"></script><script src="campaign_render.js"></script><script src="City3D.js"></script>
+</html>

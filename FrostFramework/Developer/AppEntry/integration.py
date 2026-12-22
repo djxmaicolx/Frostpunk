@@ -47,7 +47,37 @@ def canonical(relative):
             not any(ord(c) < 32 or ord(c) == 127 for c in relative))
 
 
+
+platform_io = None
+
+
+@dataclass(frozen=True, eq=False)
+class PackedMember:
+    name: str
+    data: bytes
+    digest: str
+
+
+class PackedFolder:
+    def __init__(self, name):
+        self.name = name
+        self.files = {}
+
+
+def resources(framework):
+    return framework.parent if platform_io else framework.parent/'Frostpunk.app/Contents/Resources'
+
+
+def repository(framework):
+    return framework.parent if platform_io else safe_path(framework,'Repository')
+
+
 def safe_path(root, relative):
+    if isinstance(root, PackedFolder):
+        require(relative in root.files, 'ZIP_UNDECLARED_MEMBER')
+        return root.files[relative]
+    if platform_io:
+        return platform_io.safe_path(root, relative)
     require(canonical(relative), 'Invalid relative path · ' + str(relative))
     root = Path(root).absolute()
     require(root.resolve() == root, 'Indirect root · ' + str(root))
@@ -57,6 +87,11 @@ def safe_path(root, relative):
 
 
 def read_verified(path, required_mode=None, max_bytes=2097152):
+    if isinstance(path, PackedMember):
+        require(required_mode is None and len(path.data) <= max_bytes, 'ZIP_MEMBER_SIZE')
+        return path.data, dict(bytes=len(path.data), sha256=path.digest)
+    if platform_io:
+        return platform_io.read_verified(path, required_mode, max_bytes)
     path = Path(path).absolute()
     require(path.resolve() == path, 'Indirect file · ' + str(path))
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -148,7 +183,7 @@ def r2_reference():
              'Native/Vendor/dyld-interposing.h')} <= entries.keys() and
             identity(entries) == reference.get('identity'), 'Invalid r2 inventory.')
     for rel, item in entries.items():
-        require(canonical(rel) and (
+        require(canonical(rel) and (rel == 'Iniciar-Desarrollo.command' or
                 rel.startswith('Developer/AutoDevConsole/')) and valid_item(item),
                 'Invalid r2 identity · ' + str(rel))
     require(isinstance(reference.get('baseline'), dict) and
