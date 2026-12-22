@@ -26,6 +26,7 @@ The play measure counts up to four checks per system. An attributed signal count
 | Example | Evidence | Scope |
 | --- | --- | --- |
 | Five-wood Tent | The menu showed five wood and the city balance changed from 30 to 25 on placement. | A New Home on macOS, with r4.21. |
+| Winterhome storage and production | Three depots added 1,800 coal, 600 steel and 600 wood. Two modified campaign revisions returned six rations per two raw food in aggregate food histories. | [Campaign test record and exact preset scope](research/play-tests.md). |
 | Workshop and resource changes | Resource balances and selected city actions were matched to recorded changes. | [FrostTrainer](../FrostFramework/Mods/FrostTrainer/), with close attention to simultaneous income and spend. |
 | Custom maps and models | The project generated terrain and scenery changes and observed a revised map in play. | The [macOS FrostMapEditor installer](../FrostFramework/Mods/FrostMapEditor/) was verified separately through local generation and AUTO in an isolated game copy. |
 | Shared Windows and macOS data | Nine unchanged ZIPs passed both b12 readers. An earlier Windows build loaded two custom cities in Endurance on a ROG Ally. | The two FrostCity ZIPs also passed macOS composition checks. Current b12 in-game tests and native Windows utility tests remain open. [Platform evidence](research/tools.md#framework-and-platform-scope) |

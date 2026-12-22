@@ -45,9 +45,11 @@ B.apply("tent_test", {B.modify("Tent", {construction={wood=5}})})
 | Start with | What it changes | Evidence |
 | --- | --- | --- |
 | [Tent](examples/Tent.lua) | Construction cost from 10 wood to 5 | Observed in a city with r4.21 |
-| [Depot](examples/Depot.lua) | Wood capacity from 300 to 600 | Offline test |
-| [Kitchen](examples/Kitchen.lua) | Standard Cookhouse output from 4 rations to 7 for the same 2 raw food | Offline test |
-| [WinterBalance](examples/WinterBalance.lua) | Eleven changes across construction, storage, gathering and recipes | Offline test |
+| [Depot](examples/Depot.lua) | Wood capacity from 300 to 600 | +600 wood capacity measured on a standard depot in the Winterhome campaign profile |
+| [Kitchen](examples/Kitchen.lua) | Standard Cookhouse output from 4 rations to 7 for the same 2 raw food | Seven-ration preset checked offline. Six per two measured in Winterhome |
+| [WinterBalance](examples/WinterBalance.lua) | Eleven changes across construction, storage, gathering and recipes | Combined preset checked offline. Related changes were measured in Winterhome |
+
+See the [gameplay test record](docs/research/play-tests.md) for depot assignments and upgrades, Cookhouse production, steel extraction, construction costs, research and evacuation.
 
 For interface mods, [FrostUI v4](FrostFramework/Developer/AppEntry/frost_ui.py) composes menu pages, textures and HUD panels. Compare [FrostTrainer’s city panel](FrostFramework/Mods/FrostTrainer/mod.json) with [FrostMultiplayer’s lobby](FrostFramework/Mods/FrostMultiplayer/Lobby.lua). The [Lua registry](FrostFramework/Core/Content.lua) also exposes catalogs and previews for assets, UI, laws, technology and scenarios. AUTO can apply supported changes to laws, research, events and campaign starting conditions. See the [runtime implementation](FrostFramework/Developer/AppEntry/frosttrees.py).
 

@@ -8,6 +8,8 @@ Building definitions connect cost, construction time and templates. A complete p
 
 Blueprints describe recipe inputs, outputs and cycle time. Extraction reads a rate per unit time while production often runs in cycles. To measure a mod, record starting inventory, workforce, active recipes and other income or expenses over the same interval. Size limits and transport can affect whether production reaches city inventory. [Preset workflow](../gameplay.md) · [Recipe and building examples](../../examples/)
 
+The Winterhome campaign trials measured depot capacity before and after assignment, and compared Cookhouse inputs and output from saved city histories across two mod revisions. They also recorded the extraction rate of an active Advanced Steelworks and paused construction debits. [Recorded gameplay tests](play-tests.md)
+
 ## Population, difficulty and weather
 
 The population tables reconstruct initial groups and parameters by profile. Agent-statistics records provide typed descriptors and shared references. A population change in a save can have several causes, including arrivals, departures and deaths. Track the relevant event alongside the total.
