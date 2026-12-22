@@ -1,0 +1,112 @@
+{
+  "english": {
+    "mac": "de699eadec1bae4a6e538be511cc0569946c6ed29383ddbdcf6115e6095bacd2",
+    "windows": "7dfe5ac8dc242edc793074471cced64af9ce080c6c3265524102ac320419c085",
+    "keys": [
+      "Generated/AbilitiesConfig/Abilities/[Builders] Selfless Sacrifice/Display name",
+      "Generated/MessagesConfig/Messages/Reconquest/Entries/[Reconquest] Intro/Description",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Construction requirements/CompositeRequirement905/Requirements/CompositeRequirement533/Error text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Construction requirements/CompositeRequirement905/Requirements/CompositeRequirement533/Requirements/BuildingOfCategoryRequirement307/Error text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Construction requirements/CompositeRequirement905/Requirements/CompositeRequirement791/Requirements/BuildingOfCategoryRequirement706/Error text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Construction requirements/CompositeRequirement905/Requirements/CompositeRequirement928/Error text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Construction requirements/CompositeRequirement905/Requirements/CompositeRequirement928/Requirements/BuildingOfCategoryRequirement279/Error text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Description params/DescriptionParam205/Param text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Description params/DescriptionParam226/Param text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Description params/DescriptionParam455/Param text"
+    ]
+  },
+  "spanish": {
+    "mac": "208a7a103b8226fb38df6a3bb865d6375ff3aae2927bba3b0210339900b66b7b",
+    "windows": "3f00933c14fd20c39c52661edc86241e5d15d0d41584dbe4da829652431986f6",
+    "keys": [
+      "Generated/AbilitiesConfig/Abilities/[Builders] Selfless Sacrifice/Display name"
+    ]
+  },
+  "polish": {
+    "mac": "f81ae644676a808c41f711387fcc58c190aa3082feb887d643b274d35445705e",
+    "windows": "d81c043f26607325b9be6dc0fe2b39cbf1e8b2abaa5ea3ee60c0593137a50aac",
+    "keys": [
+      "Generated/AbilitiesConfig/Abilities/[Builders] Selfless Sacrifice/Display name",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Construction requirements/CompositeRequirement905/Requirements/CompositeRequirement533/Error text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Construction requirements/CompositeRequirement905/Requirements/CompositeRequirement533/Requirements/BuildingOfCategoryRequirement307/Error text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Construction requirements/CompositeRequirement905/Requirements/CompositeRequirement791/Requirements/BuildingOfCategoryRequirement706/Error text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Construction requirements/CompositeRequirement905/Requirements/CompositeRequirement928/Error text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Construction requirements/CompositeRequirement905/Requirements/CompositeRequirement928/Requirements/BuildingOfCategoryRequirement279/Error text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Description params/DescriptionParam205/Param text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Description params/DescriptionParam226/Param text",
+      "Generated/Templates/GameEntities/Buildings/Builders/ConstructionSite/AirScrubber/Components/BuildingComponentTemplate320/Description params/DescriptionParam455/Param text"
+    ]
+  },
+  "french": {
+    "mac": "9b1465b840debf34f42b47cfb6ee6d1091873ccf3f649145f4bf6846a6c54b23",
+    "windows": "de882a8450d11a41de491a2f3452ce8b3d5155ca9711a57665fb3f75857d7cce",
+    "keys": [
+      "Generated/AbilitiesConfig/Abilities/[Builders] Selfless Sacrifice/Display name"
+    ]
+  },
+  "italian": {
+    "mac": "2a293e9dcfc11cfaf3ca1cbff1b0263085cd2d69bdeefb40cb89a7505887d1e5",
+    "windows": "282c9511b63cbd0622dccb0fae8ad3786946d2f57898f6ccc10f03e6eb919e15",
+    "keys": [
+      "Generated/AbilitiesConfig/Abilities/[Builders] Selfless Sacrifice/Display name"
+    ]
+  },
+  "german": {
+    "mac": "390e731c5291018847ee76cd07a4f0985c63ae9353878361093d4d2004ddd814",
+    "windows": "ed4b3ba0210b0af2a90d7f084c8f5fa3c2f0dec36386f80943247a3ff8d05d0c",
+    "keys": [
+      "Generated/AbilitiesConfig/Abilities/[Builders] Selfless Sacrifice/Display name"
+    ]
+  },
+  "japanese": {
+    "mac": "9872ed2438c51d372f12498a3915f28e8071586c9d9e8956a3825d2a2916d0b8",
+    "windows": "eb37d529a7b737d64b3b3f9bbf27949ff4ac8e8169277b0cb1b6ebb42cb353b3",
+    "keys": [
+      "Generated/AbilitiesConfig/Abilities/[Builders] Selfless Sacrifice/Display name",
+      "UI/IntroSubtitles/DCL3"
+    ]
+  },
+  "chinese": {
+    "mac": "0b27b6b44c499f4e108a6bfff410a1055dd9cc1733d1562da687803cd6ab988c",
+    "windows": "3b8274d62e46d9c98ab4fbb2816d686db66339abb08e5ca7e9c94fed42e98953",
+    "keys": [
+      "Generated/AbilitiesConfig/Abilities/[Builders] Selfless Sacrifice/Display name",
+      "UI/SelectionPanel/Controls/PlaceForCitizens/DetailsHeader"
+    ]
+  },
+  "korean": {
+    "mac": "4788d13861c489dffa6431b42247537e87fafcee6d004f944a6057d2ac29a1ec",
+    "windows": "34f74cf93d72670dee7a902480d0ec8d092015a9c9e721ed09661aab8afe5886",
+    "keys": [
+      "Generated/AbilitiesConfig/Abilities/[Builders] Selfless Sacrifice/Display name"
+    ]
+  },
+  "russian": {
+    "mac": "e2eee2ca4c4842696907416ec01510a47aa1f07f61c8e21412e6dcf4ba850c5d",
+    "windows": "a43cb3d7433ff316fee5b8ca9b644656f5cced65d34bf46cef35ae288f8b3ee1",
+    "keys": [
+      "Generated/AbilitiesConfig/Abilities/[Builders] Selfless Sacrifice/Display name"
+    ]
+  },
+  "brazilian": {
+    "mac": "f9a123a75c4a36eda3cad20e06de13ec2b22b29665a857cdd5e72c179e62e508",
+    "windows": "75894ebb3baf776004eb13cf391ed90fccedbb77afc097b6fc32f2a258dcde99",
+    "keys": [
+      "Generated/AbilitiesConfig/Abilities/[Builders] Selfless Sacrifice/Display name"
+    ]
+  },
+  "turkish": {
+    "mac": "69972be1340136438758bfd3cce4aba8bd00a65ca3d01c71caa6b97177269cbb",
+    "windows": "350a71b6e3970aad9ee4a10631043511f2e2056847ceb1b669f53b6f579927af",
+    "keys": [
+      "Generated/AbilitiesConfig/Abilities/[Builders] Selfless Sacrifice/Display name",
+      "Generated/DilemmasConfig/Dilemmas/CustomScenario - Diplomacy/Entries/[Diplomacy] Children's Mine - Hub/Choices/Farewell/Description",
+      "Generated/DilemmasConfig/Dilemmas/CustomScenario - Diplomacy/Entries/[Diplomacy] Seedling Farm - Hub/Choices/Farewell/Description",
+      "Generated/DilemmasConfig/Dilemmas/CustomScenario - Diplomacy/Entries/[Diplomacy] Shipwreck Camp - Hub/Choices/Farewell/Description",
+      "Generated/DilemmasConfig/Dilemmas/Reconquest Scenario - Diplomacy/Entries/[Diplomacy] Children's Mine 00 -Hub/Choices/Farewell/Description",
+      "Generated/DilemmasConfig/Dilemmas/Reconquest Scenario - Diplomacy/Entries/[Diplomacy] New London 00 -Hub/Choices/Farewell/Description",
+      "Generated/DilemmasConfig/Dilemmas/Reconquest Scenario - Diplomacy/Entries/[Diplomacy] Seedling Farm 00 -Hub/Choices/Farewell/Description",
+      "Generated/DilemmasConfig/Dilemmas/Reconquest Scenario - Diplomacy/Entries/[Diplomacy] Shipwreck Camp 00 -Hub/Choices/Farewell/Description"
+    ]
+  }
+}

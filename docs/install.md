@@ -11,6 +11,10 @@ Use [the ZIP for your platform](../README.md#source-and-downloads). Back up your
 
 The installer reads startup resources from the local Steam installation and preserves the original application in its transaction directory.
 
+### Frost162 · Unofficial 1.6.2 update for macOS
+
+For the optional community update, download **Frostpunk V1.6.2 macOS** 1.0.0 from **Update files** on [Nexus Mods](https://www.nexusmods.com/frostpunk/mods/18?tab=files). With the game and FrostShell closed, extract the `v1.6.2` folder into `FrostFramework/updates`. See the [Frost162 guide](../FrostFramework/Updates/Frost162/) for the generator, version check and removal steps.
+
 ## Windows x64 · Steam Frostpunk 1.6.2
 
 1. Use Steam build 20303936 on NTFS. Launch the original game to the main menu and quit.
