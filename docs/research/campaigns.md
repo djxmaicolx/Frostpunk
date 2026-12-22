@@ -1,0 +1,23 @@
+# Campaign rules and progression
+
+<!-- FrostLibrary topics: Scenarios, Laws, Unlocks, RequirementsAndEffects, Effects, GameEvents, Dilemmas, Quests, Messages, Tutorial -->
+
+## Scenarios and variants
+
+A scenario selects a base city, world map and variation together with scenario flags and conditions. Campaign and Endless presets can share resources while using different difficulty, event or street-network profiles. The readers verify the expected source profile before applying a change. Use the same mode and map when comparing two outputs. [Scenario reader](../../FrostEditor/Readers/scenarios.py) · [Scenario application](../../FrostFramework/Developer/AppEntry/frostendless.py)
+
+## Laws, technology and unlocks
+
+Laws and policies use conditions, cooldowns and unlock effects. Research and construction unlocks have their own dependency lists. Read the base table and scenario overrides together. A correctly exported change should be checked in the game by observing availability, activation and the resulting state. [Society reader](../../FrostEditor/Readers/society.py) · [Unlocks reader](../../FrostEditor/Readers/unlocks.py) · [Runtime tree application](../../FrostFramework/Developer/AppEntry/frosttrees.py)
+
+## Requirements, effects and dilemmas
+
+Requirements describe what must hold before a choice or action becomes valid. An effect describes the requested result after execution. Context can change which entity or configuration a rule sees. A dilemma may combine requirements, text, multiple branches and effects. Compare both the selected option and its measured outcome before attributing a change. [Dilemma reader](../../FrostEditor/Readers/dilemmas.py) · [Effect reader](../../FrostEditor/Readers/effects.py)
+
+## Game events, quests and tutorials
+
+Event tables reference conditions and effects and may participate in a scenario-specific sequence. Quest definitions combine objectives and conditions. A report that an event was queued or an objective was listed has a narrower scope than a completed quest or a recorded city result. Tutorial triggers and messages can depend on separate states. Keep prompts, triggers and gameplay side effects distinct when testing edits. [Event reader](../../FrostEditor/Readers/gameevents.py) · [Quest reader](../../FrostEditor/Readers/quests.py) · [Tutorial reader](../../FrostEditor/Readers/tutorial.py) · [Message reader](../../FrostEditor/Readers/messages.py)
+
+The unofficial Frost162 update adapts selected Windows 1.6.2 data to macOS 1.6.1. Its source verifies both Steam inputs and reconstructs a pinned update manifest. [Frost162 source and guide](../../FrostFramework/Updates/Frost162/)
+
+[Research library](README.md)

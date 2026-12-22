@@ -1,0 +1,23 @@
+# Menus, HUD and input
+
+<!-- FrostLibrary topics: MainMenu, HUD, Input, Panels, UIRecipes, UIProperties, Localization, Audio -->
+
+## Main menu and gameplay HUD
+
+FrostEditor can inspect main-menu and scenario views with assets from a local game. The macOS 0.39.0 menu bench checked campaign and Endless selectors, return navigation and settings in a local WebKit view. Interactive behavior in the live game has its own acceptance tests.
+
+FrostFramework composes supported menu and HUD additions from declared recipes. UI element identity, ancestry, visibility and transitions govern which element can be selected. A runtime test should open the game menu or city HUD, interact with the new control, return to its original screen and repeat after a scene change. [Menu templates](../../FrostFramework/Developer/AppEntry/menu_templates.py) · [FrostUI implementation](../../FrostFramework/Developer/AppEntry/frost_ui.py)
+
+## Input, panels and property updates
+
+Keyboard and pointer events reach the active screen when the game accepts input. Focus and control ownership can change when a mod switches between the map, city or native HUD. Panel opening, text input and command execution are separate paths. Validate each action on the screen that owns it. [Native input ownership](../../FrostFramework/Developer/AppEntry/Native/InputOwnership.h)
+
+Recipes describe UI structure and properties. A live property update follows the binding and notification path to a control. Opening a screen and locating a property do not establish that a write will be observable. Check the displayed value and restoration after the screen closes. [Recipe reader](../../FrostEditor/Readers/recipe_reader.py) · [Recipe serializer](../../FrostEditor/Readers/recipe_roundtrip.py)
+
+## Localization and sound
+
+Language files carry key bytes and UTF-16 text. Localization validation should cover the real language fallback, and interface tests should check both word length and wrapping at the target scale. Keep user strings and stable resource keys separate. [Localization reader](../../FrostEditor/Readers/frostarchive.py) · [Language table parser](../../FrostFramework/Updates/Frost162/archive_tables.py)
+
+Static audio work identified separate device initialization, a worker queue and a main-thread return path. These observations help place diagnostics. Timing, sound quality and behavior after changing scenes need direct playback checks.
+
+[Research library](README.md)
