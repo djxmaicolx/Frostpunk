@@ -62,7 +62,7 @@ python3 -B sdk/export.py --framework "$fw" --plans examples/Gameplay.json Depot.
 python3 -B sdk/export.py --framework "$fw" --plans Combined.json
 ```
 
-You should see one change per owner. The [depot](../examples/Depot.lua) doubles wood capacity from 300 to 600. The [Cookhouse](../examples/Kitchen.lua) makes 7 rations instead of 4 from the same 2 raw food. Both are offline examples. The tent price was confirmed in play with r4.21. The 0.6 b12 preset was verified offline.
+You should see one change per owner. The [depot](../examples/Depot.lua) doubles wood capacity from 300 to 600. The [Cookhouse](../examples/Kitchen.lua) makes 7 rations instead of 4 from the same 2 raw food. The standalone exports were checked offline. In a separate Winterhome campaign profile, a standard depot added 600 wood capacity, and recorded food histories gave six rations per two raw food. The seven-ration example has its own offline evidence. The tent price was confirmed in play with r4.21. The 0.6 b12 preset was verified offline. [Recorded gameplay tests](research/play-tests.md)
 
 The checker tests **all entries together**, including disabled ones. It rejects duplicate owners, incompatible profiles and overlapping fields even when the proposed values agree. For example, combining Tent with WinterBalance will fail because both set the tent price. Choose one or edit the source and export again. Use up to 64 mod IDs and keep the JSON within 128 KiB.
 
