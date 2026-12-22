@@ -62,6 +62,8 @@ I’m waiting for a response from 11 bit studios before releasing FrostEditor. T
 
 These screenshots show FrostEditor 0.20.0 running on macOS with the interface in Spanish. The editor reads assets from a local installation of Frostpunk. The screenshots show the editing views, so lighting and placement can differ in the game.
 
+[![FrostEditor preview](docs/images/frost-editor-preview.png)](docs/images/frost-editor-preview.png)
+
 **A New Home** · The steel filter highlights three separate piles around the Generator.
 
 [![FrostEditor map view with three selectable steel piles in A New Home](docs/images/new-home.jpg)](docs/images/new-home.jpg)
