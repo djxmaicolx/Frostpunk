@@ -2,7 +2,7 @@
 
 **December 2026 · Steam Frostpunk 1.6.1 for macOS**
 
-FrostLibrary tracks **200 game systems**. The latest review records **87.35% technical coverage**, with **99.50% tool support** and **56.25% on the play-evidence measure**. The research panel indexes 71 recorded sessions and tracks 41 historical sessions separately. The latest inventory retains the same scoring criteria. See the [200-system catalog](research/systems.md) and [research library](research/README.md).
+I track **200 game systems** in FrostLibrary. My latest review records **87.35% technical coverage**, with **99.50% tool support** and **56.25% on the play-evidence measure**. I indexed 71 recorded sessions and track 41 historical sessions separately. The latest inventory retains the same scoring criteria. See the [200-system catalog](research/systems.md) and [research library](research/README.md).
 
 ## How coverage is measured
 
@@ -27,8 +27,9 @@ The play measure counts up to four checks per system. An attributed signal count
 | --- | --- | --- |
 | Five-wood Tent | The menu showed five wood and the city balance changed from 30 to 25 on placement. | A New Home on macOS, with r4.21. |
 | Winterhome storage and production | Three depots added 1,800 coal, 600 steel and 600 wood. Two modified campaign revisions returned six rations per two raw food in aggregate food histories. | [Campaign test record and exact preset scope](research/play-tests.md). |
-| Workshop and resource changes | Resource balances and selected city actions were matched to recorded changes. | [FrostTrainer](../FrostFramework/Mods/FrostTrainer/), with close attention to simultaneous income and spend. |
-| Custom maps and models | The project generated terrain and scenery changes and observed a revised map in play. | The [macOS FrostMapEditor installer](../FrostFramework/Mods/FrostMapEditor/) was verified separately through local generation and AUTO in an isolated game copy. |
+| Gathering Post and generator coal | I doubled the post radius from 30 to 60 in 0.2.0 and confirmed the change while playing. In 0.3.0, I confirmed lower generator consumption and read back 19.2 coal per game hour nominally at level 4 with two upgrades. | [Range and fuel evidence](research/play-tests.md#gathering-post-range-and-coal-use). |
+| Workshop and resource changes | I matched resource balances and selected city actions to recorded changes. | [FrostTrainer](../FrostFramework/Mods/FrostTrainer/), with close attention to simultaneous income and spend. |
+| Custom maps and models | I generated terrain and scenery changes and loaded a revised map in play. | The [macOS FrostMapEditor installer](../FrostFramework/Mods/FrostMapEditor/) was verified separately through local generation and AUTO in an isolated game copy. |
 | Shared Windows and macOS data | Nine unchanged ZIPs passed both b12 readers. An earlier Windows build loaded two custom cities in Endurance on a ROG Ally. | The two FrostCity ZIPs also passed macOS composition checks. Current b12 in-game tests and native Windows utility tests remain open. [Platform evidence](research/tools.md#framework-and-platform-scope) |
 | Laws, technology, events and scenarios | The editors read, compose and export supported data changes. | Compatibility depends on the selected game build, scenario and field. |
 
@@ -39,7 +40,7 @@ The play measure counts up to four checks per system. An attributed signal count
 | r4.20 with HUD and the change in `templates_002` | 10 | 30 → 20 |
 | r4.21 with the change merged into `templates_001` | 5 | 30 → 25 |
 
-The first run produced a valid preset but the game used the original price. On the tested build, the loader selected the first numbered supplement alongside the base package. The HUD occupied that supplement. r4.21 composed gameplay and interface changes into one pair. The next run confirmed both the displayed price and the actual deduction. Dismantling the completed tent returned four wood. Refund rounding for other prices and unfinished cancellation are separate tests.
+The first run produced a valid preset but the game used the original price. On the tested build, the loader selected the first numbered supplement alongside the base package. The HUD occupied that supplement. r4.21 composed gameplay and interface changes into one pair. In the next run I confirmed both the displayed price and the actual deduction. Dismantling the completed tent returned four wood. Refund rounding for other prices and unfinished cancellation are separate tests.
 
 ## Offline results and replication
 
