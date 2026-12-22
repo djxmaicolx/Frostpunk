@@ -1,0 +1,41 @@
+FrostTrainer · Ajustes de ciudad
+
+La ventana auxiliar consulta el reloj y hasta seis materiales de la ciudad.
+El guion indica que el recurso no está visible o no se pudo verificar. Las
+lecturas son experimentales. El botón abre el configurador local. Preparar
+ajustes no cambia la sesión actual. El mod de datos se carga al arrancar.
+
+Prueba en una partida nueva de Un nuevo hogar
+1. Elige Madera +50 y Esperanza +5. Programa el día 1 a las 12:00. Selecciona
+   Investigación ×2 y Recolección ×2.
+2. Guarda Ajustes.frosttrainer.zip fuera de Mods. Se vuelve a abrir con
+   Abrir ajustes. Exportar mod genera frosttrainer_ajustes.zip. Instala solo
+   este último como se indica arriba. Usa una sola copia y evita combinarlo
+   con otros cambios de los mismos campos, FrostCity o FrostMultiplayer.
+3. Comprueba las reservas antes y después del dilema de las 12:00. Puedes
+   aceptar el lote, elegir solo materiales o ánimo si preparaste ambos, o
+   salir sin cambios. Al ignorarlo, la opción predeterminada es Sin cambios.
+   Prueba después una tecnología y un puesto de recolección en el mismo turno
+   y dificultad, con y sin los ajustes, en dos ciudades de prueba.
+
+La ayuda admite una hora entera, desde el día 1 hasta el 999, una sola vez
+o a diario durante 3, 7, 14 o 30 días. Usa una fecha futura. El filtro afecta
+solo al dilema. Para Infinito usa Todos. Juega en español. Las dos tablas de
+idioma de la exportación contienen los textos añadidos en español.
+
+Carbón, madera, acero, comida cruda y raciones admiten −50, +50 o +100.
+Núcleos y tres materiales de El último otoño admiten +1 o +5. La elección
+comprueba el saldo o el margen hasta el límite base de cada recurso del lote,
+sin contar ampliaciones. El motor decide el cambio final. El ánimo añade
+5 o 10 puntos de Esperanza o Motivación por habitante. La media puede subir
+menos. Si el escenario no usa un recurso, déjalo en 0.
+
+Los multiplicadores afectan a las tablas compartidas de todas las ciudades.
+×2 y ×4 dividen horas de investigación y construcción, o multiplican tasas
+de recolección, salidas de recetas o capacidad de depósitos, según el control.
+Solo incluyen los valores del perfil de b12. Dificultad, guiones y otros
+modificadores pueden alterar el resultado. ×1 excluye el ajuste de la nueva
+exportación. Si quieres deshacer todos los cambios, retira el ZIP.
+
+Esta revisión usa eventos, dilemas y datos del juego. No incluye el martillo
+del HUD de macOS ni cambios instantáneos en memoria. Prueba en juego pendiente.

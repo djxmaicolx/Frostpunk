@@ -1,0 +1,1831 @@
+{
+  "bindings": {
+    "FrostpunkUIAbilitiesControl": {
+      "ABILITY": [
+        {
+          "address": "0x10078d9a6",
+          "calls": [
+            "FrostpunkAbilitySystem::UseAbility",
+            "FrostpunkUIGameplayController::DisplayFeedbackMessage"
+          ],
+          "method": "OnAbilityButtonClicked",
+          "receiver": "0x10078d822",
+          "site": "0x10078d813"
+        }
+      ]
+    },
+    "FrostpunkUIAmbulatoriumSelection": {
+      "TOGGLE_BUTTON": [
+        {
+          "address": "0x1009ca60a",
+          "calls": [],
+          "method": "OnTreatToggleButtonClicked",
+          "receiver": "0x1009ca42e",
+          "site": "0x1009ca421"
+        }
+      ]
+    },
+    "FrostpunkUIArtifactDepotDetailsControl": {
+      "ARTIFACT_BUTTON": [
+        {
+          "address": "0x1004bddb4",
+          "calls": [
+            "FrostpunkUIController::OpenPanel"
+          ],
+          "method": "OnArtifactButtonClicked",
+          "receiver": "0x1004bdc91",
+          "site": "0x1004bdc82"
+        }
+      ]
+    },
+    "FrostpunkUIBuildingHeaderControl": {
+      "BUTTON_TURN_OFF": [
+        {
+          "address": "0x1006438dc",
+          "calls": [
+            "FrostpunkWorkSystem::SetWorkSuspended",
+            "FrostpunkUIBuildingHeaderControl::UpdateTurnOffButtonTooltip",
+            "FrostpunkPlaceActivitySystem::TurnOffPlace",
+            "FrostpunkPlaceActivitySystem::TurnOnPlace"
+          ],
+          "method": "OnTurnOffButtonToggled",
+          "receiver": "0x100643664",
+          "site": "0x10064364f"
+        }
+      ],
+      "DECONSTRUCT_BUTTON": [
+        {
+          "address": "0x1006438b0",
+          "calls": [
+            "FrostpunkBuildingSystem::DeconstructBuilding"
+          ],
+          "method": "OnDeconstructButtonClicked",
+          "receiver": "0x10064358f",
+          "site": "0x100643579"
+        }
+      ]
+    },
+    "FrostpunkUIBuildingStateControl": {
+      "BUTTON_REPAIR": [
+        {
+          "address": "0x1006f16fc",
+          "calls": [
+            "FrostpunkDamageSystem::RepairBuilding"
+          ],
+          "method": "OnRepairButtonClicked",
+          "receiver": "0x1006f15b2",
+          "site": "0x1006f159c"
+        }
+      ]
+    },
+    "FrostpunkUIBuildingWorkSiteSelection": {
+      "BUTTON_CANCEL": [
+        {
+          "address": "0x1004bc8be",
+          "calls": [
+            "FrostpunkBuildingWorkSystem::CancelBuildingWork"
+          ],
+          "method": "OnCancelButtonClicked",
+          "receiver": "0x1004bc75a",
+          "site": "0x1004bc743"
+        }
+      ],
+      "BUTTON_HOLD": [
+        {
+          "address": "0x1004bc8da",
+          "calls": [
+            "FrostpunkBuildingWorkSystem::SetBuildingWorkOnHold"
+          ],
+          "method": "OnHoldButtonToggled",
+          "receiver": "0x1004bc7e0",
+          "site": "0x1004bc7cb"
+        }
+      ]
+    },
+    "FrostpunkUIBurialPlaceSelection": {
+      "MAX_BUTTON": [
+        {
+          "address": "0x10070e9f6",
+          "calls": [
+            "FrostpunkBurialSystem::GetBurialEntries",
+            "FrostpunkUIBurialPlaceSelection::UpdateBodiesRemoveNumbers"
+          ],
+          "method": "OnChangeRemovedBodiesButtonClicked",
+          "receiver": "0x10070e752",
+          "site": "0x10070e737"
+        }
+      ],
+      "MINUS_BUTTON": [
+        {
+          "address": "0x10070e9f6",
+          "calls": [
+            "FrostpunkBurialSystem::GetBurialEntries",
+            "FrostpunkUIBurialPlaceSelection::UpdateBodiesRemoveNumbers"
+          ],
+          "method": "OnChangeRemovedBodiesButtonClicked",
+          "receiver": "0x10070e69a",
+          "site": "0x10070e67f"
+        }
+      ],
+      "PLUS_BUTTON": [
+        {
+          "address": "0x10070e9f6",
+          "calls": [
+            "FrostpunkBurialSystem::GetBurialEntries",
+            "FrostpunkUIBurialPlaceSelection::UpdateBodiesRemoveNumbers"
+          ],
+          "method": "OnChangeRemovedBodiesButtonClicked",
+          "receiver": "0x10070e6f6",
+          "site": "0x10070e6db"
+        }
+      ],
+      "REMOVE_BODIES_BUTTON": [
+        {
+          "address": "0x10070e9b0",
+          "calls": [
+            "FrostpunkBurialSystem::RemoveBuriedBodies",
+            "FrostpunkUIBurialPlaceSelection::UpdateBodiesRemoveNumbers"
+          ],
+          "method": "OnRemoveBodiesButtonClicked",
+          "receiver": "0x10070e47e",
+          "site": "0x10070e460"
+        }
+      ],
+      "ZERO_BUTTON": [
+        {
+          "address": "0x10070e9f6",
+          "calls": [
+            "FrostpunkBurialSystem::GetBurialEntries",
+            "FrostpunkUIBurialPlaceSelection::UpdateBodiesRemoveNumbers"
+          ],
+          "method": "OnChangeRemovedBodiesButtonClicked",
+          "receiver": "0x10070e63e",
+          "site": "0x10070e623"
+        }
+      ]
+    },
+    "FrostpunkUICitizenHeaderControl": {
+      "DISMANTLE_BUTTON": [
+        {
+          "address": "0x100642826",
+          "calls": [
+            "FrostpunkAutomatonSystem::IsDismantable",
+            "FrostpunkAutomatonSystem::DismantleAutomaton",
+            "FrostpunkUICitizenHeaderControl::UpdateDismantleButton"
+          ],
+          "method": "OnDismantleButtonClicked",
+          "receiver": "0x10064279e",
+          "site": "0x100642788"
+        }
+      ]
+    },
+    "FrostpunkUICitizenStateDetailsControl": {
+      "LIVING_PLACE_BUTTON": [
+        {
+          "address": "0x1007dcb6c",
+          "calls": [
+            "FrostpunkGameplayCameraSystem::FocusOnEntities",
+            "FrostpunkSelectionSystem::SetSelectedEntity"
+          ],
+          "method": "OnShowEntityButtonClicked",
+          "receiver": "0x1007dc99e",
+          "site": "0x1007dc988"
+        }
+      ],
+      "SHOW_ENTITY_BUTTON": [
+        {
+          "address": "0x1007dcb6c",
+          "calls": [
+            "FrostpunkGameplayCameraSystem::FocusOnEntities",
+            "FrostpunkSelectionSystem::SetSelectedEntity"
+          ],
+          "method": "OnShowEntityButtonClicked",
+          "receiver": "0x1007e076a",
+          "site": "0x1007e075b"
+        }
+      ],
+      "WORK_PLACE_BUTTON": [
+        {
+          "address": "0x1007dcb6c",
+          "calls": [
+            "FrostpunkGameplayCameraSystem::FocusOnEntities",
+            "FrostpunkSelectionSystem::SetSelectedEntity"
+          ],
+          "method": "OnShowEntityButtonClicked",
+          "receiver": "0x1007dc9ee",
+          "site": "0x1007dc9d8"
+        }
+      ]
+    },
+    "FrostpunkUICitizensDetailsControl": {
+      "BUTTON_SELECT": [
+        {
+          "address": "0x100837442",
+          "calls": [
+            "FrostpunkSelectionSystem::SetSelectedEntities"
+          ],
+          "method": "OnSelectButtonClicked",
+          "receiver": "0x100837392",
+          "site": "0x10083737c"
+        }
+      ],
+      "BUTTON_SELECT_ALL": [
+        {
+          "address": "0x100837508",
+          "calls": [],
+          "method": "OnSelectAllButtonClicked",
+          "receiver": "0x1008373e2",
+          "site": "0x1008373cc"
+        }
+      ]
+    },
+    "FrostpunkUIDestructableDoodadSelection": {
+      "BUTTON_DISMANTLE": [
+        {
+          "address": "0x1000bb9d2",
+          "calls": [
+            "FrostpunkPlaceForAgentSystem::GetPointOfInterest",
+            "FrostpunkPlaceForAgentSystem::IsPointOfInterestEnabled",
+            "FrostpunkAISystem::SetEnableAllPointsOfInterest",
+            "FrostpunkAISystem::SetEnablePointOfInterest"
+          ],
+          "method": "OnDismantleButtonClicked",
+          "receiver": "0x1000bb955",
+          "site": "0x1000bb93e"
+        }
+      ]
+    },
+    "FrostpunkUIEntityListTable": {
+      "SHOW_ENTITY_BUTTON": [
+        {
+          "address": "0x10095f820",
+          "calls": [
+            "FrostpunkUIEntityListTable::ResetShowBuildingButtons"
+          ],
+          "method": "OnTableClicked",
+          "receiver": "0x10095f632",
+          "site": "0x10095f61a"
+        },
+        {
+          "address": "0x10095fc4a",
+          "calls": [
+            "FrostpunkGameplayCameraSystem::FocusOnEntities",
+            "FrostpunkSelectionSystem::SetSelectedEntity"
+          ],
+          "method": "OnShowBuildingClicked",
+          "receiver": "0x10095f7f2",
+          "site": "0x10095f7e0"
+        }
+      ],
+      "TABLE": [
+        {
+          "address": "0x10095f746",
+          "calls": [],
+          "method": "OnTableRowCreated",
+          "receiver": "0x10095f5ab",
+          "site": "0x10095f596"
+        }
+      ]
+    },
+    "FrostpunkUIEvacuationCenterSelection": {
+      "BUTTON_ADD_SLOT": [
+        {
+          "address": "0x1003a3a32",
+          "calls": [
+            "FrostpunkExpeditionHostSystem::GetPickedExpeditionTemplateFor",
+            "FrostpunkUIEvacuationCenterSelection::CreateExpeditionParams",
+            "FrostpunkExpeditionHostSystem::FormExpedition",
+            "FrostpunkExpeditionSystem::SendExpedition",
+            "FrostpunkRequirementSystem::CheckRequirements",
+            "FrostpunkSelectionSystem::ApplyWorldMapSelectionRules",
+            "FrostpunkUIEvacuationCenterSelection::ChangeEvacuationTransportValue",
+            "FrostpunkExpeditionParams::~FrostpunkExpeditionParams"
+          ],
+          "method": "OnSendExpeditionButtonClicked",
+          "receiver": "0x1003a2f6f",
+          "site": "0x1003a2f58"
+        }
+      ],
+      "MAX_BUTTON": [
+        {
+          "address": "0x1003a7418",
+          "calls": [
+            "FrostpunkUIEvacuationCenterSelection::ChangeEvacuationTransportValue",
+            "FrostpunkUIEvacuationCenterSelection::UpdateEvacuationTransportEntries"
+          ],
+          "method": "OnIncreaseAssignmentButtonClicked",
+          "receiver": "0x1003a4b3f",
+          "site": "0x1003a4b29"
+        }
+      ],
+      "MINUS_BUTTON": [
+        {
+          "address": "0x1003a6f3c",
+          "calls": [
+            "FrostpunkUIEvacuationCenterSelection::ChangeEvacuationTransportValue",
+            "FrostpunkUIEvacuationCenterSelection::UpdateEvacuationTransportEntries"
+          ],
+          "method": "OnDecreaseAssignmentButtonClicked",
+          "receiver": "0x1003a4a25",
+          "site": "0x1003a4a0f"
+        }
+      ],
+      "MINUS_MINUS_BUTTON": [
+        {
+          "address": "0x1003a6f3c",
+          "calls": [
+            "FrostpunkUIEvacuationCenterSelection::ChangeEvacuationTransportValue",
+            "FrostpunkUIEvacuationCenterSelection::UpdateEvacuationTransportEntries"
+          ],
+          "method": "OnDecreaseAssignmentButtonClicked",
+          "receiver": "0x1003a49c4",
+          "site": "0x1003a49ae"
+        }
+      ],
+      "PLUS_BUTTON": [
+        {
+          "address": "0x1003a7418",
+          "calls": [
+            "FrostpunkUIEvacuationCenterSelection::ChangeEvacuationTransportValue",
+            "FrostpunkUIEvacuationCenterSelection::UpdateEvacuationTransportEntries"
+          ],
+          "method": "OnIncreaseAssignmentButtonClicked",
+          "receiver": "0x1003a4a83",
+          "site": "0x1003a4a6d"
+        }
+      ],
+      "PLUS_PLUS_BUTTON": [
+        {
+          "address": "0x1003a7418",
+          "calls": [
+            "FrostpunkUIEvacuationCenterSelection::ChangeEvacuationTransportValue",
+            "FrostpunkUIEvacuationCenterSelection::UpdateEvacuationTransportEntries"
+          ],
+          "method": "OnIncreaseAssignmentButtonClicked",
+          "receiver": "0x1003a4ae1",
+          "site": "0x1003a4acb"
+        }
+      ],
+      "TAB_BUTTON": [
+        {
+          "address": "0x1003a53c4",
+          "calls": [
+            "FrostpunkUIEvacuationCenterSelection::SelectSectionTab"
+          ],
+          "method": "OnSectionTabButtonClicked",
+          "receiver": "0x1003a52e4",
+          "site": "0x1003a52cf"
+        }
+      ],
+      "ZERO_BUTTON": [
+        {
+          "address": "0x1003a6f3c",
+          "calls": [
+            "FrostpunkUIEvacuationCenterSelection::ChangeEvacuationTransportValue",
+            "FrostpunkUIEvacuationCenterSelection::UpdateEvacuationTransportEntries"
+          ],
+          "method": "OnDecreaseAssignmentButtonClicked",
+          "receiver": "0x1003a496a",
+          "site": "0x1003a4954"
+        }
+      ]
+    },
+    "FrostpunkUIExpeditionBuildingSelection": {
+      "BUTTON_ADD_SLOT": [
+        {
+          "address": "0x1004efe08",
+          "calls": [
+            "FrostpunkUIExpeditionBuildingSelection::GetExpeditions",
+            "FrostpunkExpeditionHostSystem::GetPickedExpeditionTemplateFor",
+            "FrostpunkExpeditionHostSystem::FormExpedition",
+            "FrostpunkExpeditionSystem::SendExpedition",
+            "FrostpunkRequirementSystem::CheckRequirements",
+            "FrostpunkSelectionSystem::ApplyWorldMapSelectionRules",
+            "FrostpunkExpeditionParams::~FrostpunkExpeditionParams"
+          ],
+          "method": "OnSendExpeditionButtonClicked",
+          "receiver": "0x1004ef1c5",
+          "site": "0x1004ef1b8"
+        }
+      ],
+      "BUTTON_DISBAND": [
+        {
+          "address": "0x1004f0bca",
+          "calls": [
+            "FrostpunkUIExpeditionBuildingSelection::GetExpeditions",
+            "FrostpunkExpeditionSystem::DisbandExpedition",
+            "FrostpunkUIExpeditionBuildingSelection::UpdateExpeditionSlots",
+            "FrostpunkUIExpeditionBuildingSelection::UpdateTransportSlots"
+          ],
+          "method": "OnDisbandExpeditionButtonClicked",
+          "receiver": "0x1004f072f",
+          "site": "0x1004f0718"
+        }
+      ],
+      "BUTTON_NEXT_DEPLOY_PANEL": [
+        {
+          "address": "0x1004eea5e",
+          "calls": [
+            "FrostpunkUIExpeditionBuildingSelection::UpdateDeployPanelsScrollButtons"
+          ],
+          "method": "ScrollToNextDeployPanel",
+          "receiver": "0x1004ee6e5",
+          "site": "0x1004ee6ce"
+        }
+      ],
+      "BUTTON_PREVIOUS_DEPLOY_PANEL": [
+        {
+          "address": "0x1004eea6e",
+          "calls": [
+            "FrostpunkUIExpeditionBuildingSelection::UpdateDeployPanelsScrollButtons"
+          ],
+          "method": "ScrollToPreviousDeployPanel",
+          "receiver": "0x1004ee73e",
+          "site": "0x1004ee720"
+        }
+      ],
+      "BUTTON_SELECT": [
+        {
+          "address": "0x1004f0c56",
+          "calls": [
+            "FrostpunkUIExpeditionBuildingSelection::GetExpeditions",
+            "FrostpunkSelectionSystem::ApplyWorldMapSelectionRules",
+            "FrostpunkUIExpeditionBuildingSelection::GetTransports"
+          ],
+          "method": "OnSelectExpeditionButtonClicked",
+          "receiver": "0x1004f0793",
+          "site": "0x1004f077c"
+        },
+        {
+          "address": "0x1004f0c56",
+          "calls": [
+            "FrostpunkUIExpeditionBuildingSelection::GetExpeditions",
+            "FrostpunkSelectionSystem::ApplyWorldMapSelectionRules",
+            "FrostpunkUIExpeditionBuildingSelection::GetTransports"
+          ],
+          "method": "OnSelectExpeditionButtonClicked",
+          "receiver": "0x1004f0b17",
+          "site": "0x1004f0aff"
+        }
+      ]
+    },
+    "FrostpunkUIExpeditionSiteSelection": {
+      "BUILD_OUTPOST_BUTTON": [
+        {
+          "address": "0x100136d3a",
+          "calls": [
+            "FrostpunkUIExpeditionSiteSelection::PerformTaskOnSite"
+          ],
+          "method": "OnBuildOutpostButtonClicked",
+          "receiver": "0x100136598",
+          "site": "0x100136581"
+        }
+      ],
+      "BUILD_SETTLEMENT_BUTTON": [
+        {
+          "address": "0x100136d4a",
+          "calls": [
+            "FrostpunkUIExpeditionSiteSelection::PerformTaskOnSite"
+          ],
+          "method": "OnBuildSettlementButtonClicked",
+          "receiver": "0x100136629",
+          "site": "0x100136612"
+        }
+      ],
+      "BUILD_SETTLEMENT_ROAD_BUTTON": [
+        {
+          "address": "0x100136d5a",
+          "calls": [
+            "FrostpunkUIExpeditionSiteSelection::PerformTaskOnSite"
+          ],
+          "method": "OnBuildSettlementRoadButtonClicked",
+          "receiver": "0x1001366ba",
+          "site": "0x1001366a3"
+        }
+      ],
+      "EXPEDITION_PORTRAIT_ELEMENT": [
+        {
+          "address": "0x10013808a",
+          "calls": [
+            "FrostpunkSelectionSystem::ApplyWorldMapSelectionRules"
+          ],
+          "method": "OnExpeditionButtonClicked",
+          "receiver": "0x100138499",
+          "site": "0x10013848d"
+        }
+      ],
+      "HIDE_IN_SHELTER_BUTTON": [
+        {
+          "address": "0x100136da6",
+          "calls": [
+            "FrostpunkUIExpeditionSiteSelection::PerformTaskOnSite"
+          ],
+          "method": "OnHideInShelterButtonClicked",
+          "receiver": "0x1001367dc",
+          "site": "0x1001367c5"
+        }
+      ],
+      "LEAVE_OUTPOST_BUTTON": [
+        {
+          "address": "0x100136d6a",
+          "calls": [
+            "FrostpunkOutpostSystem::CanAbandonOutpostAt",
+            "FrostpunkOutpostSystem::AbandonOutpostAt",
+            "FrostpunkUIExpeditionSiteSelection::UpdateExpeditionsOnSite"
+          ],
+          "method": "OnLeaveOutpostButtonClicked",
+          "receiver": "0x10013674b",
+          "site": "0x100136734"
+        }
+      ],
+      "REVEAL_BUTTON": [
+        {
+          "address": "0x100136cca",
+          "calls": [
+            "FrostpunkExpeditionSiteSystem::IsSiteExplorableWithoutDilemma",
+            "FrostpunkExpeditionSiteSystem::ExploreSiteWithInstantEffects",
+            "FrostpunkExpeditionSiteSystem::CreateExpeditionSiteExplorationDilemma",
+            "FrostpunkSelectionSystem::ApplyWorldMapSelectionRules"
+          ],
+          "method": "OnRevealSiteButtonClicked",
+          "receiver": "0x100136507",
+          "site": "0x1001364f0"
+        }
+      ],
+      "REVEAL_MESSAGE_BUTTON": [
+        {
+          "address": "0x100136bde",
+          "calls": [
+            "FrostpunkUIExpeditionSiteJournalPanel::InitWithJournalInformation"
+          ],
+          "method": "OnRevealMessageButtonClicked",
+          "receiver": "0x100136479",
+          "site": "0x100136462"
+        }
+      ]
+    },
+    "FrostpunkUIExpeditionUnloadPointSelection": {
+      "LAUNCH_BUTTON": [
+        {
+          "address": "0x100897b14",
+          "calls": [
+            "FrostpunkEffectExecutor::ExecuteEffectArray"
+          ],
+          "method": "OnLaunchButtonClicked",
+          "receiver": "0x100897962",
+          "site": "0x10089794b"
+        }
+      ]
+    },
+    "FrostpunkUIFightingArenaDetailsControl": {
+      "SHOW_ENTITY_BUTTON": [
+        {
+          "address": "0x100402ba0",
+          "calls": [
+            "FrostpunkGameplayCameraSystem::FocusOnEntities",
+            "FrostpunkSelectionSystem::SetSelectedEntity"
+          ],
+          "method": "OnShowEntityButtonClicked",
+          "receiver": "0x100402887",
+          "site": "0x100402878"
+        }
+      ]
+    },
+    "FrostpunkUIGeneratorConstructionFinishedControl": {
+      "OBJECTIVE_ELEMENT": [
+        {
+          "address": "0x10072461c",
+          "calls": [
+            "FrostpunkUIController::OpenPanel"
+          ],
+          "method": "OnTechnologyButtonClicked",
+          "receiver": "0x1007241f4",
+          "site": "0x1007241e5"
+        }
+      ]
+    },
+    "FrostpunkUIGeneratorConstructionSelection": {
+      "BUTTON_CONSTRUCTION_PANEL": [
+        {
+          "address": "0x100341712",
+          "calls": [
+            "FrostpunkUIController::OpenPanel"
+          ],
+          "method": "OnGoToOverviewButtonClicked",
+          "receiver": "0x1003416a0",
+          "site": "0x100341689"
+        }
+      ]
+    },
+    "FrostpunkUIGeneratorSelection": {
+      "BUTTON_ACTIVATE": [
+        {
+          "address": "0x100adf1e6",
+          "calls": [
+            "FrostpunkPlaceActivitySystem::IsPlaceTurnedOff",
+            "FrostpunkGeneratorSystem::IsGeneratorGeneratingSteam",
+            "FrostpunkPlaceActivitySystem::TurnOffPlace",
+            "FrostpunkAbilitySystem::CheckAbilityShowRequirements",
+            "FrostpunkAbilitySystem::CheckAbilityUseRequirements",
+            "FrostpunkPlaceActivitySystem::TurnOnPlace",
+            "FrostpunkAbilitySystem::UseAbility"
+          ],
+          "method": "OnSteamControlToggleButtonClicked",
+          "receiver": "0x100adaf8a",
+          "site": "0x100adaf78"
+        }
+      ],
+      "ENTITY_LIST_TABLE": [
+        {
+          "address": "0x100adae88",
+          "calls": [],
+          "method": "OnSteamTableRowCreated",
+          "receiver": "0x100ada2bc",
+          "site": "0x100ada2a7"
+        }
+      ],
+      "MALFUNCTION_RESOLVE_BUTTON": [
+        {
+          "address": "0x100adb45c",
+          "calls": [
+            "FrostpunkPlaceMalfunctionSystem::IsDisabledByMalfunction",
+            "FrostpunkPlaceMalfunctionRepairSystem::GetRepairedPlace",
+            "FrostpunkGameplayCameraSystem::FocusOnEntities",
+            "FrostpunkSelectionSystem::SetSelectedEntity"
+          ],
+          "method": "OnMalfunctionResolveButtonClicked",
+          "receiver": "0x100adaa86",
+          "site": "0x100adaa6f"
+        }
+      ],
+      "STEAM_LEVEL_BUTTON": [
+        {
+          "address": "0x100adef94",
+          "calls": [
+            "FrostpunkGeneratorSystem::CanSetSteamLevel",
+            "FrostpunkGeneratorSystem::IsGeneratorActive",
+            "FrostpunkPlaceActivitySystem::GetPlaceErrors",
+            "FrostpunkGeneratorSystem::SetTargetSteamLevel"
+          ],
+          "method": "OnSteamLevelButtonClicked",
+          "receiver": "0x100adb333",
+          "site": "0x100adb327"
+        }
+      ],
+      "TEMPERATURE_OVERLAY_BUTTON": [
+        {
+          "address": "0x100adb440",
+          "calls": [
+            "FrostpunkUIGameplayController::TogglePanel"
+          ],
+          "method": "OnTemperatureOverlayButtonClicked",
+          "receiver": "0x100ada8f2",
+          "site": "0x100ada8db"
+        }
+      ]
+    },
+    "FrostpunkUIHeatLevelControl": {
+      "HEAT_LEVEL_BUTTON": [
+        {
+          "address": "0x10044f282",
+          "calls": [
+            "FrostpunkHeatSystem::SetHeaterHeatLevel"
+          ],
+          "method": "OnHeatLevelButtonClicked",
+          "receiver": "0x10044f0e2",
+          "site": "0x10044f0d3"
+        }
+      ]
+    },
+    "FrostpunkUIMalfunctionRepairControl": {
+      "REPAIR_BUTTON": [
+        {
+          "address": "0x1006f7396",
+          "calls": [
+            "FrostpunkPlaceMalfunctionSystem::GetMalfunctioningPlaces",
+            "FrostpunkPlaceMalfunctionRepairSystem::BeginRepairs"
+          ],
+          "method": "OnRepairButtonClicked",
+          "receiver": "0x1006f7203",
+          "site": "0x1006f71ed"
+        }
+      ]
+    },
+    "FrostpunkUIMultipleCitizensSelection": {
+      "BUTTON": [
+        {
+          "address": "0x10023be78",
+          "calls": [],
+          "method": "OnGroupButtonClicked",
+          "receiver": "0x10023bd5b",
+          "site": "0x10023bd45"
+        }
+      ]
+    },
+    "FrostpunkUIPlaceForCitizensControl": {
+      "BUTTON_MAX": [
+        {
+          "address": "0x1005d3316",
+          "calls": [
+            "FrostpunkAISystem::GetSpaceForAssignment",
+            "FrostpunkAISystem::AssignAvailableAgentsToPlace",
+            "FrostpunkAgentAIComponent::GetAssignedPlace",
+            "FrostpunkPlaceForAgentComponent::IsFull",
+            "FrostpunkUIGameplayController::DisplayFeedbackMessage"
+          ],
+          "method": "OnIncreaseEmployeesButtonClicked",
+          "receiver": "0x1005d3007",
+          "site": "0x1005d2ff0"
+        }
+      ],
+      "BUTTON_MINUS": [
+        {
+          "address": "0x1005d3198",
+          "calls": [
+            "FrostpunkAISystem::UnassignAgentsCountFromPlace"
+          ],
+          "method": "OnDecreaseEmployeesButtonClicked",
+          "receiver": "0x1005d2ef9",
+          "site": "0x1005d2ee3"
+        }
+      ],
+      "BUTTON_MINUS_MINUS": [
+        {
+          "address": "0x1005d3198",
+          "calls": [
+            "FrostpunkAISystem::UnassignAgentsCountFromPlace"
+          ],
+          "method": "OnDecreaseEmployeesButtonClicked",
+          "receiver": "0x1005d2e9f",
+          "site": "0x1005d2e89"
+        }
+      ],
+      "BUTTON_PLUS": [
+        {
+          "address": "0x1005d3316",
+          "calls": [
+            "FrostpunkAISystem::GetSpaceForAssignment",
+            "FrostpunkAISystem::AssignAvailableAgentsToPlace",
+            "FrostpunkAgentAIComponent::GetAssignedPlace",
+            "FrostpunkPlaceForAgentComponent::IsFull",
+            "FrostpunkUIGameplayController::DisplayFeedbackMessage"
+          ],
+          "method": "OnIncreaseEmployeesButtonClicked",
+          "receiver": "0x1005d2f53",
+          "site": "0x1005d2f3d"
+        }
+      ],
+      "BUTTON_PLUS_PLUS": [
+        {
+          "address": "0x1005d3316",
+          "calls": [
+            "FrostpunkAISystem::GetSpaceForAssignment",
+            "FrostpunkAISystem::AssignAvailableAgentsToPlace",
+            "FrostpunkAgentAIComponent::GetAssignedPlace",
+            "FrostpunkPlaceForAgentComponent::IsFull",
+            "FrostpunkUIGameplayController::DisplayFeedbackMessage"
+          ],
+          "method": "OnIncreaseEmployeesButtonClicked",
+          "receiver": "0x1005d2fad",
+          "site": "0x1005d2f97"
+        }
+      ],
+      "BUTTON_SEND_SICK_HOME": [
+        {
+          "address": "0x1005d28e2",
+          "calls": [
+            "FrostpunkAISystem::UnassignAllAgentsFromPlace"
+          ],
+          "method": "OnSendSickEmployeesHomeButtonClicked",
+          "receiver": "0x1005d274a",
+          "site": "0x1005d2734"
+        }
+      ],
+      "BUTTON_ZERO": [
+        {
+          "address": "0x1005d3198",
+          "calls": [
+            "FrostpunkAISystem::UnassignAgentsCountFromPlace"
+          ],
+          "method": "OnDecreaseEmployeesButtonClicked",
+          "receiver": "0x1005d2e45",
+          "site": "0x1005d2e2f"
+        }
+      ]
+    },
+    "FrostpunkUIPlacesListControl": {
+      "DAILY_GAIN_HEADER_BUTTON": [
+        {
+          "address": "0x100b7a50c",
+          "calls": [
+            "FrostpunkUIPlacesListControl::SortByColumn"
+          ],
+          "method": "OnHeaderButtonClicked",
+          "receiver": "0x100b7a157",
+          "site": "0x100b7a141"
+        }
+      ],
+      "EFFICIENCY_HEADER_BUTTON": [
+        {
+          "address": "0x100b7a50c",
+          "calls": [
+            "FrostpunkUIPlacesListControl::SortByColumn"
+          ],
+          "method": "OnHeaderButtonClicked",
+          "receiver": "0x100b7a1aa",
+          "site": "0x100b7a191"
+        }
+      ],
+      "GO_TO_PLACE_BUTTON": [
+        {
+          "address": "0x100b7c9a4",
+          "calls": [
+            "FrostpunkGameplayCameraSystem::FocusOnEntities",
+            "FrostpunkSelectionSystem::SetSelectedEntity"
+          ],
+          "method": "OnGoToPlaceClicked",
+          "receiver": "0x100b7aa5a",
+          "site": "0x100b7aa44"
+        }
+      ],
+      "INHABITANTS_HEADER_BUTTON": [
+        {
+          "address": "0x100b7a50c",
+          "calls": [
+            "FrostpunkUIPlacesListControl::SortByColumn"
+          ],
+          "method": "OnHeaderButtonClicked",
+          "receiver": "0x100b7a1fd",
+          "site": "0x100b7a1e4"
+        }
+      ],
+      "NAME_HEADER_BUTTON": [
+        {
+          "address": "0x100b7a50c",
+          "calls": [
+            "FrostpunkUIPlacesListControl::SortByColumn"
+          ],
+          "method": "OnHeaderButtonClicked",
+          "receiver": "0x100b7a250",
+          "site": "0x100b7a237"
+        }
+      ],
+      "PATIENTS_HEADER_BUTTON": [
+        {
+          "address": "0x100b7a50c",
+          "calls": [
+            "FrostpunkUIPlacesListControl::SortByColumn"
+          ],
+          "method": "OnHeaderButtonClicked",
+          "receiver": "0x100b7a2a3",
+          "site": "0x100b7a28a"
+        }
+      ],
+      "STATUS_HEADER_BUTTON": [
+        {
+          "address": "0x100b7a50c",
+          "calls": [
+            "FrostpunkUIPlacesListControl::SortByColumn"
+          ],
+          "method": "OnHeaderButtonClicked",
+          "receiver": "0x100b7a2f6",
+          "site": "0x100b7a2dd"
+        }
+      ],
+      "TEMPERATURE_HEADER_BUTTON": [
+        {
+          "address": "0x100b7a50c",
+          "calls": [
+            "FrostpunkUIPlacesListControl::SortByColumn"
+          ],
+          "method": "OnHeaderButtonClicked",
+          "receiver": "0x100b7a349",
+          "site": "0x100b7a330"
+        }
+      ],
+      "WORKFORCE_HEADER_BUTTON": [
+        {
+          "address": "0x100b7a50c",
+          "calls": [
+            "FrostpunkUIPlacesListControl::SortByColumn"
+          ],
+          "method": "OnHeaderButtonClicked",
+          "receiver": "0x100b7a39c",
+          "site": "0x100b7a383"
+        }
+      ]
+    },
+    "FrostpunkUIProductionControl": {
+      "BLUEPRINT_ENTRY": [
+        {
+          "address": "0x10087208c",
+          "calls": [
+            "FrostpunkBlueprintSystem::IsBlueprintAvailable",
+            "FrostpunkUIProductionControl::ChangeProductionFlowState",
+            "FrostpunkProductionSystem::ClearProductionQueue",
+            "FrostpunkProductionSystem::CancelProduction",
+            "FrostpunkProductionSystem::EnqueueProduction",
+            "FrostpunkUIProductionControl::UpdateBlueprintButtons"
+          ],
+          "method": "OnBlueprintButtonClicked",
+          "receiver": "0x100870b8e",
+          "site": "0x100870b81"
+        }
+      ],
+      "CANCEL": [
+        {
+          "address": "0x1008701e6",
+          "calls": [
+            "FrostpunkUIProductionControl::ChangeProductionFlowState"
+          ],
+          "method": "OnCancelButtonClicked",
+          "receiver": "0x10087015a",
+          "site": "0x100870144"
+        }
+      ],
+      "CONFIRM": [
+        {
+          "address": "0x10087020a",
+          "calls": [
+            "FrostpunkUIProductionControl::ChangeProductionFlowState",
+            "FrostpunkProductionSystem::ClearProductionQueue",
+            "FrostpunkProductionSystem::EnqueueProduction",
+            "FrostpunkProductionSystem::CancelProduction",
+            "FrostpunkUIProductionControl::UpdateBlueprintButtons"
+          ],
+          "method": "OnConfirmButtonClicked",
+          "receiver": "0x1008701a8",
+          "site": "0x100870192"
+        }
+      ],
+      "DECREASE_BUTTON": [
+        {
+          "address": "0x1008725e0",
+          "calls": [
+            "FrostpunkProductionSystem::GetProductionQueue",
+            "FrostpunkProductionSystem::ClearProductionQueue",
+            "FrostpunkProductionSystem::CancelProduction",
+            "FrostpunkProductionSystem::EnqueueProduction",
+            "FrostpunkUIProductionControl::UpdateBlueprintButtons"
+          ],
+          "method": "OnDecreaseProductionQueueClicked",
+          "receiver": "0x100870bfc",
+          "site": "0x100870bf2"
+        }
+      ],
+      "INCREASE_BUTTON": [
+        {
+          "address": "0x100872530",
+          "calls": [
+            "FrostpunkProductionSystem::GetProductionQueue",
+            "FrostpunkProductionSystem::ClearProductionQueue",
+            "FrostpunkProductionSystem::EnqueueProduction",
+            "FrostpunkUIProductionControl::UpdateBlueprintButtons"
+          ],
+          "method": "OnIncreaseProductionQueueClicked",
+          "receiver": "0x100870bc1",
+          "site": "0x100870bb7"
+        }
+      ],
+      "INFINITY_BUTTON": [
+        {
+          "address": "0x1008726fa",
+          "calls": [
+            "FrostpunkProductionSystem::ClearProductionQueue",
+            "FrostpunkProductionSystem::EnqueueProduction",
+            "FrostpunkUIProductionControl::UpdateBlueprintButtons"
+          ],
+          "method": "OnInfinityProductionQueueClicked",
+          "receiver": "0x100870c37",
+          "site": "0x100870c2d"
+        }
+      ]
+    },
+    "FrostpunkUIResearchBuildingSelection": {
+      "BUTTON_CANCEL": [
+        {
+          "address": "0x100ac78a4",
+          "calls": [
+            "FrostpunkTechnologySystem::CancelTechnologyResearch"
+          ],
+          "method": "OnAbortButtonClicked",
+          "receiver": "0x100ac76b4",
+          "site": "0x100ac769d"
+        }
+      ],
+      "BUTTON_TECHTREE": [
+        {
+          "address": "0x100ac787e",
+          "calls": [
+            "FrostpunkUIController::OpenPanel"
+          ],
+          "method": "OnOpenTechnologyTreeButtonClicked",
+          "receiver": "0x100ac765c",
+          "site": "0x100ac7645"
+        }
+      ]
+    },
+    "FrostpunkUIResidentsDetailsControl": {
+      "BUTTON_DISMISS": [
+        {
+          "address": "0x100838098",
+          "calls": [
+            "FrostpunkAISystem::Unassign"
+          ],
+          "method": "OnDismissButtonClicked",
+          "receiver": "0x10083800f",
+          "site": "0x100837ff9"
+        }
+      ]
+    },
+    "FrostpunkUIResourceDepotSelection": {
+      "BUTTON_UNDESIGNATE_DEPOT": [
+        {
+          "address": "0x100785c12",
+          "calls": [
+            "FrostpunkUndesignatedResourceDepotSystem::UndesignateResourceDepot"
+          ],
+          "method": "OnUndesignateButtonClicked",
+          "receiver": "0x100785ba6",
+          "site": "0x100785b8f"
+        }
+      ],
+      "ITEM": [
+        {
+          "address": "0x1007863ea",
+          "calls": [
+            "FrostpunkUndesignatedResourceDepotSystem::DesignateResourceDepot"
+          ],
+          "method": "OnDesignationButtonClicked",
+          "receiver": "0x100786037",
+          "site": "0x100786027"
+        }
+      ]
+    },
+    "FrostpunkUIScrollBar": {
+      "DRAG_ELEMENT": [
+        {
+          "address": "0x100594536",
+          "calls": [],
+          "method": "OnDragStart",
+          "receiver": "0x10059445f",
+          "site": "0x10059444a"
+        }
+      ],
+      "SCROLL_DECREASE_BUTTON": [
+        {
+          "address": "0x100594512",
+          "calls": [],
+          "method": "OnScrollButtonPressed",
+          "receiver": "0x1005942a0",
+          "site": "0x100594284"
+        },
+        {
+          "address": "0x100594528",
+          "calls": [],
+          "method": "OnScrollButtonUnPressed",
+          "receiver": "0x1005942c1",
+          "site": "0x1005942a9"
+        }
+      ],
+      "SCROLL_INCREASE_BUTTON": [
+        {
+          "address": "0x100594512",
+          "calls": [],
+          "method": "OnScrollButtonPressed",
+          "receiver": "0x100594321",
+          "site": "0x100594306"
+        },
+        {
+          "address": "0x100594528",
+          "calls": [],
+          "method": "OnScrollButtonUnPressed",
+          "receiver": "0x100594342",
+          "site": "0x10059432a"
+        }
+      ]
+    },
+    "FrostpunkUISelectionHeaderControl": {
+      "EDIT_NAME_BUTTON": [
+        {
+          "address": "0x100641628",
+          "calls": [],
+          "method": "OnEditNameButtonClicked",
+          "receiver": "0x10064149a",
+          "site": "0x100641484"
+        }
+      ],
+      "FOCUS_BUTTON": [
+        {
+          "address": "0x100641594",
+          "calls": [
+            "FrostpunkGameplayCameraSystem::FocusOnEntities"
+          ],
+          "method": "OnFocusButtonClicked",
+          "receiver": "0x10064144a",
+          "site": "0x100641434"
+        }
+      ],
+      "NEXT_ENTITY_BUTTON": [
+        {
+          "address": "0x10064168e",
+          "calls": [
+            "FrostpunkSelectionSystem::IsEntitySelectable",
+            "FrostpunkSelectionSystem::GetSelectionGroupEntities",
+            "FrostpunkGameplayCameraSystem::FocusOnEntities",
+            "FrostpunkSelectionSystem::SetSelectedEntity"
+          ],
+          "method": "OnNextEntityButtonClicked",
+          "receiver": "0x1006414ea",
+          "site": "0x1006414d4"
+        }
+      ],
+      "PREVIOUS_ENTITY_BUTTON": [
+        {
+          "address": "0x100641876",
+          "calls": [
+            "FrostpunkSelectionSystem::IsEntitySelectable",
+            "FrostpunkSelectionSystem::GetSelectionGroupEntities",
+            "FrostpunkGameplayCameraSystem::FocusOnEntities",
+            "FrostpunkSelectionSystem::SetSelectedEntity"
+          ],
+          "method": "OnPreviousEntityButtonClicked",
+          "receiver": "0x10064153a",
+          "site": "0x100641524"
+        }
+      ]
+    },
+    "FrostpunkUISettlementSelection": {
+      "BUILD_SETTLEMENT_BUTTON": [
+        {
+          "address": "0x10079fe1e",
+          "calls": [
+            "FrostpunkExpeditionSystem::OrderExpeditionToPerformTask"
+          ],
+          "method": "OnBuildSettlementButtonPressed",
+          "receiver": "0x10079f835",
+          "site": "0x10079f81e"
+        }
+      ],
+      "COMMUNICATE_BUTTON": [
+        {
+          "address": "0x10079fc92",
+          "calls": [
+            "FrostpunkDilemmaSystem::CreateDilemma",
+            "FrostpunkUIController::ClosePanel"
+          ],
+          "method": "OnCommunicateButtonPressed",
+          "receiver": "0x10079f7eb",
+          "site": "0x10079f7d4"
+        }
+      ],
+      "EXPEDITION_PORTRAIT_ELEMENT": [
+        {
+          "address": "0x1007a1048",
+          "calls": [
+            "FrostpunkSelectionSystem::SetSelectedEntity"
+          ],
+          "method": "OnExpeditionButtonClicked",
+          "receiver": "0x1007a1524",
+          "site": "0x1007a1518"
+        }
+      ],
+      "IMPROVEMENT_BUTTON": [
+        {
+          "address": "0x1007a1188",
+          "calls": [
+            "FrostpunkSettlementSystem::GetAvailableImprovements",
+            "FrostpunkSettlementSystem::OrderImprovement"
+          ],
+          "method": "OnImprovementButtonClicked",
+          "receiver": "0x1007a1e76",
+          "site": "0x1007a1e5d"
+        }
+      ]
+    },
+    "FrostpunkUISettlementsAdministrationSubpanel": {
+      "CHANGE_SETTLEMENT": [
+        {
+          "address": "0x1004c0f4a",
+          "calls": [
+            "FrostpunkUISettlementsAdministrationSubpanel::UpdateSettlementData",
+            "FrostpunkUISettlementsAdministrationSubpanel::InitializeSettlementImprovements",
+            "FrostpunkUISettlementsAdministrationSubpanel::InitializeImprovementsCategories",
+            "FrostpunkUISettlementsAdministrationSubpanel::UpdateSelectedSettlement"
+          ],
+          "method": "OnChangeSettlementClicked",
+          "receiver": "0x1004c0e66",
+          "site": "0x1004c0e50"
+        }
+      ],
+      "COMMUNICATE_BUTTON": [
+        {
+          "address": "0x1004c14d2",
+          "calls": [
+            "FrostpunkDilemmaSystem::CreateDilemma",
+            "FrostpunkUIController::ClosePanel"
+          ],
+          "method": "OnCommunicateButtonClicked",
+          "receiver": "0x1004bfb19",
+          "site": "0x1004bfb07"
+        }
+      ],
+      "GO_TO_SETTLEMENT_BUTTON": [
+        {
+          "address": "0x1004c0fd6",
+          "calls": [
+            "FrostpunkSelectionSystem::ApplyWorldMapSelectionRules"
+          ],
+          "method": "OnGoToSettlementButtonClicked",
+          "receiver": "0x1004bfa97",
+          "site": "0x1004bfa85"
+        }
+      ],
+      "IMPROVEMENT_BUTTON": [
+        {
+          "address": "0x1004c16ac",
+          "calls": [
+            "FrostpunkSettlementSystem::GetAvailableImprovements",
+            "FrostpunkSettlementSystem::OrderImprovement"
+          ],
+          "method": "OnImprovementButtonClicked",
+          "receiver": "0x1004c2829",
+          "site": "0x1004c2817"
+        }
+      ],
+      "NEXT_SETTLEMENT_BUTTON": [
+        {
+          "address": "0x1004be930",
+          "calls": [
+            "FrostpunkUISettlementsAdministrationSubpanel::UpdateSettlementData",
+            "FrostpunkUISettlementsAdministrationSubpanel::UpdateSelectedSettlement",
+            "FrostpunkUISettlementsAdministrationSubpanel::InitializeSettlementImprovements",
+            "FrostpunkUISettlementsAdministrationSubpanel::InitializeImprovementsCategories"
+          ],
+          "method": "OnNextSettlementButtonClicked",
+          "receiver": "0x1004be64d",
+          "site": "0x1004be636"
+        }
+      ],
+      "PREVIOUS_SETTLEMENT_BUTTON": [
+        {
+          "address": "0x1004be76c",
+          "calls": [
+            "FrostpunkUISettlementsAdministrationSubpanel::UpdateSettlementData",
+            "FrostpunkUISettlementsAdministrationSubpanel::UpdateSelectedSettlement",
+            "FrostpunkUISettlementsAdministrationSubpanel::InitializeSettlementImprovements",
+            "FrostpunkUISettlementsAdministrationSubpanel::InitializeImprovementsCategories"
+          ],
+          "method": "OnPreviousSettlementButtonClicked",
+          "receiver": "0x1004be601",
+          "site": "0x1004be5ea"
+        }
+      ]
+    },
+    "FrostpunkUIShipmentRequestControl": {
+      "BUTTON_ADD_SLOT": [
+        {
+          "address": "0x100956ae8",
+          "calls": [
+            "FrostpunkShipmentRequestSystem::OrderShipment",
+            "FrostpunkUIShipmentRequestControl::UpdateQuantityText"
+          ],
+          "method": "OnOrderTransportClicked",
+          "receiver": "0x100956a32",
+          "site": "0x100956a1c"
+        }
+      ],
+      "MAX_BUTTON": [
+        {
+          "address": "0x100957e64",
+          "calls": [
+            "FrostpunkShipmentRequestSystem::ChangeRegistrationStatus",
+            "FrostpunkUIShipmentRequestControl::UpdateQuantityText",
+            "FrostpunkUIShipmentRequestControl::UpdateShipmentLimit"
+          ],
+          "method": "OnChangeShipmentQuantityClicked",
+          "receiver": "0x10095785d",
+          "site": "0x100957844"
+        }
+      ],
+      "MINUS_BUTTON": [
+        {
+          "address": "0x100957e64",
+          "calls": [
+            "FrostpunkShipmentRequestSystem::ChangeRegistrationStatus",
+            "FrostpunkUIShipmentRequestControl::UpdateQuantityText",
+            "FrostpunkUIShipmentRequestControl::UpdateShipmentLimit"
+          ],
+          "method": "OnChangeShipmentQuantityClicked",
+          "receiver": "0x100957807",
+          "site": "0x1009577ed"
+        }
+      ],
+      "MINUS_MINUS_BUTTON": [
+        {
+          "address": "0x100957e64",
+          "calls": [
+            "FrostpunkShipmentRequestSystem::ChangeRegistrationStatus",
+            "FrostpunkUIShipmentRequestControl::UpdateQuantityText",
+            "FrostpunkUIShipmentRequestControl::UpdateShipmentLimit"
+          ],
+          "method": "OnChangeShipmentQuantityClicked",
+          "receiver": "0x1009577b0",
+          "site": "0x100957796"
+        }
+      ],
+      "PLUS_BUTTON": [
+        {
+          "address": "0x100957e64",
+          "calls": [
+            "FrostpunkShipmentRequestSystem::ChangeRegistrationStatus",
+            "FrostpunkUIShipmentRequestControl::UpdateQuantityText",
+            "FrostpunkUIShipmentRequestControl::UpdateShipmentLimit"
+          ],
+          "method": "OnChangeShipmentQuantityClicked",
+          "receiver": "0x100957909",
+          "site": "0x1009578f0"
+        }
+      ],
+      "PLUS_PLUS_BUTTON": [
+        {
+          "address": "0x100957e64",
+          "calls": [
+            "FrostpunkShipmentRequestSystem::ChangeRegistrationStatus",
+            "FrostpunkUIShipmentRequestControl::UpdateQuantityText",
+            "FrostpunkUIShipmentRequestControl::UpdateShipmentLimit"
+          ],
+          "method": "OnChangeShipmentQuantityClicked",
+          "receiver": "0x1009578b3",
+          "site": "0x10095789a"
+        }
+      ],
+      "ZERO_BUTTON": [
+        {
+          "address": "0x100957e64",
+          "calls": [
+            "FrostpunkShipmentRequestSystem::ChangeRegistrationStatus",
+            "FrostpunkUIShipmentRequestControl::UpdateQuantityText",
+            "FrostpunkUIShipmentRequestControl::UpdateShipmentLimit"
+          ],
+          "method": "OnChangeShipmentQuantityClicked",
+          "receiver": "0x100957752",
+          "site": "0x100957738"
+        }
+      ]
+    },
+    "FrostpunkUITabControl": {
+      "BUTTON_TAB": [
+        {
+          "address": "0x100489150",
+          "calls": [
+            "FrostpunkUITabControl::SelectTab"
+          ],
+          "method": "OnTabButtonPressed",
+          "receiver": "0x100488e6b",
+          "site": "0x100488e59"
+        }
+      ]
+    },
+    "FrostpunkUIWorkRigorControl": {
+      "BUTTON_RIGOR": [
+        {
+          "address": "0x1009099e0",
+          "calls": [
+            "FrostpunkPlaceActivitySystem::GetPlaceRigorSet",
+            "FrostpunkPlaceActivitySystem::SetPlaceRigor",
+            "FrostpunkUIWorkRigorControl::UpdateWorkingDiscontentAndTime",
+            "FrostpunkUIWorkRigorControl::UpdateRigorButtons"
+          ],
+          "method": "OnWorkRigorButtonSelectionChanged",
+          "receiver": "0x100909770",
+          "site": "0x10090975d"
+        }
+      ]
+    },
+    "FrostpunkUIWorkRigorInfoControl": {
+      "MULTI_BUTTON_RIGOR": [
+        {
+          "address": "0x100343b3c",
+          "calls": [
+            "FrostpunkGame::GetUITimer",
+            "FrostpunkUIWorkRigorInfoControl::SetMultirigorState",
+            "FrostpunkPlaceActivitySystem::GetPlaceRigor"
+          ],
+          "method": "OnMultiRigorClicked",
+          "receiver": "0x1003439e3",
+          "site": "0x1003439cd"
+        }
+      ],
+      "TOGGLE_BUTTON_RIGOR": [
+        {
+          "address": "0x100343a24",
+          "calls": [
+            "FrostpunkPlaceActivitySystem::SetPlaceRigor"
+          ],
+          "method": "OnToggleRigorClicked",
+          "receiver": "0x100343993",
+          "site": "0x10034397d"
+        }
+      ]
+    }
+  },
+  "image": "e3c9d56e44c9452cc42f6d5a93600eeec230ec9de3dd6dd17ea514ab10a86c95",
+  "initializers": {
+    "FrostpunkUIExpeditionControl": {
+      "BUTTON": {
+        "literal": "0x1008e4567",
+        "owner": "FrostpunkUIExpeditionControl",
+        "site": "0x1008e4580"
+      }
+    },
+    "FrostpunkUIProductionControl": {
+      "RESOURCE_CHECK_MESSAGE": {
+        "literal": "0x100870098",
+        "owner": "FrostpunkUIProductionControl",
+        "site": "0x1008700b1"
+      }
+    },
+    "FrostpunkUIWorkRigorInfoControl": {
+      "SINGLE_BUTTON_RIGOR": {
+        "literal": "0x10034392e",
+        "owner": "FrostpunkUIWorkRigorInfoControl",
+        "site": "0x100343943"
+      }
+    }
+  },
+  "registry": {
+    "AMBULATORIUM": {
+      "owner": "FrostpunkUIAmbulatoriumSelection",
+      "site": "0x10062ae4d",
+      "slot": 1,
+      "world": false
+    },
+    "AREA_EFFECT_BUILDING": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062a9ae",
+      "slot": 2,
+      "world": false
+    },
+    "AREA_EFFECT_WORKPLACE_BUILDING": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062aa19",
+      "slot": 3,
+      "world": false
+    },
+    "ARTIFACT_DEPOT": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b43b",
+      "slot": 26,
+      "world": false
+    },
+    "BRAZIER": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062bd2c",
+      "slot": 47,
+      "world": false
+    },
+    "BUILDING_WORK_SITE": {
+      "owner": "FrostpunkUIBuildingWorkSiteSelection",
+      "site": "0x10062aa84",
+      "slot": 4,
+      "world": false
+    },
+    "CANTEEN": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062aeb8",
+      "slot": 7,
+      "world": false
+    },
+    "CATHEDRAL": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b4a8",
+      "slot": 27,
+      "world": false
+    },
+    "CEMETERY": {
+      "owner": "FrostpunkUIBurialPlaceSelection",
+      "site": "0x10062b066",
+      "slot": 5,
+      "world": false
+    },
+    "CHURCH_GUARDS": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b515",
+      "slot": 28,
+      "world": false
+    },
+    "CITIZEN": {
+      "owner": "FrostpunkUICitizenSelection",
+      "site": "0x10062b142",
+      "slot": 23,
+      "world": false
+    },
+    "CITY": {
+      "owner": "FrostpunkUICitySelection",
+      "site": "0x10095ab93",
+      "slot": 0,
+      "world": true
+    },
+    "COUNCIL_SQUARE": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062bee0",
+      "slot": 51,
+      "world": false
+    },
+    "CRIPPLE_SHELTER": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b582",
+      "slot": 29,
+      "world": false
+    },
+    "DESTRUCTABLE_DOODAD": {
+      "owner": "FrostpunkUIDestructableDoodadSelection",
+      "site": "0x10062b1af",
+      "slot": 24,
+      "world": false
+    },
+    "ENGINEERS_LODGINGS": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062ba31",
+      "slot": 40,
+      "world": false
+    },
+    "EVACUATION_CENTER": {
+      "owner": "FrostpunkUIEvacuationCenterSelection",
+      "site": "0x10062b65c",
+      "slot": 31,
+      "world": false
+    },
+    "EXECUTION_PLACE": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b5ef",
+      "slot": 30,
+      "world": false
+    },
+    "EXPEDITION_BUILDING": {
+      "owner": "FrostpunkUIExpeditionBuildingSelection",
+      "site": "0x10062ade2",
+      "slot": 8,
+      "world": false
+    },
+    "EXPEDITION_SITE": {
+      "owner": "FrostpunkUIExpeditionSiteSelection",
+      "site": "0x10095abed",
+      "slot": 1,
+      "world": true
+    },
+    "FACTORY_INSPECTORATE": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062ba9e",
+      "slot": 41,
+      "world": false
+    },
+    "FIGHTING_ARENA": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b6c9",
+      "slot": 32,
+      "world": false
+    },
+    "FULL_SETTLEMENT_SUBPANEL_NEW": {
+      "owner": "FrostpunkUISettlementSelection",
+      "site": "0x10095ae39",
+      "slot": 7,
+      "world": true
+    },
+    "GENERATOR": {
+      "owner": "FrostpunkUIGeneratorSelection",
+      "site": "0x10062abc5",
+      "slot": 9,
+      "world": false
+    },
+    "GENERATOR_CONSTRUCTION": {
+      "owner": "FrostpunkUIGeneratorConstructionSelection",
+      "site": "0x10062ac30",
+      "slot": 10,
+      "world": false
+    },
+    "GENERATOR_CONSTRUCTION_FINISHED": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062bc52",
+      "slot": 45,
+      "world": false
+    },
+    "GENERIC_BUILDING": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062aaef",
+      "slot": 11,
+      "world": false
+    },
+    "GENERIC_BUILDING_UPKEEP": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062bcbf",
+      "slot": 46,
+      "world": false
+    },
+    "GENERIC_ENTITY": {
+      "owner": "FrostpunkUISingleEntitySelection",
+      "site": "0x10062a92f",
+      "slot": 0,
+      "world": false
+    },
+    "GENERIC_WORKPLACE": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062ab5a",
+      "slot": 12,
+      "world": false
+    },
+    "KIDS_SHELTER": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b736",
+      "slot": 33,
+      "world": false
+    },
+    "LABOR_UNION": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062bb0b",
+      "slot": 42,
+      "world": false
+    },
+    "MORGUE": {
+      "owner": "FrostpunkUIBurialPlaceSelection",
+      "site": "0x10062b0d1",
+      "slot": 6,
+      "world": false
+    },
+    "MULTIPLE_CITIZENS": {
+      "owner": "FrostpunkUIMultipleCitizensSelection",
+      "site": "0x10062b3ce",
+      "slot": 25,
+      "world": false
+    },
+    "OUTPOST_TRANSPORT": {
+      "owner": "FrostpunkUIOutpostTransportSelection",
+      "site": "0x10095ad1f",
+      "slot": 4,
+      "world": true
+    },
+    "PANOPTICON": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062bbe5",
+      "slot": 44,
+      "world": false
+    },
+    "PENAL_COLONY": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062bd99",
+      "slot": 48,
+      "world": false
+    },
+    "PEOPLE_MILITIA": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062bb78",
+      "slot": 43,
+      "world": false
+    },
+    "PRISON": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b7a3",
+      "slot": 34,
+      "world": false
+    },
+    "PUBLIC_HOUSE": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b810",
+      "slot": 35,
+      "world": false
+    },
+    "REPAIR_CENTER": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062af23",
+      "slot": 13,
+      "world": false
+    },
+    "RESIDENTIAL_BUILDING": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062ac9b",
+      "slot": 15,
+      "world": false
+    },
+    "RESOURCE_DEPOT": {
+      "owner": "FrostpunkUIResourceDepotSelection",
+      "site": "0x10062b35d",
+      "slot": 16,
+      "world": false
+    },
+    "RESOURCE_DROP_OFF_POINT": {
+      "owner": "FrostpunkUIResourceDropOffPointSelection",
+      "site": "0x10062afff",
+      "slot": 17,
+      "world": false
+    },
+    "RESOURCE_NOT_GATHERABLE": {
+      "owner": "FrostpunkUINotGatherableResourceSelection",
+      "site": "0x10062ad7b",
+      "slot": 18,
+      "world": false
+    },
+    "RESOURCE_PROCESSING": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062ad0e",
+      "slot": 19,
+      "world": false
+    },
+    "RESOURCE_PROCESSING_SUBPANEL_BUILDERS": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b9c4",
+      "slot": 39,
+      "world": false
+    },
+    "SECURITY_OUTPOST": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062be73",
+      "slot": 50,
+      "world": false
+    },
+    "SEED_ARK": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b87d",
+      "slot": 36,
+      "world": false
+    },
+    "SETTLEMENT_CONTROL_BUILDING": {
+      "owner": "FrostpunkUISettlementsAdministrationSubpanel",
+      "site": "0x10062bf4d",
+      "slot": 52,
+      "world": false
+    },
+    "SETTLEMENT_TRANSPORT": {
+      "owner": "FrostpunkUISettlementTransportSelection",
+      "site": "0x10095ad7d",
+      "slot": 5,
+      "world": true
+    },
+    "SHRINE": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b8ea",
+      "slot": 37,
+      "world": false
+    },
+    "SOCIETY_INFORMATOR_BUILDING": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b21c",
+      "slot": 20,
+      "world": false
+    },
+    "SOUL_KITCHEN": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b957",
+      "slot": 38,
+      "world": false
+    },
+    "STEAM_HUB": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b2f6",
+      "slot": 22,
+      "world": false
+    },
+    "SURVIVOR_GROUP": {
+      "owner": "FrostpunkUISurvivorGroupSelection",
+      "site": "0x10095acc1",
+      "slot": 3,
+      "world": true
+    },
+    "TECHNOLOGY_RESEARCH": {
+      "owner": "FrostpunkUIResearchBuildingSelection",
+      "site": "0x10062af8e",
+      "slot": 14,
+      "world": false
+    },
+    "TELEGRAPH_STATION": {
+      "owner": "FrostpunkUIBuildingSelection",
+      "site": "0x10062b289",
+      "slot": 21,
+      "world": false
+    },
+    "TRANSPORT_DEPOT": {
+      "owner": "FrostpunkUIExpeditionBuildingSelection",
+      "site": "0x10062bfba",
+      "slot": 53,
+      "world": false
+    },
+    "UNLOAD_POINT": {
+      "owner": "FrostpunkUIExpeditionUnloadPointSelection",
+      "site": "0x10095addb",
+      "slot": 6,
+      "world": true
+    },
+    "VENTILATION_PLANT": {
+      "owner": "FrostpunkUIVentilationPlantSubpanel",
+      "site": "0x10062be06",
+      "slot": 49,
+      "world": false
+    },
+    "WORLD_MAP_MARKER": {
+      "owner": "FrostpunkUIGeneralWorldMapSelection",
+      "site": "0x10095ac4b",
+      "slot": 2,
+      "world": true
+    }
+  }
+}

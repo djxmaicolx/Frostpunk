@@ -1,9 +1,7 @@
-# FrostTrainer 1.3.1
+# FrostTrainer
 
-FrostTrainer is an experimental city mod for Frostpunk 1.6.1 on macOS x86_64.
+The macOS 1.3.1 module adds a city HUD. Use the hammer below Settings for resource adjustments, Hope or Motivation, and research and gathering rates. Restore the rates to ×1 for normal speed.
 
-The public source in this folder covers the native implementation and manifest for the latest published macOS package. The mod requires FrostFramework r4.35. The city HUD exposes the resource, Hope, Motivation, research and gathering controls from beneath Settings.
+The Windows 0.1.0 edition uses a local browser and exports adjustments for the next launch. Its companion panel requires FrostFramework 0.6 b12 for Steam Windows build 20303936.
 
-Use the mod only with a disposable test city. Restore rates to x1 before saving if you want normal speed. Build and package instructions are kept with the private development workspace.
-
-The package does not include Frostpunk or Steam files. Test in-game behavior remains pending.
+[Windows utility source](../../Windows/Utilities/Trainer/) · [Downloads](../../../README.md#source-and-downloads)

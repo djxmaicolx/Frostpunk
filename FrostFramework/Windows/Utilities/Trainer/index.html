@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FrostTrainer · Ajustes de ciudad</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="panel.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 56 56" width="48" height="48" aria-hidden="true">
+        <circle cx="28" cy="28" r="25" fill="none" stroke="currentColor"/>
+        <path d="M27 8l17 17-6 6-7-7-15 17-4-4 17-15-8-8z" fill="currentColor"/>
+      </svg>
+      <div><h1>FrostTrainer</h1><p>Windows x64 · FrostFramework 0.6 b12</p></div>
+    </div>
+    <nav aria-label="Archivo">
+      <input id="file" type="file" hidden accept=".zip,application/zip">
+      <button id="open" disabled>Abrir ajustes</button>
+      <button id="save" disabled>Guardar ajustes</button>
+      <button id="exit">Salir</button>
+    </nav>
+  </header>
+  <p id="status" role="status">Comprobando los datos del juego…</p>
+  <main hidden>
+    <div class="controls">
+      <section>
+        <h2>Ayuda en la ciudad</h2>
+        <p>Programa un dilema para aceptar o rechazar los cambios durante la partida. Elige un momento posterior a la hora de inicio.</p>
+        <div class="schedule">
+          <label>Escenario<select id="scenario"></select></label>
+          <label>Primer día<input id="day" type="number" min="1" max="999" required></label>
+          <label>Hora<select id="hour"></select></label>
+          <label>Frecuencia<select id="repeat"></select></label>
+        </div>
+        <div id="supplies"></div>
+        <div id="morale"></div>
+        <p class="fine">Los límites son conservadores. Si falta espacio o saldo para algún material, no podrás aplicar el lote. El último otoño añade tres materiales del generador.</p>
+      </section>
+      <section>
+        <h2>Ritmos y capacidad</h2>
+        <p>Se aplican a todas las partidas desde el siguiente arranque con el ZIP activo. ×1 conserva el valor del juego.</p>
+        <div id="rates"></div>
+      </section>
+    </div>
+    <aside>
+      <h2>Próximo arranque</h2>
+      <div id="summary" aria-live="polite"></div>
+      <div class="actions">
+        <button id="export" disabled>Exportar mod</button>
+        <button id="undo" disabled>Deshacer</button>
+        <button id="reset">Restablecer</button>
+      </div>
+      <p id="result" role="status"></p>
+      <ol>
+        <li>Guarda los ajustes fuera de Mods para editarlos después.</li>
+        <li>Exporta el mod y cierra el juego. Coloca solo <strong>frosttrainer_ajustes.zip</strong> en <strong>FrostFramework\Mods</strong> sin extraerlo.</li>
+        <li>Ejecuta <strong>Comprobar.cmd</strong> y abre una partida de prueba. Retira el ZIP con el juego cerrado para volver a los ritmos normales.</li>
+      </ol>
+      <p class="fine">Los cambios que guardes en la ciudad pueden persistir. Conserva una partida anterior.</p>
+    </aside>
+  </main>
+</body>
+</html>

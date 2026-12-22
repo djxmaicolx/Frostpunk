@@ -1,0 +1,45 @@
+FrostMapEditor
+
+Nuevo parte del mapa elegido entre seis historias y ocho mapas de Infinito.
+El plano muestra la altura inicial, los límites, el centro y los recursos de
+las variantes de la escena. El juego decide qué variantes activa. La vista
+muestrea el relieve a 512 × 512 y edita el original de 4096 × 4096 en memoria.
+
+Ejemplo
+1. Elige El último otoño y pulsa Nuevo. Pulsa G, elige Madera, indica 45 y
+   haz clic en tierra dentro del límite, por ejemplo en X 36 y Z −24.
+   Pulsa Esc y arrastra el punto añadido para moverlo. Selecciona la pila
+   para cambiar las unidades. En rojo se avisa de pilas fuera del límite.
+2. Pulsa B para elegir entre 146 objetos. Las construcciones radiales se
+   ajustan a la rejilla y se comprueba la parcela. Activa Anillos para verla.
+   Selecciona Elevar y arrastra sobre el terreno. Ctrl+Z deshace un trazo.
+3. Pulsa Guardar proyecto o Ctrl+S y vuelve a abrir el .frostproject.
+   Exportar ZIP comprueba el mod de datos con el compilador de b12. Para
+   probarlo, sigue las instrucciones anteriores y abre la historia elegida.
+4. Si necesitas una ficha nueva en Infinito, parte de Llanura, cambia la
+   altura y aplica los tres textos de Ficha propia antes de exportar.
+
+La rueda acerca o aleja. Arrastra en vacío o usa el botón secundario para
+desplazar la vista. Los puntos pequeños representan recursos originales.
+Se pueden mover y restituir. Las marcas ámbar identifican adiciones y
+movimientos. Supr retira un objeto añadido. Nivelar toma la altura inicial
+del gesto. El historial de 64 pasos dura hasta cambiar de documento.
+
+Abrir acepta .frostproject de FrostMapProject/1, diseños JSON compatibles
+y ZIP exclusivos de mapa sin dependencias. Se conservan las variantes y el
+modo del proyecto al guardarlo. No se admiten modelos externos. El ZIP de
+datos aplica cambios sobre la escena original y conserva sus objetos, incluso
+al importar un lienzo vacío de Mac. La ficha de Llanura usa una escena nueva.
+Algunas escenas comparten relieve. Consulta el aviso del mapa antes de exportar.
+Windows no dispone de las plantillas de Roca 05, 14, 15 y 17 de Al límite.
+Los proyectos de Mac que las utilicen deben retirarlas antes de importarlos.
+
+3D usa WebGL 2 para editar el mismo relieve en perspectiva ortográfica.
+Gira con Q/E y ajusta la inclinación y la luz en la esquina superior derecha.
+Los objetos aparecen como marcadores. Las cinco horas solo cambian la luz
+de referencia. Plano vuelve a la vista cenital y funciona sin WebGL.
+
+Esta edición se abre en el navegador. No incluye la vista 3D de Liquid,
+la barra del juego ni la prueba de ciudad en el mismo proceso. La validación
+del ZIP no garantiza acceso a los recursos ni una campaña jugable. Comprueba
+la posición de las pilas, el terreno y las parcelas en una partida desechable.

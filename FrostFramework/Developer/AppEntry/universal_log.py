@@ -211,7 +211,7 @@ class Session:
         shutil.rmtree(self.output)
 
 
-LOG_RELEASE='r4.35'
+LOG_RELEASE='0.6'
 
 
 @contextlib.contextmanager

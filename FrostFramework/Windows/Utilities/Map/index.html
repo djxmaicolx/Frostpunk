@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FrostMapEditor · Windows</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="terrain.js"></script>
+  <script defer src="panel.js"></script>
+</head>
+<body>
+<header>
+  <h1>FrostMapEditor <small>Windows</small></h1>
+  <button id="open">Abrir…</button><input id="file" type="file" accept=".frostproject,.zip,.json" hidden>
+  <button id="undo" title="Ctrl + Z" disabled>Deshacer</button>
+  <button id="save" title="Ctrl + S">Guardar proyecto</button>
+  <button id="export" class="primary">Exportar ZIP</button>
+  <button id="close">Salir</button>
+</header>
+<main>
+  <aside>
+    <h2>Mapa base</h2>
+    <div class="row"><select id="scene" aria-label="Mapa base"></select><button id="new">Nuevo</button></div>
+    <div class="row"><input id="name" aria-label="Nombre del proyecto" maxlength="96" placeholder="Nombre del proyecto"><button id="rename">Renombrar</button></div>
+    <p id="scope"></p>
+    <details id="card" hidden>
+      <summary>Ficha propia de Infinito</summary>
+      <p>Primero cambia el relieve de Llanura.</p>
+      <input id="title" maxlength="64" placeholder="Título" aria-label="Título">
+      <input id="description" maxlength="256" placeholder="Descripción" aria-label="Descripción">
+      <input id="info" maxlength="160" placeholder="Información" aria-label="Información">
+      <div class="row"><button id="attach">Aplicar ficha</button><button id="detach">Quitar</button></div>
+    </details>
+    <h2>Herramientas</h2>
+    <div class="grid" id="tools">
+      <button data-tool="select">Seleccionar</button>
+      <button data-tool="pan">Desplazar</button>
+      <button data-tool="resource" title="G">Pilas de recursos</button>
+      <button data-tool="structure" title="B">Catálogo</button>
+      <button data-tool="raise">Elevar</button>
+      <button data-tool="lower">Hundir</button>
+      <button data-tool="level">Nivelar</button>
+      <button data-tool="smooth">Suavizar</button>
+    </div>
+    <section id="resource" hidden>
+      <select id="kind" aria-label="Tipo de recurso"></select>
+      <label>Cantidad <input id="amount" type="number" min="1" max="1000000" value="45"></label>
+    </section>
+    <section id="structure" hidden>
+      <select id="category" aria-label="Categoría"></select>
+      <select id="asset" aria-label="Objeto"></select>
+    </section>
+    <section id="brush" hidden>
+      <label>Radio (m) <input id="radius" type="number" min="0.5" max="20" step="0.5" value="6"></label>
+      <label id="power">Intensidad (m) <input id="strength" type="number" min="0.1" max="64" step="0.1" value="1"></label>
+    </section>
+    <p id="tips"></p>
+    <h2 id="count">Objetos</h2>
+    <select id="objects" aria-label="Selección"></select>
+    <div id="quantity" class="row" hidden>
+      <label>Unidades <input type="number" id="units" min="1" max="1000000"></label>
+      <button id="applyUnits">Aplicar</button>
+    </div>
+    <div class="row">
+      <label>X <input id="x" type="number" step="any"></label>
+      <label>Z <input id="z" type="number" step="any"></label>
+    </div>
+    <div class="row">
+      <button id="move">Mover</button><button id="reset">Restituir</button><button id="remove">Borrar</button>
+    </div>
+    <p id="warning"></p>
+  </aside>
+  <div id="view">
+    <canvas id="surface" hidden aria-hidden="true"></canvas>
+    <canvas id="map" aria-label="Plano de relieve y objetos"></canvas>
+    <div id="caption"><strong id="active">Cargando mapa…</strong><small id="stats"></small></div>
+    <div id="zoom"><button id="depth" aria-pressed="false">3D</button><button id="plus" title="Acercar">+</button><button id="minus" title="Alejar">−</button><button id="fit">Encuadrar</button></div>
+    <div id="orbit" hidden>
+      <button id="left" title="Girar a la izquierda (Q)">↶</button>
+      <button id="right" title="Girar a la derecha (E)">↷</button>
+      <label>Inclinación <input type="range" min="25" max="85" value="50" id="pitch"></label>
+      <select id="sun" aria-label="Luz de referencia" title="Luz de referencia, solo para la vista 3D">
+        <option value="4.5">04:30</option><option value="7">07:00</option>
+        <option selected value="12">12:00</option><option value="18">18:00</option><option value="23">23:00</option>
+      </select>
+    </div>
+    <div id="layers">
+      <label><input id="originals" type="checkbox" checked>Recursos base</label>
+      <label><input id="limits" type="checkbox" checked>Límites</label>
+      <label><input id="rings" type="checkbox">Anillos</label>
+    </div>
+    <output id="coords">X · Z</output>
+  </div>
+</main>
+<footer><span id="status" role="status">Comprobando los recursos de Steam…</span></footer>
+</body>
+</html>

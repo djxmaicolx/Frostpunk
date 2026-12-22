@@ -1,0 +1,114 @@
+body.wide main{grid-template-columns:1fr}
+body.wide aside{display:none}
+body[data-mode=law] nav button,body[data-mode=tech] nav button{padding:5px 7px}
+body[data-mode=tech] nav,body[data-mode=law] nav{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
+nav button,#actions button{flex:none}
+nav select{width:142px;flex:none}
+#tools button{font-size:12px;padding:5px 8px}
+#tools button.active{border-color:#95b9c9;color:#deeff6;background:#2c4149}
+#view.list #map{transform:none}
+#reference,#recipes{width:min(96vw,1500px);max-height:96vh;overflow:auto}
+#reference img{display:block;width:100%;height:calc(90vh - 122px);object-fit:contain;background:black}
+#shots{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+#controls{overflow:auto;height:66vh;user-select:text}
+#recipes select{flex:1}
+.recipe{padding:9px 10px;border-bottom:1px solid #384958;line-height:1.55;overflow-wrap:anywhere}
+.recipe b,.code,#recipes p{font:12px/1.5 ui-monospace,monospace;color:#93cfe5;user-select:text}
+.recipe small{color:#d8b27f}
+.screenName{font:21px Georgia;color:#f1eee9}
+.slider{display:grid;grid-template-columns:78px auto 34px;gap:8px;align-items:center;margin:10px 0}
+.slider input{width:100%;padding:0}
+.slider b{font-variant-numeric:tabular-nums;text-align:right}
+#view.mainScreen{background:#050709;cursor:default}
+.mainScene{position:absolute;width:1280px;height:804px;transform-origin:top left;left:50%;top:50%;background:#070809 url(MainMenu.jpg) center/cover;overflow:clip}
+.menuList{position:absolute;display:flex;flex-direction:column;align-items:center;width:490px;isolation:isolate}
+.menuList:before{content:'';position:absolute;inset:-164px -158px;background:radial-gradient(ellipse,#000 22%,#000b 43%,transparent 66%),url(splash.png) center/100% 100% no-repeat;z-index:-1;pointer-events:none}
+.menuList button{position:relative;background:transparent;border:none;height:32px;max-width:480px;flex:none;font:500 19px/32px Avenir Next,Avenir,sans-serif;letter-spacing:.95px;text-transform:uppercase;white-space:nowrap;color:#e3e1dc;text-shadow:1px 2px 3px #000;padding:0 6px}
+.menuList button+button:before{position:absolute;content:'';width:122px;left:50%;top:-6px;transform:translateX(-50%);border-top:1px dotted #99887788}
+.menuList button.inactive{opacity:.52}
+.menuList button.lit,.menuList button:hover{opacity:1;color:white;text-shadow:0 0 11px #fff9}
+.menuList button.lit:after,.menuList button:hover:after{content:'';position:absolute;inset:0 -25px;background:linear-gradient(90deg,#ffefd1,transparent 11% 89%,#ffefd1);clip-path:polygon(0 50%,3% 30%,5% 46%,95% 46%,97% 30%,100% 50%,97% 70%,95% 54%,5% 54%,3% 70%)}
+#view.codex,#view.science{container-type:size;background:#080b0f;isolation:isolate}
+#view.codex:before,#view.science:before{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
+#view.codex:before{background:radial-gradient(ellipse,#06101552 15%,#0007 70%,#000b),url(ink.png) top center/100% 180% no-repeat,url(paper.png) center/cover}
+#view.codex:after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse,#0000 45%,#0008 89%);pointer-events:none}
+#view.science:before{inset:-4%;background:linear-gradient(#131a2266,#07111b99),url(tech0.jpg) center/100% 100%,url(paper.png) center/cover;filter:blur(1.35cqw) brightness(1.25)}
+.decoration{position:absolute;inset:0;pointer-events:none;z-index:5}
+.decoration button{pointer-events:auto}
+.chapter{position:absolute;top:6%;left:4%;display:flex;flex-direction:column;align-items:flex-start;border-radius:48px 0 0 48px;padding:.7cqw 6cqw .8cqw 4cqw;background:linear-gradient(90deg,#23333bf2,#10141633);border:1px solid #bbbbad55;border-right:none;font:2.6cqw Georgia;color:#e2ddd1}
+.chapter small{font:1cqw Georgia;letter-spacing:1px}
+.deck{position:absolute;inset:0;display:flex;justify-content:center;align-items:center}
+.book{position:relative;display:flex;flex-direction:column;align-items:center;width:47%;height:82%;background:transparent!important;border:none;color:#ece3cf;text-shadow:1px 2px 5px #000}
+.book .portrait,.book .light{position:absolute;inset:0 -9%;background-size:contain;background-position:center;background-repeat:no-repeat;pointer-events:none;transition:opacity .45s}
+.book .portrait{opacity:.78}
+.book .light{opacity:0;mix-blend-mode:screen;transition-duration:.75s}
+.book:hover .light,.book:focus .light{opacity:1;transition-duration:.45s}
+.book strong,.book .excerpt{z-index:1}
+.book strong{font:2.1cqw Georgia;padding:.4cqw 4cqw;border-block:1px solid #c0aa836e;background:linear-gradient(90deg,transparent,#172833,transparent)}
+.book .excerpt{width:72%;font:1.24cqw/1.3 Georgia;padding-top:1cqw}
+.bookTitle{position:absolute;bottom:7%;width:100%;text-align:center;pointer-events:none;font:3.3cqw Georgia;color:#eee4d0}
+.otherBook{position:absolute;bottom:3%;right:3%;z-index:2}
+.tile{position:absolute;display:block;pointer-events:none;background-repeat:no-repeat;left:50%;top:50%;transform:translate(-50%,-50%)}
+/* Los efectos quedan en la caja del círculo. Un filtro sobre el botón con atlas desbordados dejaba rastros al cambiar la cámara en WebKit. */
+.original.node{width:46px;height:46px;display:block;overflow:visible;color:#e3e0d9;font:11px/1.14 Georgia}
+.original.node .coin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;border:0;background:transparent;box-shadow:none;border-radius:50%}
+.original.node:hover,.original.node.selected{color:#fff7ce;z-index:3}
+.original.node:hover .coin,.original.node.selected .coin{box-shadow:0 0 0 2px #ffe2a6,0 0 16px #ffcf874f}
+.original.node b,.level b{display:block;position:absolute;transform:translateX(-50%);left:50%;top:calc(50% + 27px);padding:1px 2px;background:#0006;font-weight:400;border-radius:6px;width:max-content;max-width:202px;text-shadow:0 1px 3px black;overflow:visible}
+.original.node.changed:before{left:46px;top:-2px;z-index:3;width:7px;height:7px}
+.original .filigree{width:92px;height:92px;top:0%;opacity:.86;transform-origin:50% 75%}
+.original .ring{width:96px;height:96px;top:21%}
+.original.node.future,.mutedTier{opacity:.34}
+.original.node:hover,.original.node:focus,.mutedTier:hover,.original.node.selected{opacity:1}
+.codex svg,.science svg{left:0;top:0}
+.crest,.level,.workshop{position:absolute;transform:translate(-50%,-50%);width:64px;height:64px;padding:0;background:transparent!important;border:none}
+.crest:hover,.level:hover{text-shadow:0 0 5px #fff7}
+.shield{width:210px;height:210px}
+.ribbon{width:91px;height:24px;top:103%}
+.ribbonText{position:absolute;top:96%;left:50%;transform:translateX(-50%);font:10px Georgia;text-transform:uppercase}
+.science .decoration{inset:9% 1.8% 4%;border:0;box-shadow:inset 0 0 32px #090f1855}
+.banner{position:absolute;display:flex;justify-content:center;align-items:center;left:50%;transform:translateX(-50%);width:30%;top:-9.5%;height:9.5%;font:2cqw Georgia;text-shadow:0 1px 5px #000;background:radial-gradient(ellipse,#000c,transparent 75%)}
+.banner .tile{width:6cqw;height:5cqw}
+.banner .left{left:5%}.banner .right{left:95%;transform:translate(-50%,-50%) scaleX(-1)}
+.researchTabs{position:absolute;left:50%;width:max-content;max-width:94%;transform:translateX(-50%);display:flex;pointer-events:auto;overflow:auto;scrollbar-width:none;align-items:flex-start}
+.researchTabs button{background:#141c2099;border:1px solid #ccccbf66;border-top:none;flex:none;width:12cqw;min-height:1.9cqw;padding:.24cqw .1cqw;font:1cqw Georgia;text-transform:uppercase;border-radius:0 0 6px 6px}
+.researchTabs button:hover,.researchTabs button.active{color:#fff;background:#153535de;border-color:#ebe9c8a8;padding:.35cqw .1cqw}
+.researchTabs button.active:before{content:'◆';display:block;font:0.68cqw Georgia}
+.tier{position:absolute;width:1108px;height:90px;background:#02071055;border:1px solid #dcdcd983;border-radius:7px}
+.building{width:64px;height:64px}
+.plate{width:80px;height:80px}
+.numeral{position:relative;font:24px Georgia}
+.level b{left:50%;top:61px;font:11px Georgia;max-width:87px}
+.original.tech .coin{width:50px;height:50px;background:#0a1014ad;box-shadow:inset 0 0 0 1px #fff6}
+.original.tech .gear{width:94px;height:94px}
+.original.tech .symbol{width:31px;height:31px}
+.original.tech b{top:calc(50% + 26px);background:#101417df;border:1px solid #d6d1bb70;width:99px;min-height:21px;text-align:center;border-radius:11px;font:10.4px/1.03 Georgia;display:grid;place-items:center}
+.empty{position:absolute;top:30%;width:100%;text-align:center}
+.original .dark,.plate.dark{filter:brightness(.08);opacity:.88}
+.original .stroke{opacity:.7}
+.original .structure{width:45px;height:45px}
+.original .activeGear{opacity:.72}
+.original.node.future{opacity:.28}
+.original.node.future:hover,.original.node.future:focus{opacity:1}
+.original.law.future .filigree{opacity:.35}
+.original.law .coin{background:radial-gradient(circle,#0c1012 0 52%,transparent 55%)}
+.codex:before{opacity:.78}
+.researchTabs button{width:13.8cqw;font-size:.95cqw}
+.level .plate{width:97px;height:97px}
+.science .trim{position:absolute;transform:none;width:5cqw;height:4.5cqw;opacity:.8}
+.trim.col0{left:0}.trim.col1{left:5cqw;width:calc(100% - 10cqw)}.trim.col2{left:calc(100% - 5cqw)}
+.trim.row0{top:0}.trim.row1{top:4.5cqw;height:calc(100% - 9cqw)}.trim.row2{top:calc(100% - 4.5cqw)}
+.original.tech b{max-height:24px;overflow:hidden;padding:0 1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;align-content:center}
+.original.tech:hover b{max-height:none;display:block}
+.recipe{display:flow-root}
+.recipe small{display:block}
+.swatch{float:right;padding:0;background:#34414b;margin-left:12px}
+.swatch img{width:128px;height:84px;object-fit:contain;display:block}
+.atlas .swatch img{width:min(36vw,512px);height:250px}
+.atlas b{display:block;margin:10px 0}
+.atlas small{margin-top:10px}
+.science .decoration{inset:9% 0 4%;box-shadow:none}
+.level .plate{width:82px;height:82px}
+.level b{top:64px}
+.codex:after{background:radial-gradient(ellipse,#0000 45%,#0007 92%)}
+.codex .snowEdge{position:absolute;inset:0;pointer-events:none;background:url(law1.jpg) center/100% 100%;mask-image:radial-gradient(ellipse 66% 70%,transparent 72%,black 98%),linear-gradient(black 4%,transparent 11% 18%,black 27%);mask-composite:intersect;opacity:.94}

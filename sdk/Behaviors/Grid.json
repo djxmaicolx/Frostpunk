@@ -1,0 +1,103 @@
+{
+  "api": 1,
+  "version": 1,
+  "component": "ElectricGrid",
+  "template": "$city",
+  "interval": 15,
+  "resources": {
+    "power": 0
+  },
+  "defaults": {
+    "demand": 1,
+    "cycles": 0
+  },
+  "script": "",
+  "panel": {
+    "title": "Red eléctrica",
+    "lines": [
+      "Electricidad {resources.power}",
+      "Ciclos {cycles}"
+    ],
+    "buttons": [
+      {
+        "label": "Descargar",
+        "event": "reset"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "clock",
+      "op": "on",
+      "event": "tick",
+      "next": "gen",
+      "x": 20,
+      "y": 20
+    },
+    {
+      "id": "gen",
+      "op": "add",
+      "key": "resources.power",
+      "value": "dt / 5 - e.demand",
+      "next": "count",
+      "x": 240,
+      "y": 20
+    },
+    {
+      "id": "count",
+      "op": "add",
+      "key": "cycles",
+      "value": "1",
+      "next": "test",
+      "x": 460,
+      "y": 20
+    },
+    {
+      "id": "test",
+      "op": "if",
+      "value": "resources.power >= 10",
+      "next": "notice",
+      "x": 680,
+      "y": 20
+    },
+    {
+      "id": "notice",
+      "op": "notify",
+      "value": "\"Excedente de electricidad\"",
+      "x": 900,
+      "y": 20
+    },
+    {
+      "id": "reset",
+      "op": "on",
+      "event": "reset",
+      "next": "empty",
+      "x": 20,
+      "y": 190
+    },
+    {
+      "id": "empty",
+      "op": "set",
+      "key": "resources.power",
+      "value": "0",
+      "x": 240,
+      "y": 190
+    },
+    {
+      "id": "steam",
+      "op": "on",
+      "event": "message:steam",
+      "next": "turbine",
+      "x": 20,
+      "y": 360
+    },
+    {
+      "id": "turbine",
+      "op": "add",
+      "key": "resources.power",
+      "value": "data.data.units / 4",
+      "x": 240,
+      "y": 360
+    }
+  ]
+}

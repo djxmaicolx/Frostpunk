@@ -1,0 +1,78 @@
+:root {
+  color-scheme: dark;
+  --night: #101c24;
+  --line: #39505c;
+  --ice: #c1e0e9;
+  --amber: #ffce82;
+  font: 14px/1.35 "Segoe UI", system-ui, sans-serif;
+  background: #09141b;
+  color: #f0f8fc;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+header,footer,.row,label,#layers,#zoom {display:flex;align-items:center;gap:7px}
+header,footer {background:var(--night);padding:11px 16px;flex-wrap:wrap}
+header {border-bottom:1px solid var(--line)}
+footer {border-top:1px solid var(--line);color:var(--ice);overflow-wrap:anywhere}
+h1 {display:flex;align-items:center;gap:10px;font:600 23px Georgia,serif;margin:0 auto 0 0}
+small,h2 {font:600 11px/1.3 "Segoe UI",system-ui,sans-serif;letter-spacing:1.55px;color:var(--ice);text-transform:uppercase}
+h1 small {font-size:10px;color:var(--amber)}
+h2 {border-top:1px solid var(--line);margin:17px 0 10px;padding-top:13px}
+h2:first-child {margin-top:0;border-top:0;padding:0}
+button,select,input {margin:0;border:1px solid var(--line);font:inherit;color:inherit;background:#203440;border-radius:4px;padding:7px 10px;min-width:0}
+input,select {background:#0d1820;flex:1;width:100%}
+input[type=checkbox] {width:auto;accent-color:var(--amber)}
+button,select,summary {cursor:pointer}
+button:hover:not(:disabled),button:focus-visible,select:hover {border-color:var(--ice)}
+button:disabled {opacity:.45;cursor:default}
+.primary,button[aria-pressed=true] {color:#13202a;background:var(--amber);border-color:#ffdb9c;font-weight:600}
+main {display:grid;grid-template-columns:clamp(285px,25vw,340px) minmax(0,1fr);min-height:0}
+aside {padding:16px;overflow:auto;background:var(--night);border-right:1px solid var(--line)}
+aside label,.row button:not(#new,#rename) {flex:1;min-width:0}
+.row+.row,section,section>*+*,details>*+*,#objects+.row {margin-top:8px}
+#quantity button {flex:0 0 auto}
+.grid {display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.grid button,.row button {padding:7px 4px;font-size:13px}
+.row button {padding-inline:7px}
+#radius,#strength,#amount {max-width:98px;margin-left:auto}
+p {color:#abc4cf;font-size:13px;margin:9px 0;overflow-wrap:anywhere}
+#warning,summary {color:var(--amber)}
+#view {position:relative;overflow:hidden;background:radial-gradient(#253844,#09151c 90%)}
+canvas {display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#surface {position:absolute;inset:0;pointer-events:none}
+#map {position:relative}
+#orbit {position:absolute;right:13px;top:61px;display:flex;align-items:center;gap:6px;padding:5px;background:#0a171fdf;border:1px solid #6c88985e;border-radius:5px}
+#orbit input {width:75px;flex:none;accent-color:var(--amber);padding:0}
+#orbit label {font-size:12px}
+#orbit select {flex:none;width:auto}
+#caption,#layers,#coords,#zoom {position:absolute;background:#0a171fdf;border:1px solid #6c88985e;border-radius:5px;max-width:calc(100% - 25px)}
+#caption,#layers,#coords {padding:8px 11px}
+#caption {top:13px;left:13px;pointer-events:none;max-width:calc(100% - 264px)}
+#caption strong {display:block;font:normal 20px/1.3 Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#caption small {font-size:10px;letter-spacing:1px}
+#layers {bottom:13px;left:13px;font-size:13px;gap:14px;flex-wrap:wrap}
+#coords {right:13px;bottom:13px;pointer-events:none;font-variant-numeric:tabular-nums;font-size:13px}
+#zoom {top:13px;right:13px}
+#zoom button {min-width:35px;background:#0c1c24c2}
+#depth[aria-pressed=true] {background:var(--amber)}
+#status.error {color:#ffad98}
+body.busy main,body.busy header {pointer-events:none;opacity:.76}
+body.busy {cursor:wait}
+@media (max-width:975px) {
+  h1 small {display:none}
+  header {padding:7px}
+  header button {font-size:13px;padding:6px}
+  #coords {bottom:62px}
+}
+@media (max-width:760px) {
+  body {grid-template-rows:auto auto auto;height:auto}
+  main {display:flex;flex-direction:column-reverse}
+  #view {height:60vh;min-height:360px}
+  #caption {top:6px;left:6px;max-width:calc(100% - 15px)}
+  #zoom {top:80px}
+  #orbit {top:122px;max-width:calc(100% - 26px);gap:3px}
+  #orbit label {font-size:0}
+  #orbit input {max-width:16vw}
+  footer {position:sticky;bottom:0}
+}

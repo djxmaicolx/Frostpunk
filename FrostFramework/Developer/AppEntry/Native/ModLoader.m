@@ -67,11 +67,18 @@ static NSString *FFLoadOne(NSView *parent,NSMutableArray *views,NSDictionary *sp
     return reason;
 }
 
+#ifdef FF_BEHAVIORS_ENABLED
+#include "BehaviorHost.m"
+#endif
+
 static void FFLoadMods(NSView *parent,NSMutableArray *views)
 {
     FFModResults=[NSMutableArray array];
     FFServices=(FFModHostV1){1,FFRun,FFSlide,FFRead,FFResolveRaw,FFVerifyCode,FFModGuard,
                              FFInCity,FFModClaim,FFModPublish};
+#ifdef FF_BEHAVIORS_ENABLED
+    FFBLoad(parent,views);
+#endif
     const char *raw=getenv("FF_CITY_MODS");
     if (!raw) return;
     size_t size=strnlen(raw,8192);

@@ -51,7 +51,7 @@ def setup(action):
     if action=='update':
         import update
         check_package()
-        update.update(FW,SUPPORT,'r4.35')
+        update.update(FW,SUPPORT,'0.6')
         return
     api.require(FW.name=='FrostFramework','Keep the folder name FrostFramework.')
     if action=='remove' and not (GAME/'Frostpunk.app').exists():
@@ -86,6 +86,7 @@ def setup(action):
         api.require(action=='install','Unknown action.')
         api.safe_path(FW,'Repository').mkdir(mode=0o700,exist_ok=True)
         api.safe_path(FW,'Maps').mkdir(exist_ok=True)
+        api.safe_path(FW,'updates').mkdir(exist_ok=True)
         old=api.read_json(app_state,0o600) if os.path.lexists(app_state) else None
         retired=sum(1 for p in (paths.runtime/'Transactions').glob('*/Retired-*/Frostpunk.app')
                     if p.resolve()==p and p.is_dir())
@@ -99,7 +100,7 @@ def setup(action):
                 say('Resuming registration with the existing backup. No new game copy.')
                 vfs.verify_pending(FW,paths.app,SUPPORT,api.read_json(repo_state,0o600))
                 manage.resume_registration(paths,old)
-            say('FrostFramework r4.35 installed and verified.')
+            say('FrostFramework 0.6 installed and verified.')
         elif old and old['status']=='INSTALLED':
             api.load_installed(paths.module)
             api.require(repo_state.is_file(),'Missing Repository record.')
@@ -117,7 +118,7 @@ def setup(action):
                 private(paths.runtime/name)
             api.safe_path(FW,'Mods').mkdir(exist_ok=True)
             api.safe_path(FW,'Bridge/.frostcmd.lock').touch(mode=0o600,exist_ok=True)
-            say('Installing FrostFramework r4.35 with Lua, FrostShell, console and mod support…')
+            say('Installing FrostFramework 0.6 with Lua, FrostShell, console and mod support…')
             try:
                 vfs.install(FW,paths.app,SUPPORT)
                 manage.install(paths,resumable=True)
@@ -128,7 +129,7 @@ def setup(action):
                 if repo_state.is_file() and status in (None,'ROLLED_BACK'):
                     vfs.uninstall(FW,paths.app,SUPPORT,rollback=True)
                 raise
-            say('FrostFramework r4.35 installed and verified.')
+            say('FrostFramework 0.6 installed and verified.')
         say('Open Frostpunk.app to play. See FrostFramework/Logs/FrostFramework.log for details.')
 
 

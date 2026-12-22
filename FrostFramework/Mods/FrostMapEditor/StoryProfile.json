@@ -1,0 +1,384 @@
+{
+  "06a7bdeb": {
+    "assets": {
+      ".albedo.texarray": [
+        "0acc25ca",
+        "ebd3810bb3f6a6819d3abee3f81bb3ef66129f99023fabbbc0e3bd0ecae5a899"
+      ],
+      ".binaryscene": [
+        "06a7bdeb",
+        "154020e6f53cd15e6b1b3f48b506876d4e245205a88ae0a5627b9b4df948ce63"
+      ],
+      ".binarytemplate": [
+        "d3caaf32",
+        "82fe5f0e5ec02190734d38f06cc0a043127abcc04387dec302ec678f86fcb1f9"
+      ],
+      ".complementarypbr.texture": [
+        "c44fe0bf",
+        "ac3e8147db623772891fa3aff6cd6328063bf202597264f1e9d3ea1dc0715c1d"
+      ],
+      ".complementarypbr_low.texture": [
+        "98147990",
+        "26aa9cf2a4c58565d45a49e3931341efcb35741e10ff8ee270fa3a035c42de3c"
+      ],
+      ".density.texture": [
+        "ded8a384",
+        "cc17eeb2e21ff3815df87a0c97733048e984eae91458554d226ad90c73174156"
+      ],
+      ".gi": [
+        "79e82af9",
+        "6d95a7f352e2b58aba5b5b8b6caf85eff9b4e55ed1f7a05e0cb44d68f0a926c8"
+      ],
+      ".hm.texture": [
+        "16fc26d3",
+        "36200c2ab4124b0dacf1c6e0e35f6e7b86a0b3b52bfb935af0b98025a51e9909"
+      ],
+      ".hm_low.texture": [
+        "e9971b2a",
+        "7cc7a33acb6d11079070da4f8960c627ec56e71bb25df91dde649dc66825af23"
+      ],
+      ".materialblend.texture": [
+        "f5f26f74",
+        "03c6ace61f5f7327288bf81b1a56b4eaa23ba0087b94aa14a9aefe9e8b9887ca"
+      ],
+      ".materialblend_low.texture": [
+        "caec0130",
+        "fb6645bcd86b3f6c16050b20958b7950724018f24acb673fd729d8931a324cd2"
+      ],
+      ".materiallayer.texture": [
+        "88ee12d1",
+        "4b200329a747696e2ea0997adcb402c9dab451f278101f38121a2869a77393f8"
+      ],
+      ".materiallayer_low.texture": [
+        "c6d74616",
+        "7c131296866e6e1737679634cfb9aab0359b7951cd6ca96d11c727340288085f"
+      ],
+      ".opt": [
+        "376f491f",
+        "c6cc821ead1d027b62c79325f26137c7e066612deb471585358faf07b38b8142"
+      ],
+      ".pbr.texarray": [
+        "1b45ef1d",
+        "816bbbf9ad1a0ae7c70688f458151ffd5eb143b0f191be2b21366b5b7ceb2a35"
+      ],
+      ".reslist": [
+        "2c9fbdd3",
+        "9fa5ccdff665dfd164122176d0dd5e269f768686855fbef68732b1522ee89d97"
+      ],
+      ".softness.texture": [
+        "d0834025",
+        "8731ef2a03013e9517a1a32df77df38a047e8c2c43284147799b4cbc86ecabe0"
+      ]
+    },
+    "hide": [
+      1286,
+      1546,
+      1615
+    ],
+    "stem": "graphics/environment/snowpro/techheaven/snowterrain_tech_heaven"
+  },
+  "13c36b98": {
+    "assets": {
+      ".albedo.texarray": [
+        "f3bf3b34",
+        "d2ac424e1202cc888392c072160b98e92aac190885e3456e32a3f8efdf60c18e"
+      ],
+      ".binaryscene": [
+        "13c36b98",
+        "3134c04ffd48d48787734f4c93d68806ebe692ce6ddb64f5a77bf780a3d0de62"
+      ],
+      ".binarytemplate": [
+        "bfb99626",
+        "960202920a156092968857f0f7760d5cfac170876a3458109910269f65e2bfff"
+      ],
+      ".complementarypbr.texture": [
+        "c971ddaa",
+        "b24672fdd3805430b66c65e538c9ac0ee11ee8e903dbd36709f04f11253d0c8f"
+      ],
+      ".complementarypbr_low.texture": [
+        "5174035f",
+        "2117f54a5d580e53afc92fdb1fb48c938b302eb19669fe9453b43c8f80f61a5d"
+      ],
+      ".density.texture": [
+        "88651aa4",
+        "43804e7858fa4be990d0a835ce4bfd48234181574082d0adbbdf5982229ddfe1"
+      ],
+      ".gi": [
+        "cc3a1d9f",
+        "700134b37743da2dba83449325067d58cbab15585064e15718adc01adefec807"
+      ],
+      ".hm.texture": [
+        "eaf185f5",
+        "6b6a1d65d6a812b16d9fbd5ba3f1d51413bd91b7cd75a9cd40f9af9e0d6e41c4"
+      ],
+      ".hm_low.texture": [
+        "d0d71a50",
+        "f76318ecddb80de07ad7434079ce372c5eb0a859788c80e6028632d821ed31eb"
+      ],
+      ".materialblend.texture": [
+        "6d7b3586",
+        "289b042a9ddbcc21cc920114140159a731ad5d799d0722493e2da70a8706a44a"
+      ],
+      ".materialblend_low.texture": [
+        "dd41fe21",
+        "920714f80d9bf177b935984ee0db47f4f374148e5dece94e9c2fb717ddba8f93"
+      ],
+      ".materiallayer.texture": [
+        "1a77a7e8",
+        "cada9c09f101454dd69644a656c6677139258515226fc2076fc3472fe7133b52"
+      ],
+      ".materiallayer_low.texture": [
+        "5056635b",
+        "2fc314ac4af70082c4c9666b687f27c1d276221913c6dbb83aa71d25ddbecc8d"
+      ],
+      ".opt": [
+        "3dfd6630",
+        "c6cc821ead1d027b62c79325f26137c7e066612deb471585358faf07b38b8142"
+      ],
+      ".pbr.texarray": [
+        "36822b43",
+        "ab4f26157a7e390e63de6cbbe860fe268f1f01297ce72a2ddaed6f0362613e18"
+      ],
+      ".reslist": [
+        "23e6ec67",
+        "17937c9d00de7ed9249fb7b5f79286288e6494da50d5efca43ad491441206dfa"
+      ],
+      ".softness.texture": [
+        "2adfe992",
+        "419df905a73068aa7bc59875b4ed6d1078cc1a0da9f1a66bb5570509c2384808"
+      ]
+    },
+    "hide": [
+      891,
+      1154,
+      1223
+    ],
+    "stem": "graphics/environment/snowpro/snowterrain"
+  },
+  "5c086a66": {
+    "assets": {
+      ".albedo.texarray": [
+        "83c729cf",
+        "2361894c21a79baec8ad7e415d78e470efb2a982ca53c1e173d3bba1074271da"
+      ],
+      ".binaryscene": [
+        "5c086a66",
+        "6558afdcae075fda1ce42b1a9d070cced84b694f60e65e996cebd48ce91f4b3b"
+      ],
+      ".binarytemplate": [
+        "324a5599",
+        "51b0a1db11a71dc0f74c62c02039f62eec5647698ff0b86679fb2e9bc215a5c3"
+      ],
+      ".complementarypbr.texture": [
+        "cb0aac97",
+        "66c6f13e5ba1ad0423bc771eb41b8fec6c9ce99d1e7f53332a06cb4058363c1f"
+      ],
+      ".complementarypbr_low.texture": [
+        "976cdd7e",
+        "166883622ec013dc445232a7b7cc8544e39abf87df12e90bf6747e554b930099"
+      ],
+      ".density.texture": [
+        "68ca0bf2",
+        "e10fa1823ee5ce166306c8bbef76f82716e68b273371169edb73507fbfc6eaf1"
+      ],
+      ".gi": [
+        "eabbce07",
+        "b484be3575554968bbe5bef0e49dc9acd7e2256b546713dfb36c3e096aa41378"
+      ],
+      ".hm.texture": [
+        "9fea70b3",
+        "cf0d477e94a9b2f75b821f2a49b8b3004ff319aaac749997ccc6de26330802e3"
+      ],
+      ".hm_low.texture": [
+        "c325e814",
+        "cf0d477e94a9b2f75b821f2a49b8b3004ff319aaac749997ccc6de26330802e3"
+      ],
+      ".materialblend.texture": [
+        "c1a444fd",
+        "9f08b254fa07b2c2ab7226fdf32ce0d3c73090db4873f320778754f47c4d0e7c"
+      ],
+      ".materialblend_low.texture": [
+        "6973f64a",
+        "9f08b254fa07b2c2ab7226fdf32ce0d3c73090db4873f320778754f47c4d0e7c"
+      ],
+      ".materiallayer.texture": [
+        "12f79077",
+        "2be27f18da0b36bd619633926d80eccfb6da874a512c5e06b3f5958bd98e63e3"
+      ],
+      ".materiallayer_low.texture": [
+        "e9de447c",
+        "2be27f18da0b36bd619633926d80eccfb6da874a512c5e06b3f5958bd98e63e3"
+      ],
+      ".opt": [
+        "2d0b3005",
+        "c6cc821ead1d027b62c79325f26137c7e066612deb471585358faf07b38b8142"
+      ],
+      ".pbr.texarray": [
+        "04faa6fb",
+        "d5c8b73134d45b1cceef6f7f631bc90ca33a42a3f13b4712bcad6b5a02e53104"
+      ],
+      ".reslist": [
+        "0d4d8ac6",
+        "a53f8248edb8b99469aa02ce44f31be3fd3ecc84aa8385865e670fada3fad037"
+      ],
+      ".softness.texture": [
+        "e86c3317",
+        "758d54948f48e37f0e0ba5a2086e54f0ad9d8c42d492e3bf2fba020ee22073bd"
+      ]
+    },
+    "hide": [
+      1535
+    ],
+    "stem": "graphics/environment/snowpro/reconquest/reconquest"
+  },
+  "814a3248": {
+    "assets": {
+      ".albedo.texarray": [
+        "a0b40ab8",
+        "d2ac424e1202cc888392c072160b98e92aac190885e3456e32a3f8efdf60c18e"
+      ],
+      ".binaryscene": [
+        "814a3248",
+        "0d1f78d24900d3a42dff0ac39dba55454eb877cc8f571ae1d773e61f5d4b6a36"
+      ],
+      ".binarytemplate": [
+        "ece44a98",
+        "2017624eb7db1dc85831f9210a35e98c4e08e957e2408603885896bdcdb570e2"
+      ],
+      ".complementarypbr.texture": [
+        "db98c066",
+        "bd9e72a3c3ff7bbcf9141468858145c95ae05ad8bf61a52f82096b91771f56d1"
+      ],
+      ".complementarypbr_low.texture": [
+        "ab5c4861",
+        "22cedcb280a869eb27efbdfb7d1f651c5d5413f949742fa98fac4b23e1903f8b"
+      ],
+      ".density.texture": [
+        "a4a3d3ba",
+        "6a4542b985482322736dbc9d7a1459cf771989b90dfd223e8b7d44f0315a0ab6"
+      ],
+      ".gi": [
+        "77f36248",
+        "7ddfade5019486de91c6e792a0f9080d35ce4755fee37d5a5df959eb9385a9e8"
+      ],
+      ".hm.texture": [
+        "7a2f8440",
+        "fb7c57be5982ffb8cfb0fcaf043adb79d5846c33fe1a54ce0f920afadababf2d"
+      ],
+      ".hm_low.texture": [
+        "70639d23",
+        "eb7344cbcb9443991f3586cf9b4eefc4291422ab9080a1f51f19bc2c097692f0"
+      ],
+      ".materialblend.texture": [
+        "558b2662",
+        "03c6ace61f5f7327288bf81b1a56b4eaa23ba0087b94aa14a9aefe9e8b9887ca"
+      ],
+      ".materialblend_low.texture": [
+        "0107aad1",
+        "fb6645bcd86b3f6c16050b20958b7950724018f24acb673fd729d8931a324cd2"
+      ],
+      ".materiallayer.texture": [
+        "7c8bf402",
+        "4b200329a747696e2ea0997adcb402c9dab451f278101f38121a2869a77393f8"
+      ],
+      ".materiallayer_low.texture": [
+        "d30a1b80",
+        "7c131296866e6e1737679634cfb9aab0359b7951cd6ca96d11c727340288085f"
+      ],
+      ".opt": [
+        "2f8f47c4",
+        "c6cc821ead1d027b62c79325f26137c7e066612deb471585358faf07b38b8142"
+      ],
+      ".pbr.texarray": [
+        "90072e3e",
+        "ab4f26157a7e390e63de6cbbe860fe268f1f01297ce72a2ddaed6f0362613e18"
+      ],
+      ".reslist": [
+        "42e11c68",
+        "fcda23e4b299043158e8cb351f557872a559d4c4cf4c404a1be661ce722b9978"
+      ],
+      ".softness.texture": [
+        "cfc35ad1",
+        "6ab42e9821d495c6d94e2afeaabd4a6f5ad87bf120a6f8f921034b663fb8d9c5"
+      ]
+    },
+    "hide": [
+      1259,
+      1588
+    ],
+    "stem": "graphics/environment/snowpro/refugees/snowterrain_refugees"
+  },
+  "f3b88360": {
+    "assets": {
+      ".albedo.texarray": [
+        "43e00ef1",
+        "d2ac424e1202cc888392c072160b98e92aac190885e3456e32a3f8efdf60c18e"
+      ],
+      ".binaryscene": [
+        "f3b88360",
+        "38c51c380b364cc592fef2f166e625a6d6739b13b20b0a15fbe133a91890f884"
+      ],
+      ".binarytemplate": [
+        "4aaac7e5",
+        "2047330b862f4e7b7989ddeeff6896802299aef3fb5546c8e69ad00ff98d705d"
+      ],
+      ".complementarypbr.texture": [
+        "910bc43c",
+        "b24672fdd3805430b66c65e538c9ac0ee11ee8e903dbd36709f04f11253d0c8f"
+      ],
+      ".complementarypbr_low.texture": [
+        "b05420f3",
+        "2117f54a5d580e53afc92fdb1fb48c938b302eb19669fe9453b43c8f80f61a5d"
+      ],
+      ".density.texture": [
+        "56370033",
+        "43804e7858fa4be990d0a835ce4bfd48234181574082d0adbbdf5982229ddfe1"
+      ],
+      ".gi": [
+        "af6e19bc",
+        "9b44d01978319fe4d36f3620a809169b61065afba769bc265d26a09b676d681e"
+      ],
+      ".hm.texture": [
+        "cd29c1fb",
+        "f0298504b27a4c104aa045f646578cff0182505a826709fcf18ef2694b5f7577"
+      ],
+      ".hm_low.texture": [
+        "42e53570",
+        "f76318ecddb80de07ad7434079ce372c5eb0a859788c80e6028632d821ed31eb"
+      ],
+      ".materialblend.texture": [
+        "06bc77aa",
+        "289b042a9ddbcc21cc920114140159a731ad5d799d0722493e2da70a8706a44a"
+      ],
+      ".materialblend_low.texture": [
+        "1b3f251a",
+        "920714f80d9bf177b935984ee0db47f4f374148e5dece94e9c2fb717ddba8f93"
+      ],
+      ".materiallayer.texture": [
+        "8135092f",
+        "cada9c09f101454dd69644a656c6677139258515226fc2076fc3472fe7133b52"
+      ],
+      ".materiallayer_low.texture": [
+        "e84a8be6",
+        "2fc314ac4af70082c4c9666b687f27c1d276221913c6dbb83aa71d25ddbecc8d"
+      ],
+      ".opt": [
+        "d884d56c",
+        "c6cc821ead1d027b62c79325f26137c7e066612deb471585358faf07b38b8142"
+      ],
+      ".pbr.texarray": [
+        "b39c7850",
+        "ab4f26157a7e390e63de6cbbe860fe268f1f01297ce72a2ddaed6f0362613e18"
+      ],
+      ".reslist": [
+        "cd91dce6",
+        "6284a6de676d69e469f339a553855dc4fd7b135ada52f2550ca81f13c14755f2"
+      ]
+    },
+    "hide": [
+      1403,
+      1465
+    ],
+    "stem": "graphics/environment/snowpro/winterhome/snowterrain_winterhome"
+  }
+}

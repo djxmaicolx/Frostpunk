@@ -1,20 +1,20 @@
--- The lobby handles local events without external libraries.
+-- Interfaz privada de la sala. Solo recibe eventos locales, sin bibliotecas externas.
 local screen, action, choice = ...
 local maps = {
-    {"DEFAULT", "A New Home"},
-    {"TECHHAVEN", "The Arks"},
-    {"REFUGEES", "The Refugees"},
-    {"WINTERHOME", "The Fall of Winterhome"},
-    {"BUILDERS", "The Last Autumn"},
-    {"RECONQUEST", "On The Edge"},
-    {"ENDURANCE_765", "The Rifts"},
-    {"ENDURANCE_820", "Hanging Rock"},
-    {"ENDURANCE_027", "Snowdrifts"},
-    {"ENDURANCE_929", "Frozen Grove"},
-    {"ENDURANCE_519", "The Crags"},
-    {"ENDURANCE_112", "Canyon"},
-    {"ENDURANCE_403", "The Flats"},
-    {"ENDURANCE_715", "Crater"}
+    {"DEFAULT", "Nuevo hogar"},
+    {"TECHHAVEN", "Las arcas"},
+    {"REFUGEES", "Refugiados"},
+    {"WINTERHOME", "La caída de Invernia"},
+    {"BUILDERS", "El último otoño"},
+    {"RECONQUEST", "Al límite"},
+    {"ENDURANCE_765", "Fosas"},
+    {"ENDURANCE_820", "Roca colgante"},
+    {"ENDURANCE_027", "Montañas de nieve"},
+    {"ENDURANCE_929", "Arboleda helada"},
+    {"ENDURANCE_519", "Riscos"},
+    {"ENDURANCE_112", "Cañón"},
+    {"ENDURANCE_403", "Llanura"},
+    {"ENDURANCE_715", "Cráter"}
 }
 local routes = {
     modes = {one="home", two="home"},
@@ -24,12 +24,12 @@ local routes = {
     guest = {back="home"}
 }
 local labels = {
-    modes="MULTIPLAYER|ONE CITY|TWO CITIES",
-    home="MULTIPLAYER|CREATE GAME|JOIN",
-    maps="SELECT SCENARIO|INVITE FRIEND|BACK",
-    host="INVITE FRIEND|CONNECT|BACK",
-    guest="JOIN GAME|JOIN|BACK",
-    room="MULTIPLAYER LOBBY|CREATE GAME|READY"
+    modes="MULTIJUGADOR|UNA CIUDAD|DOS CIUDADES",
+    home="MULTIJUGADOR|CREAR PARTIDA|UNIRSE",
+    maps="SELECCIONAR ESCENARIO|INVITAR AMIGO|VOLVER",
+    host="INVITAR AMIGO|CONECTAR|VOLVER",
+    guest="UNIRSE A PARTIDA|UNIRSE|VOLVER",
+    room="SALA MULTIJUGADOR|CREAR PARTIDA|ESTOY LISTO"
 }
 local route = routes[screen]
 screen = (route and route[action]) or screen

@@ -12,6 +12,44 @@ import frostinstall as vfs
 
 PACKAGE='Tools/Package.json'
 BASES={
+    '0.6-b11':'458bde55cdef4ed66c713856a59692b7988bf1fb836a1883ab140304f4b3d9bd',
+    '0.6-b10':'7b07ac7cde68e13da8c063a19823a3bef5fea552e0ab5e2445ac07d9d0ad9316',
+    '0.6-b9':'6bc62e3260eaaa371307d9705571941dd585ea88de3674348d958db6761eb208',
+    '0.6-b8':'a85f6eddf45b6e9855c476f278738daf7509ac848c4e2105865e4bee30dd1da1',
+    '0.6-b7':'0e8be658082495e418234396031c445fc9a9191ffbb2a461fc89de84dab1f22b',
+    '0.6-b6':'985f0fae9a7ca9750fa7c09ccd0ef609a2fcefe644889806e7f69e5ab402142a',
+    '0.6-b5':'aeae657fce2641be1c86265c4fa6b963a8bb453eae523c1b8706c970c559616a',
+    '0.6-b4':'0cd427e49a6a2143b459ce8dd4a50bc0ab0f419c7181e58ba0c2687ea84b0db1',
+    '0.6-b3':'a5b96f2eb669d8be1177eff0dd5cea056ba4cd3092d6ae9f1ab9a7051daf2e4f',
+    '0.6-b2':'4ca50b60470c2c374eba2b25102aa4c0fe0718880edaa291b753ee7ecf18e81d',
+    '0.6':'e5081f874f6d62ded4008e049fdd47947d4d428590b0382477c6979119b451c1',
+    '0.5':'6336bba8f1b876e57ac416fba94b1b00a088cec71aca00588f393ef4ba5e9ecf',
+    'r4.60':'a9522933f44166b19200b2e5582951639746086612089c0d51e633055cb6737b',
+    'r4.59':'0a4450ac0f8e32c99fd4b81f4a93e5d74d053fe5f1c2caebcf6d64f1a32809d5',
+    'r4.58':'a58d96065cc30dbf8563f7e61e13924a9431e1248c28ba47df77c06079ba0522',
+    'r4.57':'7238e0dce0c1a49671307be3f32235a63276cd75bdfc2739df0ef109968445c2',
+    'r4.56':'850e5326085a02fe2aeb56e0564930c66d145f3a13facd61df554b8fa2bcdad0',
+    'r4.55':'345ee455df9fd7da1f10309bbb6fa6c09b57449462216339b90dd8dae6d1d276',
+    'r4.54':'85b5a0ad84755657469fe7e83ee01424fb8aed48cb81f9b00cbc7b542ae240a5',
+    'r4.53':'1bbeb12d80fc7ebe39e4cd59c66222f2089e2550e573dc5114327734cac18b4e',
+    'r4.52':'882292d779b972b7739b71ef42cc67ed56c7f8f5118c58451d4b6e24bafd0793',
+    'r4.51':'20215217942bd00133a6855ad77b394d3d353bd79d8cacca51993a37ef892aa6',
+    'r4.50':'4e811b69113887383dcc021affb06c62fbfb726871cd8726b18b3fe8ad94debb',
+    'r4.49':'2e1d6984fcbc5a5db4b78e9cc0696163285106d1ff4cd7513c311257c64b43a8',
+    'r4.48':'7c0df3d6c082ad7b6169b7c9babadf8f62bdb840d3bfcbc5f1e5c24ee2d3b2e8',
+    'r4.47':'1ace9aeac42c31edc9d578a8787f39fad0fc7b752474277692899a635d188414',
+    'r4.46':'f27f6fbda655f6203b52099688b3d49a46a0d8f852155d7fb19bff4926e12515',
+    'r4.45':'1e0024caf9cb3a6559cf3a6cc87451f387c48e88a6f4eb40708e071d575f9746',
+    'r4.44':'9c06a4383208be199c9aa8c9e097c0716207c34af138eb3163a194c5246543c5',
+    'r4.43':'438d652c1171649e51f9dce42f354b3325eeca1c19109da6bc65899d32039561',
+    'r4.42':'9702388ba85a01920eea922b5cfbbd7652c1e3cefda57e422a4edb462033eab7',
+    'r4.41':'f60b668ef3414123cd2d8fb20fd69e92ba1e0b0907ea9ca9714a073a7ec77e55',
+    'r4.40':'3bb69a241f628e1a18b10198c9ad21d300a3f9b747effbb8621ba0d12ee35721',
+    'r4.39':'49f337cfa384c4357c76cc5f1085cdfed39db14996029e2740fa56dfcbc5fb80',
+    'r4.38':'2a26a6271d64ac1df7160a491f34a0befa141b752cdaeea22886bcc1a98075ee',
+    'r4.37':'594566ee3f3eabff19feb0aec15d172a770ca2d7008b7dfd880b174cf60e2088',
+    'r4.36':'dfc8ba60e18418da86ad5bb73edf500302757eb545896bc0e6a560bc7d1ec9e3',
+    'r4.35':'4a0424ad321b7fbbbc4e8de4fc379d6b3946a5935476cf47d7d9111eb591bc70',
     'r4.34':'ca637e8a1a452a5c27fde0b0cbe2d624d1e5d6d8a7aca1ae08d7b8fbb09cc8f1',
     'r4.33':'d397ea380798a4d5ebb25cb4f68dbd3053469a6104be6bc140082bc31cdd7f37',
     'r4.32':'de10526ded346509b108a9854884a6c2aa8f4225d9ca8e02b16edeeabd28e76b',
@@ -35,11 +73,15 @@ BASES={
     'r4.16':'362e07da7666fdc932074d501e97868c2baa80a9426a9de485ea2561083db4a2',
     'r4.15':'f73f0126fbf331e26435a5046c03518ad46c5115e1c75d51333a4e649b26ffb7',
 }
-NEW={'Developer/AppEntry/frostmaps.py','Developer/AppEntry/MapProfile.json','Developer/AppEntry/GameplayResearch.json','Developer/AppEntry/GameplayAccelerated.json','Developer/AppEntry/GameplayRange.json','Developer/AppEntry/GameplayExtended.json','Update.command','Tools/update.py','Developer/AppEntry/gameplay_resources.py','Developer/AppEntry/GameplayProfile.json'}
-NEW.update('Developer/AppEntry/'+n for n in ('TreeProfile.json','frosttrees.py'))
+NEW={'Developer/AppEntry/frostupdates.py','Developer/AppEntry/frostroles.py','Developer/AppEntry/frostterrain.py','Developer/AppEntry/TerrainProfile.json','Developer/AppEntry/frostsnow.py','Developer/AppEntry/frostmesh.py','Developer/AppEntry/frostmaps.py','Developer/AppEntry/MapProfile.json','Developer/AppEntry/GameplayResearch.json','Developer/AppEntry/GameplayAccelerated.json','Developer/AppEntry/GameplayRange.json','Developer/AppEntry/GameplayExtended.json','Update.command','Tools/update.py','Developer/AppEntry/gameplay_resources.py','Developer/AppEntry/GameplayProfile.json'}
+NEW.update('Developer/AppEntry/'+n for n in ('frostcity.py','frostendless.py','EndlessProfile.json','TreeProfile.json','frosttrees.py','ui.py','menu_recipe.py','menu_catalog.py','frostmenu.py'))
 NEW.update('Developer/AppEntry/tree_'+n+'.py' for n in
            'tables society scenarios difficulty economy modifiers agent_statistics abilities effects dilemmas gameevents'.split())
-ALLOWED=NEW | {'Core/Content.lua','Developer/AppEntry/entry_host.py'} | {'Developer/AutoDevConsole/'+n for n in ('activation.py','developer.py','Manifest.json')} | {
+NEW.add('Developer/AppEntry/frostbuilding.py')
+NEW.add('Developer/AppEntry/BuildingTypes.json')
+NEW.update('Developer/AppEntry/Native/'+n for n in ('BuildingSheet.h','CityHUD.h','BehaviorHost.m','Behaviors.a','Behaviors.h','TrainerGate.h','LICENSE-Lua.txt'))
+NEW.update('Developer/AppEntry/'+n for n in ('editor_menu.py','editor_resources.py','MapDocuments.zip'))
+ALLOWED={'Developer/AppEntry/Native/ModLoader.m'}|NEW | {'Core/Content.lua','Developer/AppEntry/entry_host.py'} | {'Developer/AutoDevConsole/'+n for n in ('activation.py','developer.py','Manifest.json')} | {
     'Developer/AppEntry/DeveloperR2.json','Developer/AppEntry/auto_start.py','Console/Manifest.json','Console/Support/L3b/Bundle.json','loader.lua',
     'README.txt','Tools/setup.py','Tools/frostinstall.py'} | {
     'Developer/AppEntry/'+n for n in ('Manifest.json','Native/RegisterApp.c','RegisterApp',
@@ -100,6 +142,9 @@ def apply(source,paths,support,version):
     old,new=map(api.parse_json,(old_raw,new_raw))
     api.require(new['release']==version and new['version']==old['version']==api.VERSION,
                 'Incompatible AppEntry version.')
+    build=new.get('build',1)
+    api.require(type(build) is int and 1<=build<=9999,'Invalid build number.')
+    label=version+('-b'+str(build) if build>1 else '')
     before,after=old['files'],new['files']
 
     vfs.verify_overlay(fw/'Repository')
@@ -112,14 +157,15 @@ def apply(source,paths,support,version):
         for name,item in after.items():
             api.require(read(fw,name)[1]==item,'Installed file changed · '+name)
         api.verify_r2(fw)
-        print('Already up to date · '+version)
+        print('Already up to date · '+label)
         return
-    api.require(BASES.get(old['release'])==old_record['sha256'] and
+    revision=old['release']+('-b'+str(old['build']) if old.get('build',1)>1 else '')
+    api.require(BASES.get(revision)==old_record['sha256'] and
                 set(after)==set(before)|NEW,'Unsupported installed package. Nothing changed.')
     additions=NEW-set(before)
     changes=sorted(name for name,item in after.items() if before.get(name)!=item)
     api.require(set(changes)<=ALLOWED and set(changes)>=additions,'Update requires a different installer.')
-    journal=paths.runtime/('Update-'+version+'.json')
+    journal=paths.runtime/('Update-'+label+'.json')
     saved=api.read_json(journal,0o600) if os.path.lexists(journal) else None
     if saved is not None:
         api.require(saved['from']==old_record and saved['to']==new_record,
@@ -151,7 +197,7 @@ def apply(source,paths,support,version):
     if saved is None:
         manage.write_json(journal,snapshot)
     api.require(api.read_json(journal,0o600)==snapshot,'Update backup failed verification.')
-    print('Updating',old['release'],'→',version,'·',len(payload),'files',flush=True)
+    print('Updating',old['release'],'→',label,'·',len(payload),'files',flush=True)
     closed()
     validate_target(paths,support)
     try:
@@ -177,7 +223,7 @@ def apply(source,paths,support,version):
             else:
                 replace(path,originals[name],before[name]['mode'])
         raise
-    print('Updated and verified · '+version+' · Mods and the original game backup are unchanged.')
+    print('Updated and verified · '+label+' · Mods and the original game backup are unchanged.')
 
 
 def update(source,support,version):
@@ -200,5 +246,8 @@ def update(source,support,version):
         gameplay_resources.recover(fw)
         maps=api.safe_path(fw,'Maps')
         api.require(not os.path.lexists(maps) or maps.is_dir(),'Invalid Maps directory.')
+        updates=api.safe_path(fw,'updates')
+        api.require(not os.path.lexists(updates) or updates.is_dir(),'Invalid updates directory.')
         apply(source,paths,support,version)
+        updates.mkdir(exist_ok=True)
         maps.mkdir(exist_ok=True)

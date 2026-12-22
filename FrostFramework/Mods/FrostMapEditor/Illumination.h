@@ -1,0 +1,394 @@
+#pragma once
+#include "Liquid.h"
+#include <stdio.h>
+#include <math.h>
+
+/* F4, 1.6.1. Scenarios → Weather timelines → Weathers → Weather visuals
+ * → FSE Sets. Horas de GameConfig 03:30, 08:00, 12:00, 18:00 y 23:59.
+ * La temperatura mostrada por el juego y el nombre del grupo de efectos
+ * son independientes. 10_Builders emplea el grupo llamado "-10". */
+typedef struct {
+    uint8_t fse[5][16], day[5][16];
+} MEDayProfile;
+static const MEDayProfile meAutumn={
+    .fse={
+        {0x3b,0x2b,0x81,0xc9,0x3d,0x0f,0x50,0xa4,0xb6,0x4f,0x16,0x88,0x2b,0xb7,0x21,0x15},
+        {0x52,0xc5,0x19,0x3f,0x6a,0x94,0xa4,0xb1,0x0e,0x47,0xde,0xa1,0x83,0x6b,0x7b,0xc6},
+        {0xa0,0x83,0xd9,0xc8,0x08,0x21,0xc9,0x98,0x66,0x4d,0x73,0x31,0xa3,0x6b,0xea,0x0c},
+        {0x64,0xbd,0xf8,0x3a,0x59,0xcb,0xb6,0xb7,0xe4,0x43,0xc5,0x22,0x43,0xce,0x38,0x16},
+        {0xc3,0xfa,0x23,0xea,0x7b,0xc7,0x94,0xbb,0xfd,0x4e,0x3b,0x26,0xbe,0x9c,0xe8,0xe3}
+    },.day={
+        {0xda,0x0e,0x45,0xbe,0x8d,0xb8,0x54,0x9f,0x7c,0x43,0x4a,0x5f,0x4f,0x83,0xc5,0x91},
+        {0xdc,0xb1,0x47,0x6d,0xfd,0xb6,0xef,0x99,0x53,0x4c,0xb8,0x42,0xa1,0x2b,0xba,0xb4},
+        {0x93,0xac,0x09,0x43,0x82,0xf6,0xc4,0x9a,0x72,0x40,0x0b,0x52,0xb8,0x97,0x69,0x24},
+        {0x1f,0xde,0x03,0x90,0x0b,0x21,0x8c,0x89,0x26,0x4a,0x4b,0x5b,0xb7,0x88,0xaf,0x78},
+        {0x1b,0xad,0x8a,0x82,0x5e,0x3c,0xf9,0x80,0x84,0x42,0x37,0xa7,0x79,0xdb,0xdd,0xdd}
+    }
+};
+static const MEDayProfile meSnow={
+    .fse={
+        {0x1f,0x6d,0x12,0x67,0x69,0x81,0x62,0x85,0x69,0x45,0x78,0x1b,0x80,0xe9,0xb6,0xf3},
+        {0x5a,0xd8,0xb6,0x11,0xcd,0x60,0x7b,0xba,0x5a,0x4d,0x00,0x66,0x92,0x5b,0xe7,0x89},
+        {0x7a,0x64,0x69,0xa4,0xc3,0xe2,0x82,0xbe,0x83,0x49,0xd9,0x65,0xee,0x3c,0xa6,0x5e},
+        {0xc4,0x09,0x5b,0x16,0x01,0x1a,0x26,0xaa,0xb5,0x4e,0x37,0xb0,0xac,0x66,0x7b,0xaf},
+        {0x2b,0x07,0xde,0x46,0x9a,0xba,0xb2,0xb2,0x6a,0x41,0x69,0xfb,0xaf,0x2e,0xc9,0x6b}
+    },.day={
+        {0xfd,0x2d,0xe4,0xf8,0xe5,0x36,0x62,0xb3,0xcf,0x4c,0x8d,0xa6,0x3e,0x3f,0xb3,0xc0},
+        {0x09,0xd5,0xb7,0x05,0xdf,0x2f,0xb2,0x89,0x73,0x4a,0x06,0x08,0x33,0xba,0x60,0x3d},
+        {0xbe,0xed,0x89,0xce,0xbf,0x1b,0xed,0x98,0xe3,0x4e,0x3b,0xf9,0x41,0xce,0x4c,0xb3},
+        {0x8c,0x80,0xdc,0xd0,0x8e,0x54,0xe2,0xa9,0x63,0x42,0x89,0xda,0x1a,0xa2,0x4d,0x72},
+        {0x8e,0x79,0x46,0xe2,0x44,0xdd,0x49,0x9c,0xc2,0x45,0x48,0x94,0xf4,0xdf,0xac,0x04}
+    }
+};
+static const MEDayProfile meReconquest={
+    .fse={
+        {0xc0,0x5f,0x84,0x5c,0x9c,0x96,0xa4,0x87,0x9a,0x43,0x50,0xed,0x37,0xf5,0xa6,0xe5},
+        {0x59,0xf9,0x0c,0x0f,0x69,0x72,0x4e,0xa3,0x7e,0x4c,0x25,0xf2,0x71,0xdf,0x75,0x93},
+        {0x53,0x4f,0x81,0x88,0x31,0xc0,0xf1,0x93,0xa3,0x4d,0xcc,0x1e,0x2b,0x88,0xfc,0xcc},
+        {0x39,0xc9,0x7f,0xfc,0x39,0x64,0xbf,0xa7,0x85,0x4a,0x14,0x6d,0xcd,0xc9,0x0c,0x6e},
+        {0x9f,0xf7,0xb6,0x23,0xf3,0xde,0xb9,0xb8,0x46,0x4d,0xc7,0xd7,0xeb,0x58,0x3b,0x50}
+    },.day={
+        {0x1f,0x28,0x94,0x49,0x0f,0x10,0x17,0x88,0x23,0x4a,0x42,0xc6,0xfd,0x48,0x49,0x52},
+        {0x41,0xb3,0x88,0x56,0x92,0x62,0xdb,0xb1,0x94,0x4c,0x73,0x11,0x3f,0x9d,0x4a,0xab},
+        {0xa7,0xed,0xf7,0xe4,0x17,0x76,0xbd,0xb1,0xa6,0x4f,0x1b,0xdf,0x65,0xf1,0x90,0x5a},
+        {0x7e,0xb9,0x9a,0xe7,0xbc,0xac,0xcb,0xae,0x21,0x4a,0x2e,0xe6,0x00,0xc0,0xe4,0xbd},
+        {0x2f,0xf8,0x44,0x48,0xdb,0x78,0x7c,0xb5,0x9a,0x4a,0x67,0x41,0x05,0xb2,0x1f,0x2e}
+    }
+};
+
+static const MEDayProfile meNoFog={
+    .fse={
+        {0x0d,0xe5,0x75,0x8e,0x01,0x44,0xd9,0x8e,0x5d,0x47,0x55,0x3d,0xd9,0x7c,0xd6,0x72},
+        {0xdc,0x5b,0x4d,0x1f,0xcc,0xd0,0xbf,0x8c,0x7c,0x44,0xb5,0xbc,0x16,0x32,0x37,0x16},
+        {0xff,0x35,0x16,0xa4,0xf7,0x12,0xfc,0x9a,0xef,0x4f,0x87,0x51,0x84,0x7c,0x82,0x0e},
+        {0x5b,0x99,0x44,0x35,0x51,0x50,0x7c,0x80,0x0c,0x4d,0x15,0xa0,0xc0,0x63,0xc3,0xea},
+        {0x58,0x3f,0xc1,0xe7,0x12,0xfe,0x33,0x87,0x2d,0x4f,0x33,0xba,0x10,0x16,0x11,0xe2}
+    },.day={
+        {0xfd,0x2d,0xe4,0xf8,0xe5,0x36,0x62,0xb3,0xcf,0x4c,0x8d,0xa6,0x3e,0x3f,0xb3,0xc0},
+        {0x09,0xd5,0xb7,0x05,0xdf,0x2f,0xb2,0x89,0x73,0x4a,0x06,0x08,0x33,0xba,0x60,0x3d},
+        {0xbe,0xed,0x89,0xce,0xbf,0x1b,0xed,0x98,0xe3,0x4e,0x3b,0xf9,0x41,0xce,0x4c,0xb3},
+        {0x8c,0x80,0xdc,0xd0,0x8e,0x54,0xe2,0xa9,0x63,0x42,0x89,0xda,0x1a,0xa2,0x4d,0x72},
+        {0x8e,0x79,0x46,0xe2,0x44,0xdd,0x49,0x9c,0xc2,0x45,0x48,0x94,0xf4,0xdf,0xac,0x04}
+    }
+};
+static const MEDayProfile meNoFogFar={
+    .fse={
+        {0x0c,0xb6,0xb2,0x66,0xc2,0xb4,0x05,0xbb,0x51,0x40,0x03,0x4f,0xec,0x64,0x04,0x18},
+        {0xa5,0x61,0x51,0xaf,0xac,0xc1,0xea,0x82,0x03,0x43,0x39,0xc8,0x4c,0xef,0x44,0x0c},
+        {0x77,0x4b,0xfb,0x70,0xb1,0x55,0xf1,0xb7,0x1d,0x49,0x6b,0x49,0xd7,0x57,0x2f,0xcc},
+        {0x60,0xb8,0xf5,0x6e,0x81,0xa5,0x42,0x8a,0x75,0x43,0x48,0x11,0x44,0xf4,0xaf,0x0c},
+        {0x0d,0x6d,0xc0,0xf4,0x37,0xe7,0x8c,0xa8,0xaf,0x48,0x28,0x71,0x88,0x46,0xb6,0xbe}
+    },.day={
+        {0xfd,0x2d,0xe4,0xf8,0xe5,0x36,0x62,0xb3,0xcf,0x4c,0x8d,0xa6,0x3e,0x3f,0xb3,0xc0},
+        {0x09,0xd5,0xb7,0x05,0xdf,0x2f,0xb2,0x89,0x73,0x4a,0x06,0x08,0x33,0xba,0x60,0x3d},
+        {0xbe,0xed,0x89,0xce,0xbf,0x1b,0xed,0x98,0xe3,0x4e,0x3b,0xf9,0x41,0xce,0x4c,0xb3},
+        {0x8c,0x80,0xdc,0xd0,0x8e,0x54,0xe2,0xa9,0x63,0x42,0x89,0xda,0x1a,0xa2,0x4d,0x72},
+        {0x8e,0x79,0x46,0xe2,0x44,0xdd,0x49,0x9c,0xc2,0x45,0x48,0x94,0xf4,0xdf,0xac,0x04}
+    }
+};
+static const MEDayProfile meSnowFar={
+    .fse={
+        {0x05,0x07,0x5a,0x10,0x49,0x80,0x6c,0x92,0xb4,0x40,0x6b,0xc1,0x8a,0x45,0x2a,0xc3},
+        {0x49,0xd5,0x55,0x99,0x04,0xa3,0x45,0x9f,0x3c,0x48,0xc2,0x46,0x6f,0x48,0x31,0x10},
+        {0x46,0x53,0xf2,0xfc,0xdb,0x4c,0xff,0xb0,0x11,0x42,0xe9,0x13,0x07,0x15,0x8b,0x83},
+        {0x66,0xb9,0x77,0xfa,0x78,0x03,0x15,0xab,0x93,0x4e,0xd0,0x2c,0x82,0xcb,0x81,0xb2},
+        {0x39,0x75,0x9c,0xe3,0xe1,0x7a,0x95,0x97,0x15,0x4b,0xea,0x0f,0x09,0xea,0x17,0x55}
+    },.day={
+        {0xfd,0x2d,0xe4,0xf8,0xe5,0x36,0x62,0xb3,0xcf,0x4c,0x8d,0xa6,0x3e,0x3f,0xb3,0xc0},
+        {0x09,0xd5,0xb7,0x05,0xdf,0x2f,0xb2,0x89,0x73,0x4a,0x06,0x08,0x33,0xba,0x60,0x3d},
+        {0xbe,0xed,0x89,0xce,0xbf,0x1b,0xed,0x98,0xe3,0x4e,0x3b,0xf9,0x41,0xce,0x4c,0xb3},
+        {0x8c,0x80,0xdc,0xd0,0x8e,0x54,0xe2,0xa9,0x63,0x42,0x89,0xda,0x1a,0xa2,0x4d,0x72},
+        {0x8e,0x79,0x46,0xe2,0x44,0xdd,0x49,0x9c,0xc2,0x45,0x48,0x94,0xf4,0xdf,0xac,0x04}
+    }
+};
+static const MEDayProfile *MEDaySource(const char *route) {
+    if(!route) return NULL;
+    const char *hex="0123456789abcdef";
+    size_t n=strnlen(route,40);
+    if(n==29 && !strncmp(route,"CityMaps/BUILDERS/ME_",21) && strspn(route+21,hex)==8)
+        return &meAutumn;
+    if(n<28 || n>38 || strncmp(route,"CityMaps/ME_",12) || route[20]!='_' ||
+       strspn(route+21,hex)!=n-21) return NULL;
+    if(n==30 && !memcmp(route+12,"5c086a66",8)) return &meReconquest;
+    if((n==30 && !memcmp(route+12,"13c36b98",8)) ||
+       (n==28 && !memcmp(route+12,"814a3248",8))) return &meSnow;
+    if((n==36 && !memcmp(route+12,"06a7bdeb",8)) ||
+       (n==37 && !memcmp(route+12,"f3b88360",8))) return &meNoFog;
+    return NULL;
+}
+
+static inline int MEDayTemperature(const char *route) {
+    const MEDayProfile *p=MEDaySource(route);
+    if(!p) return 0;
+    if(p==&meAutumn) return 10;
+    return p==&meNoFog && !memcmp(route+12,"f3b88360",8) ? -30 : -20;
+}
+
+static inline float MEDayInitialHour(const char *route) {
+    int t=MEDayTemperature(route);
+    return t==10 ? 7.f : t==-30 ? 4.5f : t==-20 ? 8.f : 0.f;
+}
+
+static const MEDayProfile *MEDayFar(const MEDayProfile *p) {
+    if(p==&meSnow) return &meSnowFar;
+    if(p==&meNoFog) return &meNoFogFar;
+    // Builders y DLC3 dejan LEVEL 1 vacío. Liquid conserva el anterior.
+    return p;
+}
+
+typedef struct {
+    uint8_t fse[2][16], day[2][16];
+    float factor;
+} MELightPair;
+
+/* FrostpunkFSESystem::GetTimeOfDayLerpInfo, F2 0x100bbcadc.
+ * Tras las 23:59 el segundo extremo cae en el día siguiente. */
+static inline void MEDayPair(const MEDayProfile *profile,float hour,MELightPair *pair) {
+    static const int minutes[]={210,480,720,1080,1439};
+    float minute=hour*60;
+    unsigned i=0;
+    while(i<5 && minutes[i]<minute) ++i;
+    unsigned a=(i+4)%5, b=i%5;
+    int start=minutes[a]-(i==0 ? 1440 : 0);
+    int end=minutes[b]+(i==5 ? 1440 : 0);
+    pair->factor=(minute-start)/(end-start);
+    for(unsigned j=0;j<2;j++) {
+        unsigned index=j ? b : a;
+        memcpy(pair->fse[j],profile->fse[index],16);
+        memcpy(pair->day[j],profile->day[index],16);
+    }
+}
+
+static bool MELightID(MELiquid *api,uintptr_t at,const uint8_t *id) {
+    uint8_t actual[16];
+    return MERead(api,at,actual,sizeof actual) && !memcmp(actual,id,sizeof actual);
+}
+
+/* F2 100bbcdcc. Sólo si el sistema GI reconoce ambos conjuntos horneados
+ * de la escena. Usar la misma hora para la luz indirecta. */
+static bool MEDayProbes(MELiquid *api,const MELightPair *pair) {
+    const FFModHostV1 *h=api->host;
+    uintptr_t probe=0,again=0,rows=0;
+    uint8_t enabled=0;
+    int count=0;
+    if(!MESlot(api,0x102e8cd58,&probe) || !probe || probe>UINTPTR_MAX-0x2230 ||
+       !FFMenuType(MERead,api,probe,h->slide,0x101916e68,0x101917000) ||
+       !MERead(api,probe+0x20b9,&enabled,1) || enabled!=1 ||
+       !MERead(api,probe+0x21e0,&rows,8) || !rows ||
+       !MERead(api,probe+0x21e8,&count,4) || count<=0 || count>128 ||
+       rows>UINTPTR_MAX-(size_t)count*0x58) return false;
+    bool (*baked)(const void *,const void *)=h->resolve(
+        "_ZNK16LightProbeSystem28IsGIBakedForDayLightTemplateERK10SimpleGUID",0x100fb04d0);
+    void (*lerp)(void *,const void *,float)=h->resolve(
+        "_ZN16LightProbeSystem21OnSceneParametersLerpERK5ArrayI10SimpleGUIDLi2EEf",0x100fafac0);
+    if(!baked || !lerp || h->guard(NO) || !baked((void *)probe,pair->day[0]) ||
+       !baked((void *)probe,pair->day[1]) || !MESlot(api,0x102e8cd58,&again) || again!=probe ||
+       !MERead(api,probe+0x21e0,&again,8) || again!=rows || h->guard(NO)) return false;
+    lerp((void *)probe,pair->day,pair->factor);
+    return true;
+}
+
+#include "Gradients.h"
+
+/* El cargador de escena siempre vuelve a máscara 1. El primer clima de
+ * Builders y DLC3 la retira en dos segundos. Usar la cola de Liquid, nunca
+ * escribir en los campos del hilo de render ni reiniciar la transición
+ * cada vez que cambia la hora. F2 1009a0ba8, 100e80470, 100e807b0. */
+static inline bool MEWeatherMask(MELiquid *api,const char *route,bool restore) {
+    const MEDayProfile *profile=MEDaySource(route);
+    if(!profile || !api || !api->host || !MEIsIdle(api,ME_NONE) || !MEIsLoaded(api,route)) return false;
+    const FFModHostV1 *h=api->host;
+    uintptr_t node=0,control=0,again=0;
+    if(!MESlot(api,0x102f8fea8,&node) || !node || node>UINTPTR_MAX-0x5e0 ||
+       !FFMenuType(MERead,api,node,h->slide,0x10191d748,0x10191d800) ||
+       !MERead(api,node+0x5d8,&control,8) || !control || control>UINTPTR_MAX-0x5c0 ||
+       !FFMenuType(MERead,api,control,h->slide,0x101909438,0x101909538)) return false;
+    void (*set)(void *,float,float)=h->resolve(
+        "_ZN38FullscreenControlPostprocessRenderNode23SetMaskVisibilityFactorEff",0x100e807b0);
+    if(!set || !h->verifyCode(0x100e807b0,160,
+       "523254ec09f1e852a73b9eb63356e844b29a5746d08123e8cfebbf30e16f5928") ||
+       !MESlot(api,0x102f8fea8,&again) || again!=node ||
+       !MERead(api,node+0x5d8,&again,8) || again!=control || h->guard(NO)) return false;
+    bool clear=profile==&meAutumn || profile==&meReconquest;
+    float target=clear && !restore ? 0.f : 1.f;
+    float duration=restore ? 0.f : clear ? 2.f : 1.f;
+    set((void *)control,target,duration);
+    fprintf(stderr,"[FFME] WEATHER_MASK queued=%.0f duration=%.0f route=%s\n",target,duration,route);
+    return true;
+}
+
+/* GetTemplate(true) carga una plantilla ausente mediante EntityTemplateStub.
+ * Las referencias son prestadas y se validan de nuevo en cada mezcla.
+ * No llamar a UpdateSceneParameters, requiere reloj y clima de campaña. */
+static inline bool MEDayBlend(MELiquid *api,const char *route,float hour,float zoom,bool report) {
+    const MEDayProfile *profile=MEDaySource(route);
+    if(!api || !api->host || !profile || !(hour>=0 && hour<24) || !(zoom>=0 && zoom<=1) ||
+       !MEIsIdle(api,ME_NONE) || !MEIsLoaded(api,route)) return false;
+    const MEDayProfile *far=MEDayFar(profile);
+    bool mixed=zoom>0 && zoom<1 && profile!=far;
+    MELightPair nearPair,farPair;
+    MEDayPair(zoom==1 ? far : profile,hour,&nearPair);
+    MEDayPair(far,hour,&farPair);
+    if(memcmp(nearPair.day,farPair.day,sizeof nearPair.day)) return false;
+    const FFModHostV1 *h=api->host;
+    void *templates=h->resolve("gTemplateManager",0x102f904d8);
+    void *manager=h->resolve("gSceneParametersManager",0x102dcabd0);
+    const void *(*lookup)(const void *,const void *,bool)=h->resolve(
+        "_ZNK15TemplateManager11GetTemplateERK10SimpleGUIDb",0x1010ac2d0);
+    void (*blend)(void *,const void *,const void *,float,float,unsigned,const void *,float)=h->resolve(
+        "_ZN22SceneParametersManager13BlendParamSetEPK23SceneParametersTemplateS2_ffjPK5Timerf",0x100d0e630);
+    uintptr_t m=(uintptr_t)manager,scene[4]={0},wrapper[4]={0};
+    uint8_t initialized=0;
+    if(!templates || !manager || !lookup || !blend ||
+       !MERead(api,m+0x118,&initialized,1) || initialized!=1 || h->guard(NO)) {
+        if(report) fprintf(stderr,"[FFME] FSE_UNAVAILABLE manager\n");
+        return false;
+    }
+    unsigned count=mixed?4:2;
+    for(unsigned i=0;i<count;++i) {
+        const MELightPair *pair=i<2?&nearPair:&farPair;
+        unsigned j=i%2;
+        if(h->guard(NO)) return false;
+        scene[i]=(uintptr_t)lookup(templates,pair->fse[j],true);
+        if(!scene[i] || scene[i]>UINTPTR_MAX-0x610 ||
+           !FFMenuType(MERead,api,scene[i],h->slide,0x10191b278,0x10191b478) ||
+           !MELightID(api,scene[i]+0x45,pair->fse[j]) ||
+           !MELightID(api,scene[i]+0x1b0,pair->day[j])) {
+            if(report) fprintf(stderr,"[FFME] FSE_UNAVAILABLE template=%u\n",i);
+            return false;
+        }
+        if(!MERead(api,scene[i]+0x600,&wrapper[i],8) || !wrapper[i] || wrapper[i]>UINTPTR_MAX-0x1ac0 ||
+           !FFMenuType(MERead,api,wrapper[i],h->slide,0x10191efa8,0x10191f0a8) ||
+           !MELightID(api,wrapper[i]+0x160,pair->day[j])) {
+            if(report) fprintf(stderr,"[FFME] FSE_UNAVAILABLE daylight=%u\n",i);
+            return false;
+        }
+    }
+    if(!MEIsIdle(api,ME_NONE) || !MEIsLoaded(api,route)) return false;
+    for(unsigned i=0;i<count;++i) {
+        uintptr_t again=0;
+        if(!MERead(api,scene[i]+0x600,&again,8) || again!=wrapper[i] ||
+           !MELightID(api,scene[i]+0x45,i<2?nearPair.fse[i]:farPair.fse[i-2])) return false;
+    }
+    if(h->guard(NO)) return false;
+    float weights[3]={nearPair.factor,1,zoom};
+    if(mixed) {
+        // F2 100bbcf6a. Orden de bucles zoom, clima, hora. Se mantiene
+        // el primer clima en los dos extremos. La GI es común a ambos zoom.
+        void (*lerp)(void *,const uintptr_t *,const float *)=h->resolve(
+            "_ZN22SceneParametersManager13Lerp8ParamSetERA8_PK23SceneParametersTemplatePKf",0x100d0f110);
+        if(!lerp || !h->verifyCode(0x100d0f110,848,
+            "c14a693ffd34e9fe5a6b9e9d28701413563a917ca745123f05d40cf84bd32a3d") || h->guard(NO)) return false;
+        uintptr_t slots[8]={scene[0],scene[1],scene[0],scene[1],scene[2],scene[3],scene[2],scene[3]};
+        lerp(manager,slots,weights);
+    } else {
+        /* El mismo factor en XMM0 y XMM1, duración cero en XMM2 y 0x80
+         * para gestionar GI aparte. 0x02 limpia la capa anterior. */
+        blend(manager,(void *)scene[0],(void *)scene[1],nearPair.factor,nearPair.factor,0x82,NULL,0.f);
+    }
+    int influences=0,factors=0;
+    uintptr_t active=0,values=0;
+    float actual[3]={0};
+    bool applied=MERead(api,m+0xe8,&factors,4) && factors==(mixed?3:1) && MERead(api,m+0xe0,&values,8) &&
+        MERead(api,values,actual,sizeof(float)*factors) && !memcmp(weights,actual,sizeof(float)*factors);
+    if(!mixed) applied=applied && MERead(api,m+0x40,&influences,4) && influences==2 &&
+        MERead(api,m+0x38,&active,8) && active && active<=UINTPTR_MAX-32 &&
+        MELightID(api,active,nearPair.fse[0]) && MELightID(api,active+16,nearPair.fse[1]);
+    bool gi=applied && MEDayProbes(api,&nearPair);
+    if(report) fprintf(stderr,"[FFME] FSE active=%d gi=%d time=%02d:%02d factor=%.6f route=%s zoom=%.3f temp=%d\n",
+                       applied,gi,(int)hour,(int)(hour*60)%60,actual[0],route,zoom,MEDayTemperature(route));
+    return applied;
+}
+
+typedef struct {
+    float hour,zoom,height;
+    int speed;
+    double epoch,origin,lastBlend,nextMask;
+    bool pending,applied,mask;
+    char route[40];
+    MEGradientState gradients;
+} MEDay;
+
+static inline void MEDayFinish(MEDay *d,MELiquid *api) {
+    if(!d || !d->route[0]) return;
+    if(d->mask) MEWeatherMask(api,d->route,true);
+    if(d->gradients.configured) MEGradients(&d->gradients,api,d->route,d->hour,d->height,true);
+    *d=(MEDay){0};
+}
+
+static inline void MEDayCamera(MEDay *d,MELiquid *api,MECamera *orbit) {
+    if(!d || !d->route[0] || !api || !api->host || !orbit || !orbit->camera ||
+       !MECameraType(api,orbit)) return;
+    float y;
+    if(!MERead(api,(uintptr_t)orbit->camera+0x444,&y,4) || !isfinite(y)) return;
+    d->height=y;
+    const MEDayProfile *base=MEDaySource(d->route);
+    if(MEDayFar(base)==base) return;
+    // GetCameraHeight, GetCameraLerpInfo. Cámara y foco en coordenadas mundiales.
+    const float nearY=54*sinf(34*.01745329252f)+7,farY=117*sinf(52*.01745329252f);
+    float zoom=fmaxf(0,fminf(1,(y-nearY)/(farY-nearY)));
+    if(d->zoom!=zoom) { d->zoom=zoom; d->pending=true; }
+}
+
+/* El reloj de la vista no publica ticks ni modifica el tiempo de la ciudad.
+ * GameConfig: 25 segundos por hora, velocidades 1x, 3x y 12x. */
+static inline double MEDayAt(const MEDay *d,double now) {
+    static const int rates[]={0,1,3,12};
+    double elapsed=fmax(0,now-d->epoch);
+    return fmod(d->origin+fmod(elapsed,600)*rates[d->speed]/25.,24.);
+}
+
+static inline bool MEDaySpeed(MEDay *d,int speed,double now) {
+    if(!d || !d->route[0] || d->speed<0 || d->speed>3 ||
+       speed<0 || speed>3 || !isfinite(now) || now<d->epoch) return false;
+    d->origin=MEDayAt(d,now);
+    d->hour=fminf((float)d->origin,nextafterf(24,0));
+    d->epoch=now;
+    d->speed=speed;
+    d->pending=true;
+    return true;
+}
+
+static inline bool MEDayHour(MEDay *d,float hour,double now) {
+    if(!(hour>=0 && hour<24) || !MEDaySpeed(d,0,now)) return false;
+    d->origin=d->hour=hour;
+    return true;
+}
+
+static inline bool MEDayStep(MEDay *d,MELiquid *api,const char *route,double now) {
+    if(!d || !route || !d->route[0] || strcmp(d->route,route) || !isfinite(now) ||
+       now<d->epoch || d->speed<0 || d->speed>3) return false;
+    d->hour=fminf((float)MEDayAt(d,now),nextafterf(24,0));
+    if(d->pending || now-d->lastBlend>=(d->applied ? .1 : 2)) {
+        if(d->pending || d->speed || !d->applied) {
+            bool report=d->pending || !d->applied;
+            d->lastBlend=now;
+            d->applied=MEDayBlend(api,route,d->hour,d->zoom,report);
+            d->pending=false;
+        }
+    }
+    if(d->applied) {
+        if(!d->mask && now>=d->nextMask) {
+            d->mask=MEWeatherMask(api,route,false);
+            if(!d->mask && !d->nextMask) fprintf(stderr,"[FFME] WEATHER_MASK unavailable route=%s\n",route);
+            d->nextMask=now+2;
+        }
+        MEGradients(&d->gradients,api,route,d->hour,d->height,false);
+    }
+    return d->applied;
+}
+
+static inline bool MEDayInit(MEDay *d,MELiquid *api,const char *route,double now) {
+    if(!d) return false;
+    *d=(MEDay){0};
+    if(!MEDaySource(route) || !isfinite(now)) return false;
+    memcpy(d->route,route,strlen(route)+1);
+    d->epoch=now;
+    d->zoom=MEDaySource(route)==MEDayFar(MEDaySource(route)) ? 0 : 1;
+    MEDayHour(d,MEDayInitialHour(route),now);
+    return MEDayStep(d,api,route,now);
+}
+
+static inline bool MEIlluminate(MELiquid *api,const char *route) {
+    return MEDayBlend(api,route,MEDayInitialHour(route),0,true);
+}

@@ -105,3 +105,4 @@ static MPClick MPStartCallback(void) {
     return services->resolve(
         "_ZN33FrostpunkUIMainMenuScenariosPanel28OnStartScenarioButtonClickedEP21UIAdditionalEventInfo",0x10086c0be);
 }
+

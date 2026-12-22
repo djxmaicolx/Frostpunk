@@ -1,0 +1,60 @@
+FrostFramework @RELEASE@ · Windows x64 · Steam 1.6.2 (20303936)
+Revisión b12 de prueba. Versión compartida con macOS. Usa NTFS.
+Los mods de datos usan framework >=0.5 y gameVersion 1.6.1 como perfil de origen.
+El lector verifica Steam 1.6.2 por separado. Se mantienen los perfiles anteriores.
+
+Pulsa Jugar en Steam. En el menú principal busca FROST FRAMEWORK · READY arriba
+a la izquierda. El texto pertenece a la plantilla del panel. Comprueba por
+separado la ejecución de Lua y los mods. Al salir espera la línea EXIT OK en
+FrostFramework.log. La preparación se registra con AUTO OK y el mismo token.
+El auxiliar de cierre espera al proceso concreto. Si hay un corte, la siguiente
+apertura recupera la sesión. Conserva Active si se notifica una colisión.
+
+Cierra el juego antes de cambiar Mods. Coloca cada ZIP de datos de un mod
+sin extraer o su carpeta, nunca ambos. Para ZIP con varios mods, extrae sus
+carpetas con mod.json. Solo una ciudad por sesión. Prueba FrostCity en una
+partida nueva de Infinito y Resistencia en español. Retírala después de salir.
+Se admiten diseños de menú, árboles, jugabilidad y mapas
+compatibles con el perfil. Una sola plantilla por panel. Usa .disabled para
+desactivar una carpeta. No mezcles otros cargadores ni suplementos.
+
+Los scripts opcionales Mods/Mod_A.lua y Mods/Mod_B.lua y los módulos nativos
+se ejecutan con tus permisos. Usa solo código de confianza. Una DLL PE x64
+usa ModAPI.h, mod.dll o Native/mod.dll, api 1 y game_uuid igual al SHA-256
+del ejecutable. Mod.json debe declarar la huella de la DLL. En Mods/Enabled.json
+autoriza cada DLL con {"Nombre":{"enabled":true,"sha256":"SHA256 de mod.json"}}.
+Las bibliotecas Cocoa de Mac requieren una adaptación de código. La interfaz
+binaria de Windows ofrece contexto de inicio y registro. El mod implementa su
+controlador. El compilador de FrostUI usa mainMenu y cityHUD del manifiesto.
+
+Para datos usa updates/<id>/update.json con FrostUpdate/1 o /2, gameVersion
+1.6.2 y las huellas de esta edición. Se procesan antes de los mods y conservan
+prioridad sobre los cambios de estos. Frost162 y la reparación de vídeo de Mac
+no corresponden a Windows. No copies ejecutables ni archivos del juego allí.
+
+Para instalar en una copia limpia, coloca dinput8.dll, dinput8.ini y la carpeta
+FrostFramework junto a Frostpunk.exe. Para actualizar, extrae el paquete de
+confianza fuera del juego. Arrastra la carpeta que contiene Frostpunk.exe a
+Actualizar.cmd del paquete nuevo. Se conservan Mods, Maps, updates y registros.
+Si la copia anterior carece de Package.json, requiere migración supervisada.
+Comprobar.cmd valida sin publicar. Preparar.cmd prepara una sesión manual.
+Usa Retirar.cmd con el juego cerrado antes de desinstalar. Una vez retirados
+los enlaces, aparta los tres elementos instalados. No borres los DAT/IDX base.
+
+Incluye CPython 3.13.12 x64 de python.org (Runtime/LICENSE.txt) y Ultimate ASI
+Loader v10.1.4 x64 de ThirteenAG (LICENSE-UAL.txt). No modifica Frostpunk.exe.
+
+Comportamientos experimentales · API 1
+Usa solo paquetes de confianza. El módulo
+incluido con el framework lee el reloj de simulación y usa una ventana Win32.
+Guarda instantáneas aparte en FrostFramework\Behaviors. No sincroniza Steam
+Cloud ni distingue dos ramas guardadas en el mismo minuto. En esta versión
+Windows no se puede gastar carbón de Liquid ni modificar la temperatura.
+Usa una ciudad de prueba. Desactiva los mods con el juego cerrado. Conserva los
+recursos de mapas que necesiten tus partidas. No mezcles con FrostMultiplayer.
+Lua 5.4.8 se incluye con su licencia en Runtime\LICENSE-Lua.txt.
+
+Edificios: usa el mismo ZIP de tipos estables que en Mac. Sin actualizaciones
+adicionales. No uses MacHome, el Monumento a los constructores, dev1 ni las
+utilidades dylib. No retires un edificio al recargar una ciudad que lo usa.
+La composición en banco no acredita selección, guardado o jugabilidad real.

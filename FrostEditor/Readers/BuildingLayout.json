@@ -1,0 +1,550 @@
+{
+  "ComponentSet": {
+    "base": "EntryBase",
+    "fields": [
+      [
+        "Name",
+        "name"
+      ],
+      [
+        "GUID",
+        "id"
+      ],
+      [
+        "Components",
+        "*!ComponentTemplate"
+      ],
+      [
+        "Component sets",
+        "*@ComponentSet"
+      ]
+    ]
+  },
+  "ComponentSetContainer": {
+    "base": "ConfigBase",
+    "fields": [
+      [
+        "Component sets",
+        "*+ComponentSet"
+      ]
+    ]
+  },
+  "FrostpunkAgentAIComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": []
+  },
+  "FrostpunkAgentComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": [
+      [
+        "Base efficiency",
+        "float"
+      ],
+      [
+        "Burial allowed",
+        "bool"
+      ]
+    ]
+  },
+  "FrostpunkAlignmentDependentAppearanceComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": [
+      [
+        "Alignment dependent appearance statuses",
+        "*FrostpunkAlignmentDependentAppearanceStatus"
+      ]
+    ]
+  },
+  "FrostpunkAlignmentDependentAppearanceStatus": {
+    "base": "RTTIPropertiesBase",
+    "fields": [
+      [
+        "Appearance status",
+        "name"
+      ],
+      [
+        "Alignment",
+        "@FrostpunkAlignmentEntry"
+      ],
+      [
+        "Min alignment",
+        "float"
+      ]
+    ]
+  },
+  "FrostpunkAppearanceChildrenSearchBarrierComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": []
+  },
+  "FrostpunkAppearanceOverlayBlendHideEntity": {
+    "base": "FrostpunkAppearanceOverlayBase",
+    "fields": [
+      [
+        "Shader preset",
+        "name"
+      ],
+      [
+        "Priority",
+        "uint"
+      ],
+      [
+        "Override mesh template GUID",
+        "id"
+      ]
+    ]
+  },
+  "FrostpunkAppearanceOverlayHideEntity": {
+    "base": "FrostpunkAppearanceOverlayBase",
+    "fields": []
+  },
+  "FrostpunkAppearanceOverlayOutline": {
+    "base": "FrostpunkAppearanceOverlayBase",
+    "fields": [
+      [
+        "Priority",
+        "uint"
+      ],
+      [
+        "Outline",
+        "uint"
+      ]
+    ]
+  },
+  "FrostpunkAppearanceOverlayTrackerModification": {
+    "base": "FrostpunkAppearanceOverlayBase",
+    "fields": [
+      [
+        "Alpha override",
+        "float"
+      ]
+    ]
+  },
+  "FrostpunkAutomatonComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": [
+      [
+        "HeadlightEntityName",
+        "name"
+      ]
+    ]
+  },
+  "FrostpunkAutomatonMovementAnimationTemplate": {
+    "base": "RTTIPropertiesBase",
+    "fields": [
+      [
+        "AnimationName",
+        "name"
+      ],
+      [
+        "Distance",
+        "float"
+      ]
+    ]
+  },
+  "FrostpunkAutomatonMovementComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": [
+      [
+        "Base movement speed",
+        "float"
+      ],
+      [
+        "Reorient duration",
+        "FrostpunkGameTimeInterval"
+      ],
+      [
+        "Start movement blend duration",
+        "FrostpunkGameTimeInterval"
+      ],
+      [
+        "Stop movement blend duration",
+        "FrostpunkGameTimeInterval"
+      ],
+      [
+        "Animation name: rotate 90 degrees clockwise",
+        "name"
+      ],
+      [
+        "Animation name: rotate 180 degrees clockwise",
+        "name"
+      ],
+      [
+        "Animation name: rotate 90 degrees counter-clockwise",
+        "name"
+      ],
+      [
+        "Animation name: rotate 180 degrees counter-clockwise",
+        "name"
+      ],
+      [
+        "Animation templates",
+        "#7:#2:#2:FrostpunkAutomatonMovementAnimationTemplate"
+      ],
+      [
+        "Move outwards",
+        "name"
+      ],
+      [
+        "Move clockwise",
+        "name"
+      ],
+      [
+        "Move counterclockwise",
+        "name"
+      ]
+    ]
+  },
+  "FrostpunkCitizenComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": []
+  },
+  "FrostpunkCitizenDebugLogComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": []
+  },
+  "FrostpunkCitizenMovementComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": [
+      [
+        "Base movement speed",
+        "float"
+      ],
+      [
+        "MotionVariant",
+        "enum:eMotionVariant"
+      ],
+      [
+        "DefaultMovementType",
+        "@FrostpunkMovementTypeEntry"
+      ]
+    ]
+  },
+  "FrostpunkConstrainedAppearance": {
+    "base": "RTTIPropertiesBase",
+    "fields": [
+      [
+        "Appearance status",
+        "name"
+      ],
+      [
+        "Groups",
+        "*FrostpunkConstrainedAppearanceGroup"
+      ]
+    ]
+  },
+  "FrostpunkConstrainedAppearanceComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": [
+      [
+        "Appearances",
+        "*FrostpunkConstrainedAppearance"
+      ]
+    ]
+  },
+  "FrostpunkConstrainedAppearanceGroup": {
+    "base": "RTTIPropertiesBase",
+    "fields": [
+      [
+        "Percentage",
+        "float"
+      ],
+      [
+        "Conditions",
+        "*FrostpunkAppearanceCondition"
+      ]
+    ]
+  },
+  "FrostpunkDelayedAppearanceStatus": {
+    "base": "FrostpunkTimedAppearanceStatus",
+    "fields": [
+      [
+        "Initial delay",
+        "FrostpunkGameTimeInterval"
+      ],
+      [
+        "Duration",
+        "FrostpunkGameTimeInterval"
+      ]
+    ]
+  },
+  "FrostpunkDestructableDoodadComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": [
+      [
+        "Display name",
+        "name"
+      ],
+      [
+        "Base destruction time",
+        "FrostpunkGameTimeInterval"
+      ],
+      [
+        "PointOfInterest",
+        "?FrostpunkPointOfInterestTemplate"
+      ]
+    ]
+  },
+  "FrostpunkSFXAppearanceRestartAction": {
+    "base": "FrostpunkSFXAppearanceAction",
+    "fields": []
+  },
+  "FrostpunkSFXAppearanceSkipLoopAction": {
+    "base": "FrostpunkSFXAppearanceLoopAction",
+    "fields": []
+  },
+  "FrostpunkSpeakerComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": []
+  },
+  "FrostpunkStreetDecorActivatorComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": [
+      [
+        "Angle",
+        "float"
+      ],
+      [
+        "Decor templates",
+        "*id"
+      ],
+      [
+        "Requirements",
+        "*!FrostpunkRequirementEntry"
+      ]
+    ]
+  },
+  "FrostpunkTechnologyDependentAppearance": {
+    "base": "RTTIPropertiesBase",
+    "fields": [
+      [
+        "Appearance status",
+        "name"
+      ],
+      [
+        "Technology",
+        "@FrostpunkTechnologyEntry"
+      ],
+      [
+        "State",
+        "enum:eTechnologyState"
+      ]
+    ]
+  },
+  "FrostpunkTechnologyDependentAppearanceComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": [
+      [
+        "Appearances",
+        "*FrostpunkTechnologyDependentAppearance"
+      ]
+    ]
+  },
+  "FrostpunkUIConstructionTrackerBarDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": []
+  },
+  "FrostpunkUIEfficiencyTrackerDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": [
+      [
+        "Efficiency progress bar",
+        "FrostpunkUIProgressBarDef"
+      ],
+      [
+        "Warning time interval",
+        "FrostpunkGameTimeInterval"
+      ]
+    ]
+  },
+  "FrostpunkUIExpeditionUnloadSiteSelectorTrackerDef": {
+    "base": "FrostpunkUIExpeditionSiteSelectorTrackerDef",
+    "fields": []
+  },
+  "FrostpunkUIGeneratorBarsTrackerDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": [
+      [
+        "Recipe",
+        "name"
+      ]
+    ]
+  },
+  "FrostpunkUIGeneratorConstructionTrackerBarDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": []
+  },
+  "FrostpunkUIHeaterManagementTrackerDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": [
+      [
+        "Recipe",
+        "name"
+      ]
+    ]
+  },
+  "FrostpunkUILabourStrikeTrackerDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": [
+      [
+        "Minimum visible strike risk level",
+        "@FrostpunkLabourStrikeRiskLevelEntry"
+      ],
+      [
+        "Show during strike",
+        "bool"
+      ],
+      [
+        "Stay on screen visibility additional padding",
+        "vector"
+      ]
+    ]
+  },
+  "FrostpunkUIModifierDurationTrackerBarDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": []
+  },
+  "FrostpunkUINewExpeditionSiteTrackerDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": []
+  },
+  "FrostpunkUINotificationContextTrackerDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": [
+      [
+        "Animation duration",
+        "float"
+      ],
+      [
+        "Recipe",
+        "name"
+      ]
+    ]
+  },
+  "FrostpunkUIPlaceDeteriorationTrackerBarDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": []
+  },
+  "FrostpunkUIPlaceStateTrackerDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": []
+  },
+  "FrostpunkUIProgressBarDef": {
+    "base": "RTTIPropertiesBase",
+    "fields": [
+      [
+        "RecipeName",
+        "name"
+      ],
+      [
+        "SubRecipeName",
+        "name"
+      ],
+      [
+        "Color",
+        "pair:uint|float"
+      ]
+    ]
+  },
+  "FrostpunkUIRepairCenterTrackerDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": []
+  },
+  "FrostpunkUIRequiresStreetTrackerDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": [
+      [
+        "Button recipe",
+        "name"
+      ]
+    ]
+  },
+  "FrostpunkUISettlementSelectorTrackerDef": {
+    "base": "FrostpunkUISelectorTrackerDef",
+    "fields": []
+  },
+  "FrostpunkUISocialClassEmployeesTrackerDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": [
+      [
+        "Recipe",
+        "name"
+      ]
+    ]
+  },
+  "FrostpunkUIStatusIndicatorTrackerDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": []
+  },
+  "FrostpunkUISteamHubManagementTrackerDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": [
+      [
+        "Recipe",
+        "name"
+      ]
+    ]
+  },
+  "FrostpunkUITextBarTrackerDef": {
+    "base": "FrostpunkUIEntityTrackerDef",
+    "fields": [
+      [
+        "Default text",
+        "name"
+      ],
+      [
+        "Text element recipe",
+        "name"
+      ]
+    ]
+  },
+  "FrostpunkUITreatedEmployeesTrackerDef": {
+    "base": "FrostpunkUITextBarTrackerDef",
+    "fields": [
+      [
+        "Low threshold",
+        "float"
+      ],
+      [
+        "Low color",
+        "pair:uint|float"
+      ],
+      [
+        "Low icon",
+        "UITextureTile"
+      ],
+      [
+        "Low text",
+        "name"
+      ],
+      [
+        "Critical threshold",
+        "float"
+      ],
+      [
+        "Critical color",
+        "pair:uint|float"
+      ],
+      [
+        "Critical icon",
+        "UITextureTile"
+      ],
+      [
+        "Critical text",
+        "name"
+      ]
+    ]
+  },
+  "FrostpunkUIWorkplaceCrewTrackerDef": {
+    "base": "FrostpunkUITextBarTrackerDef",
+    "fields": [
+      [
+        "Show only when assigned",
+        "bool"
+      ]
+    ]
+  },
+  "HeatMapComponentTemplate": {
+    "base": "ComponentTemplate",
+    "fields": []
+  }
+}

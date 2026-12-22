@@ -5,7 +5,7 @@ typedef struct {
     uint32_t flags[MPBoardRows];
 } MPBoard;
 
-#include "../../SDK/CityHUD.h"
+#include "../../../sdk/CityHUD.h"
 static bool MPHRoot(int kind,uintptr_t *target) {
     return FFHUDRoot(services,MPRead,MPWidgetName,
                      kind==MPToolsUI?"FFMP_TOOLS":kind==MPPlanUI?"FFMP_PLAN":"FFMP_CITY",target);

@@ -1,6 +1,6 @@
 # FrostBuildings and FrostEconomy
 
-The r4.35 preview has two distinct steps. Lua describes and checks a batch in memory. AUTO applies an enabled numeric preset when the game starts. Running `modify()` in FrostShell alone will leave the current city's prices unchanged.
+The 0.6 b12 preview has two distinct steps. Lua describes and checks a batch in memory. AUTO applies an enabled numeric preset when the game starts. Running `modify()` in FrostShell alone will leave the current city's prices unchanged.
 
 ## Try a five-wood tent
 
@@ -29,11 +29,11 @@ Both modules share one list of changes. `modify` checks a proposal, `apply` repl
 
 ## Export from trusted source
 
-Use Python 3.9 or later and a trusted LuaJIT 2.1 shared library matching the architecture of Python. Set `LUAJIT_LIB` to its absolute path. From a checkout containing the [exporter](../sdk/export.py) and the original r4.35 English ZIP, run
+Use Python 3.9 or later and a trusted LuaJIT 2.1 shared library matching the architecture of Python. Set `LUAJIT_LIB` to its absolute path. From a checkout containing the [exporter](../sdk/export.py) and the original 0.6 b12 macOS ZIP, run
 
 ```sh
 python3 -B sdk/export.py --luajit "$LUAJIT_LIB" \
-  --framework downloads/FrostFramework-r4.35-macOS.zip \
+  --framework downloads/FrostFramework-0.6-b12-macOS.zip \
   --output Gameplay.json examples/Tent.lua
 ```
 
@@ -46,7 +46,7 @@ Review the output, set the intended owner's `"enabled"` to `true` and copy the f
 If you already have JSON files, you can check them together with Python 3.9+ from the repository root. The command reads the field profile from the verified English ZIP. It runs without LuaJIT, game files or a framework installation.
 
 ```sh
-fw=downloads/FrostFramework-r4.35-macOS.zip
+fw=downloads/FrostFramework-0.6-b12-macOS.zip
 python3 -B sdk/export.py --framework "$fw" --plans examples/Gameplay.json
 ```
 
@@ -55,14 +55,14 @@ The last two numbers on each line are the base value and proposed value. For the
 To try a merge, set `LUAJIT_LIB` as described above and run these commands from the same directory. The first two commands create separate presets. Skip them if you already have those files.
 
 ```sh
-fw=downloads/FrostFramework-r4.35-macOS.zip
+fw=downloads/FrostFramework-0.6-b12-macOS.zip
 python3 -B sdk/export.py --framework "$fw" --luajit "$LUAJIT_LIB" --output Depot.json examples/Depot.lua
 python3 -B sdk/export.py --framework "$fw" --luajit "$LUAJIT_LIB" --output Kitchen.json examples/Kitchen.lua
 python3 -B sdk/export.py --framework "$fw" --plans examples/Gameplay.json Depot.json Kitchen.json --output Combined.json
 python3 -B sdk/export.py --framework "$fw" --plans Combined.json
 ```
 
-You should see one change per owner. The [depot](../examples/Depot.lua) doubles wood capacity from 300 to 600. The [Cookhouse](../examples/Kitchen.lua) makes 7 rations instead of 4 from the same 2 raw food. Both are offline examples. The tent price was confirmed in play with r4.21. The r4.35 results are from offline tests.
+You should see one change per owner. The [depot](../examples/Depot.lua) doubles wood capacity from 300 to 600. The [Cookhouse](../examples/Kitchen.lua) makes 7 rations instead of 4 from the same 2 raw food. Both are offline examples. The tent price was confirmed in play with r4.21. The 0.6 b12 preset was verified offline.
 
 The checker tests **all entries together**, including disabled ones. It rejects duplicate owners, incompatible profiles and overlapping fields even when the proposed values agree. For example, combining Tent with WinterBalance will fail because both set the tent price. Choose one or edit the source and export again. Use up to 64 mod IDs and keep the JSON within 128 KiB.
 

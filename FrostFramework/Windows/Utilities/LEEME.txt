@@ -1,0 +1,34 @@
+{ident} {version} · Windows x64 · Experimental
+
+Requiere Frostpunk de Steam 1.6.2, compilación 20303936, y FrostFramework
+0.6 b12 para Windows en una unidad NTFS. Utiliza el Python de b12. No instales
+el parche Frost162 de Mac ni copies las bibliotecas de macOS.
+
+Instalación
+1. Cierra el juego. Extrae la carpeta {ident} completa en FrostFramework\Mods.
+   Debe quedar FrostFramework\Mods\{ident}\Activar.cmd. Saca el ZIP de Mods.
+2. Ejecuta Activar.cmd dentro de la carpeta antes de iniciar el juego. Si solo
+   quieres trabajar sin panel, ejecuta Desactivar.cmd en su lugar. El cargador
+   de b12 rechaza las DLL que no figuran en Enabled.json.
+3. Con Abrir.cmd puedes trabajar desde Windows. También puedes pulsar el botón
+   del panel auxiliar que aparece al arrancar desde Steam con el mod activado.
+   Si el juego ocupa la pantalla, usa Alt+Tab. Cada herramienta tiene su panel.
+4. Guarda tu trabajo antes de salir. La página es local y temporal. Usa Salir
+   para cerrar el auxiliar. Si lo abriste desde el juego, se cierra con él.
+   Una página desconectada durante diez minutos pierde el estado sin guardar.
+
+Probar y retirar
+El proyecto editable se guarda fuera de Mods. Para probar cambios exportados,
+con el juego cerrado copia SOLO el ZIP de datos a FrostFramework\Mods, sin
+extraerlo. No dupliques identificadores. Usa Comprobar.cmd del framework antes
+de abrir Steam y prueba una ciudad desechable. Si hay conflictos, retira primero
+el ZIP nuevo. Conserva los mods que necesiten tus partidas para volver a abrirlas.
+
+Con el juego y los auxiliares cerrados, usa Desactivar.cmd para ocultar el panel.
+Puedes sacar después la carpeta de Mods. Para deshacer los cambios exportados,
+retira también el ZIP de datos con el juego cerrado. Los cambios ya guardados
+en partidas pueden persistir. Las órdenes conservan las preferencias de otros
+mods y una copia de la configuración previa en FrostFramework\Enabled-<hash>.bak.
+Ante una sesión interrumpida sigue las instrucciones de Retirar.cmd de b12.
+No borres Active ni sobrescribas una autorización de otra versión.
+

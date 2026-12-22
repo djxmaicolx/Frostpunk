@@ -1,0 +1,6 @@
+[
+  {"city":"demo","minutes":0,"entities":[{"id":"A","template":"d3aee53d931e86bd204dab5ab7d320d1"}],"coal":100,"canSpend":true,"action":{"mod":"Accumulator","id":"A","event":"toggle"}},
+  {"city":"demo","minutes":20,"coal":100,"canSpend":true},
+  {"city":"demo","minutes":20,"coal":96,"canSpend":true,"action":{"mod":"Accumulator","id":"A","event":"release"}},
+  {"city":"demo","minutes":30,"coal":96,"canSpend":true}
+]
