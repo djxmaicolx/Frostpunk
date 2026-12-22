@@ -5,12 +5,6 @@ permanecen en la raíz para que su identidad sobreviva al cambio de página.
 """
 from copy import deepcopy
 from functools import lru_cache
-import hashlib
-from pathlib import Path
-import sqlite3
-import sys
-from contextlib import closing
-
 import ui
 from integration import require
 from recipe_reader import value
@@ -19,44 +13,29 @@ CITY = (
     ('b30fcbf7', '7f68fef983d099301a4d3f9cd16eb1413584967da06f67d94e15e69ac4b1246f'),
     ('b3c346e9', '8db09c9972e8134336f51fd6e77ea5df56908d79a020edb7a4238259c714dac8'),
 )
-ROOT = Path(__file__).resolve().parents[3]
-
 
 @lru_cache(maxsize=1)
-def selection():
-    # SelectionPanel contiene tablas además de controles simples. Decodificar
-    # la receta completa con el lector ampliado y aplanar los nodos del SDK.
-    sys.path.append(str(ROOT / 'Development/Source/Archive'))
-    try:
-        from frostarchive_offline import Archive
-    finally:
-        sys.path.pop()
-    directory = ROOT/'FrostLibrary/Corpus/F1'
-    archive = Archive(directory)
-    uri = (directory/'FrostKnowledge.sqlite').as_uri()+'?mode=ro&immutable=1'
+def selection(framework):
+    from native_build import read_templates
     result = []
-    with closing(sqlite3.connect(uri, uri=True)) as db:
-        db.row_factory = sqlite3.Row
-        for key, digest in CITY:
-            raw = archive.read(db.execute("SELECT * FROM resource WHERE pack='templates' AND id=?", (key,)).fetchone())
-            require(hashlib.sha256(raw).hexdigest()==digest, 'EDITOR_CITY_SOURCE')
-            tree = ui.parse(raw)
-            require(ui.serialize(tree)==raw, 'EDITOR_CITY_RECIPE')
-            nodes = list(ui.walk(tree['screen']))
-            presets = []
-            nodes[0]['path']=''
-            for node in nodes:
-                for child in node.pop('children'):
-                    child['parent_offset'] = node['offset']
-                    child['path']=node['path']+'/'+(child['name'] or '(unnamed)')
-                presets.extend(node.pop('presets'))
-            result.append(dict(screen=nodes[0], recipes=nodes[1:], presets=presets))
+    for raw in read_templates(framework, CITY):
+        tree = ui.parse(raw)
+        require(ui.serialize(tree) == raw, 'EDITOR_CITY_RECIPE')
+        nodes = list(ui.walk(tree['screen']))
+        presets = []
+        nodes[0]['path'] = ''
+        for node in nodes:
+            for child in node.pop('children'):
+                child['parent_offset'] = node['offset']
+                child['path'] = node['path'] + '/' + (child['name'] or '(unnamed)')
+            presets.extend(node.pop('presets'))
+        result.append(dict(screen=nodes[0], recipes=nodes[1:], presets=presets))
     return result
 
 
-def instruments(b, root, clock, panels):
+def instruments(b, root, clock, panels, city_panels):
     resources, settings, scenarios, weather, temperature = panels
-    window, controls = selection()
+    window, controls = city_panels
     tables = (resources, settings, scenarios, weather, temperature, window, controls, clock)
     top, slider, stories, timeline, thermometer, frame, parts, time = (
         [t['screen'], *t['recipes']] for t in tables)
@@ -255,9 +234,9 @@ def instruments(b, root, clock, panels):
     text('MESSAGE',640,524,534,36,12,wrap=True)
 
 
-def verify(paths, panels, clock):
+def verify(paths, panels, clock, city_panels):
     """Contrastar las ramas del HUD *después* de guardar y leer la receta."""
-    frame, controls = selection()
+    frame, controls = city_panels
 
     def artwork(path, source):
         node=paths[path]

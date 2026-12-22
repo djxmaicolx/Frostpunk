@@ -1,5 +1,25 @@
-# FrostMapEditor
+# FrostMapEditor 0.4.0 for macOS
 
-This directory contains the macOS module and controller sources for the experimental 0.4.0 in-game map editor. The local test setup used FrostFramework 0.6 b12 and Frost162 1.0.0. The macOS build uses a scene and texture cache generated from the local game and requires the [unofficial Frost162 update](../../Updates/Frost162/). A public macOS installer is pending. The [standalone FrostEditor app](../../../FrostEditor/) has a separate macOS download.
+FrostMapEditor adds the **Editor de mapas** option to the Frostpunk main menu. Use it to open the six campaign layouts, edit terrain and place objects in the game. The Windows utility has a separate installer and workflow.
 
-[Windows utility source](../../Windows/Utilities/Map/) · [Download and compatibility table](../../../README.md#source-and-downloads)
+## Install from Steam
+
+1. Install [FrostFramework 0.6 b12 for macOS](https://github.com/djxmaicolx/Frostpunk/blob/main/docs/install.md#macos--steam-frostpunk-161) on Steam Frostpunk 1.6.1 and select AUTO mode. Install [Frost162 1.0.0, the unofficial update](https://github.com/djxmaicolx/Frostpunk/tree/main/FrostFramework/Updates/Frost162), as the only update in `FrostFramework/updates`.
+2. Install Apple Command Line Tools and Python 3.12 or later. Close Frostpunk and FrostShell.
+3. [Download the macOS installer ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.4.0-macOS-Installer.zip), extract the whole folder and open `Install FrostMapEditor.command`. Enter the path to the Steam `Frostpunk.app` if it is in a custom library.
+4. The installer indexes your original Steam resources, prepares the scenes and textures, and locally compiles and signs the editor. After verification, it puts the mod in `FrostFramework/Mods/FrostMapEditor`. Allow at least 1 GB of free space.
+5. Launch Frostpunk through Steam and select **Editor de mapas**. Press **B** for construction, **G** for resources, **F3** to reload the edit controls, or **Esc** to go back. Save your projects under `FrostFramework/Maps` from the editor.
+
+The installer contains source code. Generated game resources stay in the local mod folder. Keep the entire folder together. If you have enabled other gameplay mods that change the same resources, use a separate test profile for the editor.
+
+## Command-line options
+
+From an extracted installer or the repository root, call the same entry point directly.
+
+```sh
+python3.12 -B FrostFramework/Mods/FrostMapEditor/install.py --game "/path/to/Steam/Frostpunk.app"
+```
+
+Add `--replace` to update an installed editor and keep the previous folder as a disabled backup. Use `--output /path/to/empty/output` to generate and verify the folder without installing it. To remove the mod, close the game and move its folder out of `Mods`. Map documents stay in `Maps`.
+
+The application and installer are independent community tools. Obtain Frostpunk separately. See the [Windows utility](https://github.com/djxmaicolx/Frostpunk/tree/main/FrostFramework/Windows/Utilities/Map) for Steam Windows 1.6.2.

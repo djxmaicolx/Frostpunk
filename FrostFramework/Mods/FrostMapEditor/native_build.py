@@ -1,34 +1,15 @@
 """Componer la barra de construcción privada para UIScreen, sin sistemas de ciudad."""
-from contextlib import closing
 from functools import lru_cache
 import hashlib
-from pathlib import Path
-import sqlite3
-import sys
-
-if __name__ == '__main__':
-    import argparse
-    import json
-    import zipfile
-    from bench import RELEASE, SHA
-    parser = argparse.ArgumentParser(description='Verificar la barra con el SDK y F4, sin abrir el juego.')
-    parser.add_argument('--b8', action='store_true')
-    if parser.parse_args().b8:
-        RELEASE = RELEASE.with_name('FrostFramework-0.6-macOS-b8.zip')
-        SHA = 'ce0764ae5465231ff862fd205dbac692b7890fe9fc764eedeec5fc8c1d9457f8'
-    if hashlib.sha256(RELEASE.read_bytes()).hexdigest() != SHA:
-        raise RuntimeError('Perfil de FrostFramework distinto')
-    sys.path.insert(0, str(RELEASE / 'FrostFramework/Developer/AppEntry'))
 
 import frostmesh
 from frost_ids import murmur2
-from integration import require
+from integration import require, resources
 import menu_templates as ui
 from recipe_reader import parse, value
 from recipe_roundtrip import serialize
 
 
-ROOT = Path(__file__).resolve().parents[3]
 NAME = 'FFMEConstruction'
 ROUTE = 'Graphics/' + NAME
 MEMBER = murmur2((ROUTE.lower() + '.binarytemplate').encode())
@@ -77,28 +58,30 @@ def icon(profile, row):
     return None
 
 
+@lru_cache(maxsize=1)
+def template_archive(framework):
+    from frostarchive import read_index
+    return read_index(resources(framework) / 'templates.idx')
+
+
+def read_templates(framework, templates):
+    from frostarchive import read_script
+    dat, index = template_archive(framework)
+    require(MEMBER not in index, 'EDITOR_BAR_CONFLICT')
+    for key, digest in templates:
+        entry, = index[int(key, 16)]
+        raw = read_script(dat, entry)
+        require(hashlib.sha256(raw).hexdigest() == digest, 'EDITOR_BAR_SOURCE ' + key)
+        yield raw
+
+
 @lru_cache(maxsize=2)
-def sources(templates=(MAIN, PANEL, TIME)):
-    sys.path.append(str(ROOT / 'Development/Source/Archive'))
-    try:
-        from frostarchive_offline import Archive
-    finally:
-        sys.path.pop()
-    directory = ROOT / 'FrostLibrary/Corpus/F1'
-    archive = Archive(directory)
-    url = (directory / 'FrostKnowledge.sqlite').as_uri() + '?mode=ro&immutable=1'
+def sources(framework, templates):
     result = []
-    with closing(sqlite3.connect(url, uri=True)) as db:
-        db.row_factory = sqlite3.Row
-        require(not db.execute("SELECT 1 FROM resource WHERE pack='templates' AND id=?",
-                               (f'{MEMBER:08x}',)).fetchone(), 'EDITOR_BAR_CONFLICT')
-        for key, digest in templates:
-            row = db.execute("SELECT * FROM resource WHERE pack='templates' AND id=?", (key,)).fetchone()
-            raw = archive.read(row)
-            require(hashlib.sha256(raw).hexdigest() == digest, 'EDITOR_BAR_SOURCE')
-            model = parse(raw)
-            require(serialize(model) == raw, 'EDITOR_BAR_RECIPE')
-            result.append(model)
+    for raw in read_templates(framework, templates):
+        model = parse(raw)
+        require(serialize(model) == raw, 'EDITOR_BAR_RECIPE')
+        result.append(model)
     return tuple(result)
 
 
@@ -120,16 +103,11 @@ def paging(rows):
                               tools=TOOLS.copy(), labels=LABELS.copy())
 
 
-def instruments(b, root, panel, clock):
-    from native_instruments import instruments as compose_hud
-    compose_hud(b,root,clock,sources(INSTRUMENTS))
-
-
-def compose(profile, rows, icons=None):
-    if icons is None:
-        import native_icons
-        icons = native_icons.prepare(profile, {}, rows)
-    main, panel, clock = sources()
+def compose(framework, rows, icons):
+    main, panel, clock = sources(framework, (MAIN, PANEL, TIME))
+    panels = sources(framework, INSTRUMENTS)
+    from native_instruments import instruments, selection
+    city_panels = selection(framework)
     categories, plan = paging(rows)
     b = ui.Builder(main, panel, clock)
     tree = b.target
@@ -191,13 +169,13 @@ def compose(profile, rows, icons=None):
         graphic = clone(i, cancel)
         b.set(graphic, Scale=(1, 1))
 
-    instruments(b, root, panel, clock)
+    instruments(b, root, clock, panels, city_panels)
     raw = serialize(tree)
-    verify(raw, rows, plan)
+    verify(raw, rows, plan, panels, city_panels, clock)
     return raw, plan
 
 
-def verify(raw, rows, plan):
+def verify(raw, rows, plan, panels, city_panels, clock):
     tree = parse(raw)
     require(serialize(tree) == raw and tree['guid_raw'] == GUID, 'EDITOR_BAR_ROUNDTRIP')
     top = [n for n in tree['recipes'] if n['parent_offset'] is None]
@@ -255,7 +233,7 @@ def verify(raw, rows, plan):
     require(len(names['FFME_BUILD']['sounds'])==2 and
             all(controls['FFME_DOCK/FFME_'+key]['sounds'] for key in plan['dock']), 'EDITOR_DOCK_EVENTS')
     import native_instruments
-    native_instruments.verify(paths,sources(INSTRUMENTS),sources()[2])
+    native_instruments.verify(paths, panels, clock, city_panels)
     for key in ('FFME_B_SIDE', 'FFME_B_PROJECTS', 'FFME_B_CLOCK', 'FFME_L_CLOCK', 'FFME_T_PAUSE'):
         require(set(paths[key]['events']) == {'OnShow', 'OnHide'}, 'EDITOR_HUD_EVENTS')
     for key in ('RADIUS_TRACK', 'POWER_TRACK'):
@@ -304,52 +282,14 @@ def verify(raw, rows, plan):
             edge=x+w
 
 
-def compile_bar(profile, bundle, rows):
+def compile_bar(framework, profile, bundle, rows, index):
     """Añadir al último catálogo privado, preservando los registros previos."""
     parts = bundle['templates']
     require(MEMBER not in parts and GUID not in profile['dependencies'], 'EDITOR_BAR_CONFLICT')
     import native_icons
-    raw, plan = compose(profile, rows, native_icons.prepare(profile, bundle, rows))
+    raw, plan = compose(framework, rows, native_icons.prepare(framework, profile, bundle, rows, index))
     # F2 EntityTemplateDirectory::FindStub busca con strcasecmp. El SDK ordena
     # bytes, de modo que el nombre debe ir en minúsculas como ff_role_*.
     table = frostmesh.catalog(parts[frostmesh.CATALOG], [(GUID, NAME.lower())], {GUID: 10})
     parts.update({frostmesh.CATALOG: table, MEMBER: raw})
     return plan
-
-
-if __name__ == '__main__':
-    import structures
-    import gameplay_resources as gp
-    import struct
-    sys.path.extend([str(ROOT/'Development/Source/Archive'), str(ROOT/'FrostLibrary/Tools/FrostDecompiler/F4')])
-    import construction
-    import frost
-    with zipfile.ZipFile(RELEASE) as sdk:
-        profile = json.loads(sdk.read('FrostFramework/Developer/AppEntry/MapProfile.json'))
-    with closing(frost.db_open()) as db:
-        db.row_factory = sqlite3.Row
-        info = frost.load(db.execute("SELECT * FROM resource WHERE pack='templates' AND id='fdf27723'").fetchone())
-    entries = [(hashlib.sha256(str(i).encode()).hexdigest()[:32], f'ff_role_{i:04d}') for i in range(512)]
-    base = frostmesh.catalog(info, entries)
-    templates, _ = construction.read_templates()
-    for guid, spec in profile['roles']['specs'].items():
-        if guid in templates:
-            asset = '86688d49' if guid in (profile['roles']['house'], profile['roles']['autumnHouse']) else spec['donor']
-            tile = templates[guid]['components']['building']['icon']
-            require(BUILDINGS[asset] == (tile['x'], tile['y']), 'EDITOR_BAR_TILE')
-    for count in (0, frostmesh.MAX_MODELS):
-        rows = structures.catalog(profile)
-        rows.extend(dict(rows[i], name=f'Modelo de prueba {i}', key=f'custom{i}', category='Mis modelos')
-                    for i in range(count))
-        parts = {frostmesh.CATALOG: base}
-        plan = compile_bar(profile, {'templates': parts}, rows)
-        table, raw = parts[frostmesh.CATALOG], parts[MEMBER]
-        start = table.index(b'Graphics\0', 250000) + 9
-        size = struct.unpack_from('<I', table, start)[0]
-        end = start + 4 + 16 * size
-        require(size == 513 and table[end-16:end] == bytes.fromhex(GUID), 'EDITOR_BAR_DIRECTORY')
-        require(sorted(sum(plan['pages'], [])) == list(range(len(rows))), 'EDITOR_BAR_PAGING')
-        require(frost.ui.serialize(frost.ui.parse(raw)) == raw, 'EDITOR_BAR_F4')
-        data, _ = gp.pack(parts)
-        print(len(rows), 'fichas,', len(plan['tabs']), 'pestañas,',
-              len(plan['pages']), 'páginas,', len(data), 'bytes en el paquete de prueba')
