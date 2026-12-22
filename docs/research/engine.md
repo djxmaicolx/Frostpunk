@@ -4,9 +4,9 @@
 
 ## From game files to evidence
 
-The archive readers link resource IDs to local files. I used the configuration atlas to follow typed properties and reconstruct 395 configuration members byte for byte, including variants in historical data archives. Templates, localization and other auxiliary formats have their own denominators. A reconstructed value can still have several runtime consumers, so a change needs a separate scenario test. [Archive reader](../../FrostEditor/Readers/frostarchive.py) · [Typed configuration reader](../../FrostEditor/Readers/atlas.py)
+The archive readers link resource IDs to local files. The configuration atlas follows typed properties and reconstructs the recorded 395 configuration members byte for byte, including variants in historical data archives. Templates, localization and other auxiliary formats have their own denominators. A reconstructed value can still have several runtime consumers, so a change needs a separate scenario test. [Archive reader](../../FrostEditor/Readers/frostarchive.py) · [Typed configuration reader](../../FrostEditor/Readers/atlas.py)
 
-Through static native analysis, I located 200 classes, 5,927 associated methods and 954 of 955 bounded entry points. Registration identifies where a system belongs. Direct calls or receiver relationships narrow the execution paths. Runtime samples can establish that a specific path ran in a recorded session. Addresses and layouts depend on the inspected binary. [System catalog](systems.md)
+Static native analysis located 200 classes, 5,927 associated methods and 954 of 955 bounded entry points. Registration identifies where a system belongs. Direct calls or receiver relationships narrow the execution paths. Runtime samples can establish that a specific path ran in a recorded session. Addresses and layouts depend on the inspected binary. [System catalog](systems.md)
 
 ## Startup and events
 
@@ -16,17 +16,17 @@ The macOS AppEntry path verifies the configured game and framework, prepares an 
 
 ## How the macOS entry point works
 
-Liquid Engine mounts `~/Library/Application Support/11bitstudios/Frostpunk/` as `project`. In my first local tests on 8 December, I loaded a Lua file from that mount. I edited it and confirmed that the engine read the changed version when I executed it again in the same session. During the normal startup sequence, the game already loads `scripts/gamemain.lua` from its `common` resources.
+Liquid Engine mounts `~/Library/Application Support/11bitstudios/Frostpunk/` as `project`. In the first local tests on 8 December, the engine loaded a Lua file from that mount and read a changed version when the file was executed again during the same session. During the normal startup sequence, the game already loads `scripts/gamemain.lua` from its `common` resources.
 
-On 9 December, I started the game from Finder and verified that the engine follows the `Repository` field in the user configuration file `config.bin` to an external archive directory. Liquid read a `common_001.dat` and `common_001.idx` supplement there. The supplement supplied the startup script with one additional call to `gLua:ExecuteFile("FrostFramework/Bootstrap/entry", "project")`. I observed two startup passes and verified that the bootstrap guard initialized the core once. I checked the historical validation copy against its 3,801-entry application inventory after startup. [Configuration reader](../../FrostFramework/Tools/repository_config.py) · [Supplement generator](../../FrostFramework/Tools/frostinstall.py) · [Bootstrap](../../FrostFramework/Bootstrap/entry.lua)
+On 9 December, a Finder startup verified that the engine follows the `Repository` field in the user configuration file `config.bin` to an external archive directory. Liquid read a `common_001.dat` and `common_001.idx` supplement there. The supplement supplied the startup script with one additional call to `gLua:ExecuteFile("FrostFramework/Bootstrap/entry", "project")`. Two startup passes were observed. The bootstrap guard initialized the core once. The historical validation copy matched its 3,801-entry application inventory after startup. [Configuration reader](../../FrostFramework/Tools/repository_config.py) · [Supplement generator](../../FrostFramework/Tools/frostinstall.py) · [Bootstrap](../../FrostFramework/Bootstrap/entry.lua)
 
 The current installer generates that supplement from the locally installed Steam resources. It sets `Repository` to the framework's resource directory and creates a link from the user-data directory so that `project/FrostFramework` resolves to the local framework. AppEntry prepares the session, while the Lua bootstrap starts the core and its content APIs inside the engine. A recovery journal tracks the settings and resources managed by the installer. [Installation](../install.md) · [Lua loader](../../FrostFramework/loader.lua) · [Session resource preparation](../../FrostFramework/Developer/AppEntry/gameplay_resources.py)
 
 ## Archives and Lua
 
-A resource index maps IDs to byte ranges in a data archive. In my Tent test, the game used the first numbered supplement, so I combined HUD and template changes before launch. The [cost experiment](../progress.md#why-the-first-cost-test-failed) documents the resulting price and inventory deduction. [Resource composer](../../FrostFramework/Developer/AppEntry/gameplay_resources.py)
+A resource index maps IDs to byte ranges in a data archive. In the Tent case the game used the first numbered supplement on the tested build, so the framework had to combine HUD and template changes before launch. The [cost experiment](../progress.md#why-the-first-cost-test-failed) documents the resulting price and inventory deduction. [Resource composer](../../FrostFramework/Developer/AppEntry/gameplay_resources.py)
 
-I identified 704 distinct Lua–C++ bridges across 712 registration sites. A registered bridge identifies a route into the engine. Availability still depends on the loaded scene, the lifecycle of the target and the types accepted by that binding. Start authoring with the framework registry and the public SDK. [Gameplay examples](../../examples/) · [Lua content registry](../../FrostFramework/Core/Content.lua)
+Static analysis identified 704 distinct Lua–C++ bridges across 712 registration sites. A registered bridge identifies a route into the engine. Availability still depends on the loaded scene, the lifecycle of the target and the types accepted by that binding. Start authoring with the framework registry and the public SDK. [Gameplay examples](../../examples/) · [Lua content registry](../../FrostFramework/Core/Content.lua)
 
 ## Diagnostics and provenance
 
