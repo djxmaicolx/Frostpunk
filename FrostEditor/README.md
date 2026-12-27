@@ -2,7 +2,7 @@
 
 FrostEditor is a standalone editor for the original Frostpunk. Build a mod in a project, try it in a simulated city, then export a ZIP for [FrostFramework](../FrostFramework/). The [Windows data editor](Windows/) remains at 0.39.0.
 
-[Download the Apple silicon app](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.40.0-macOS.zip) · [Verify the ZIP](../downloads/SHA256SUMS) · [Install FrostFramework](../docs/install.md) · [Research and tests](../docs/research/)
+[Download the Apple silicon app](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.40.0-macOS.zip) · [Verify the ZIP](../downloads/SHA256SUMS) · [Install FrostFramework](../docs/install.md) · [Screenshot gallery](../docs/gallery.md) · [Research and tests](../docs/research/)
 
 ## First launch
 
@@ -15,7 +15,7 @@ The **Library** lists the resources prepared on this Mac. A clean Steam cache te
 
 ## Create and test a change
 
-- **Production.** Create a project, choose a recipe and edit its inputs and outputs. A useful test is a Cookhouse recipe with three raw food inputs and seven rations. Compare the simulated output with the original recipe.
+- **Production.** Create a project, choose a recipe and edit its inputs and outputs. The [Cookhouse walkthrough](../docs/gallery.md#a-cookhouse-rule) uses three raw food for seven rations. Simulate the low-stock warning, then verify production in a fresh city.
 - **Blocks.** Choose the target before adding a rule. The [block catalog](packages/frost-blocks-core/) offers 55 templates, including seven for campaigns. Simulate a trigger against sample stocks, then apply the draft to the mod. A draft can remain separate from the exported revision.
 - **Systems.** Inspect the field and the supported range, choose a value, then apply it to the active mod. The [149 entries](Build/Systems.json) are configuration recipes. A successful export still needs an in-game check.
 - **Maps.** Inspect the selected variant in 3D. A pair of extraction plots may share a scene object. Moving just one plot can be saved in the project and tested in simulation. Move both for export. See [street and resource tests](../docs/research/maps.md#streets-and-extraction-sites) and [map exchange](../docs/research/maps.md#exchanging-map-revisions).

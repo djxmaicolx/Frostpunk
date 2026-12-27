@@ -2,7 +2,11 @@
 
 Create a city, change a recipe or write a campaign for the original **Frostpunk**. **FrostEditor** is the standalone authoring app. **FrostFramework** loads compatible mods when the game starts. **FrostMapEditor** opens a map editor inside the game on macOS.
 
-[Install or update](docs/install.md) · [Download packages](#source-and-downloads) · [Make a first mod](#make-your-own-mod) · [Read the test results](docs/research/)
+[Install or update](docs/install.md) · [Download packages](#source-and-downloads) · [Make a first mod](#make-your-own-mod) · [Screenshots](docs/gallery.md) · [Read the test results](docs/research/)
+
+[![Winterhome at dusk in FrostEditor with lit streets around the Generator](docs/images/editor/winterhome.jpg)](docs/gallery.md#city-views)
+
+*The Fall of Winterhome in FrostEditor 0.40.0 for macOS.* [Explore all 17 editor screenshots](docs/gallery.md)
 
 ## What's new on macOS
 
@@ -68,16 +72,24 @@ The December review scored technical coverage at **88.79%**, tool support at **9
 
 ## FrostEditor preview
 
-The screenshots below are from earlier macOS builds. Lighting and placement can differ in the game.
+In **A New Home**, a street runs out from the Generator and curves along a ring. Switching off the grid reveals the finished join in the snow. Both views come from the offline editor.
+
+| Drawing the street | Checking the result |
+| --- | --- |
+| [![Radial street and arc on the circular grid](docs/images/editor/street-grid.png)](docs/gallery.md#streets-and-placement) | [![The same street with the grid hidden](docs/images/editor/street-result.png)](docs/gallery.md#streets-and-placement) |
+
+[Browse models](docs/gallery.md#finding-a-model) · [Change a Cookhouse recipe](docs/gallery.md#a-cookhouse-rule) · [Inspect laws and events](docs/gallery.md#events-and-trees) · [Review a mod before export](docs/gallery.md#before-export)
+
+<details>
+<summary>Earlier macOS examples from the editor</summary>
+
+Lighting and placement can differ in the game.
 
 [![FrostEditor preview](docs/images/frost-editor-preview.png)](docs/images/frost-editor-preview.png)
 
 **A New Home** · The steel filter highlights three separate piles around the Generator.
 
 [![FrostEditor map view with three selectable steel piles in A New Home](docs/images/new-home.jpg)](docs/images/new-home.jpg)
-
-<details>
-<summary>View street planning, a modified law and a custom dilemma</summary>
 
 **The Last Autumn** · The blue lines show a radial street and an arc. The grid helps align a tent with the street.
 
