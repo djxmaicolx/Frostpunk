@@ -11,6 +11,7 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PACKAGES = {
+    "Frostland-Atlas.zip": ("Frostland/manifest.json", "Frostland/"),
     "FrostFramework-0.6-macOS.zip": ("FrostFramework/Tools/Package.json", "FrostFramework/"),
     "FrostFramework-0.6-b12-Windows.zip": ("FrostFramework/Package.json", ""),
     "FrostEditor-0.40.0-macOS.zip": ("FrostEditor-0.40.0.app/Contents/Info.plist", "FrostEditor-0.40.0.app/Contents/"),
@@ -149,6 +150,9 @@ def check_package(path, manifest, prefix):
             for name, record in info["files"].items():
                 key = prefix + name
                 data = archive.read(key)
+                if path.name == "Frostland-Atlas.zip":
+                    require(data == (ROOT / key).read_bytes()
+                            and archive.getinfo(key).external_attr >> 16 == 0o100644, key)
                 if isinstance(record, str):
                     require(digest(data) == record, key)
                 else:

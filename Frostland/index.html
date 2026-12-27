@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frostland · Regional atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:18px 3vw;max-width:1600px;background:#0b1922;color:#deeced;font:15px/1.5 system-ui}
+header,section,footer{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap}
+h1{font:32px Georgia;margin:0 auto 0 0}small,footer{color:#98b2bd}select,input{accent-color:#e3ba78;vertical-align:middle}
+select{font:inherit;padding:5px;border:1px solid #476572;background:#112c3a;color:inherit;max-width:100%}
+section{margin:12px 0}label{white-space:nowrap;max-width:100%}input[type=range]{width:clamp(88px,15vw,260px)}
+main{position:relative;aspect-ratio:36/25;background:#183345;overflow:hidden}
+main img{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
+#rule{position:absolute;top:0;bottom:0;border-left:2px solid #efcb90}
+#notice{color:#ffd198}footer{margin-top:10px}#legend span{font-size:13px}i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:middle;border:1px solid #8497a0}
+[hidden]{display:none}
+</style>
+<header><h1>Frostland <small> / Regional atlas</small></h1>
+<label>Source <select id="source"><option value="preview">Previews</option><option value="maps">Repository PNGs</option><option value="build">Local build</option></select></label></header>
+<section>
+<label>Left <select id="left"></select></label>
+<label>Split <input type="range" min="0" max="100" value="44" id="split"></label>
+<label>Right <select id="right"></select></label>
+<label><input type="checkbox" id="boundaries"> Territories</label>
+<label><input type="checkbox" id="network"> Trails</label>
+<label><input type="checkbox" id="labels" checked> Names</label>
+</section>
+<section id="controls" hidden><label>Layer <select id="layer"><option value="">None</option></select></label>
+<label>Opacity <input id="opacity" type="range" min="0" max="100" value="65"></label></section>
+<div role="status" id="notice"></div>
+<main>
+<img id="base" alt="Right map"><img id="top" alt="Left map">
+<img id="detail" hidden alt="">
+<img src="data/boundaries.png" hidden alt="Territories"><img src="data/network.png" hidden alt="Trails">
+<img src="data/labels.png" alt="Places"><div id="rule"></div>
+</main>
+<section id="legend" hidden></section>
+<footer>Unofficial reconstruction by djxmaicolx · Campaign positions follow Frostpunk 2. Coastlines and climates are interpretations. Trails reflect one campaign.</footer>
+<script>
+const el = id => document.getElementById(id)
+const names = {before:'Before the Frost',snow:'Heavy snowfall',frozen:'Full freeze',biomes:'Biomes',atlas:'Annotated atlas'}
+const layers = [
+  "layers/01_Elevation.png",
+  "layers/02_Land.png",
+  "layers/03_Ocean.png",
+  "layers/04_OuterWeight.png",
+  "layers/05_EstimatedRelief.png",
+  "layers/06_Hillshade.png",
+  "layers/07_Slope.png",
+  "layers/08_Aspect.png",
+  "layers/09_Ridges.png",
+  "layers/10_Valleys.png",
+  "layers/11_AmbientOcclusion.png",
+  "layers/12_Normals.png",
+  "layers/13_Shore.png",
+  "layers/14_Shelf.png",
+  "layers/15_Depth.png",
+  "layers/16_InlandDistance.png",
+  "layers/17_Cliffs.png",
+  "layers/18_Drainage.png",
+  "layers/19_Streams.png",
+  "layers/20_Freshwater.png",
+  "layers/21_Heat.png",
+  "layers/22_Moisture.png",
+  "layers/23_Canopy.png",
+  "layers/24_SnowPersistence.png",
+  "layers/25_Forest.png",
+  "layers/26_OpenWoodland.png",
+  "layers/27_Grassland.png",
+  "layers/28_Tundra.png",
+  "layers/29_AlpineTundra.png",
+  "layers/30_Wetlands.png",
+  "layers/31_Rock.png",
+  "layers/32_PermanentSnow.png",
+  "layers/33_Glaciers.png",
+  "layers/34_Lakes.png",
+  "layers/35_Rivers.png",
+  "layers/36_Beaches.png",
+  "layers/37_AlbedoBefore.png",
+  "layers/38_RoughnessBefore.png",
+  "layers/39_Snow.png",
+  "layers/40_ExposedRock.png",
+  "layers/41_SnowDrift.png",
+  "layers/42_SeaIce.png",
+  "layers/43_OpenWater.png",
+  "layers/44_IceFront.png",
+  "layers/45_IceCracks.png",
+  "layers/46_FrozenFreshwater.png",
+  "layers/47_PackIce.png",
+  "layers/48_Fractures.png",
+  "layers/49_Thickness.png",
+  "layers/50_CompactedSnow.png",
+  "layers/51_AlbedoSnow.png",
+  "layers/52_RoughnessSnow.png",
+  "layers/53_AlbedoFrozen.png",
+  "layers/54_RoughnessFrozen.png",
+  "layers/55_CampaignFootprint.png",
+  "layers/56_Transition.png",
+  "layers/57_Trails.png"
+]
+const palette = {
+  "Ocean": "#123349",
+  "Conifer forest": "#245644",
+  "Open woodland": "#63824b",
+  "Subarctic grassland": "#adb367",
+  "Shrub tundra": "#b18a54",
+  "Alpine tundra": "#868468",
+  "Peatland and marsh": "#548779",
+  "Rock and scree": "#625c57",
+  "Permanent snow": "#e9f4fd",
+  "Mountain glaciers": "#91c9dc",
+  "Lakes": "#3883a6",
+  "Rivers": "#76c5cf",
+  "Beaches and gravel": "#e3c991"
+}
+for(const [key,name] of Object.entries(names)){
+  for(const id of ['left','right']) el(id).add(new Option(name,key))
+}
+el('right').value='snow'
+for(const path of layers) el('layer').add(new Option(path.slice(7,-4).replace('_',' · ').replace(/([a-z])([A-Z])/g,'$1 $2'),path))
+for(const [name,color] of Object.entries(palette)){
+  const item=document.createElement('span'), swatch=document.createElement('i')
+  swatch.style.background=color
+  item.append(swatch,name)
+  el('legend').append(item)
+}
+function split(){
+  const x=el('split').value
+  el('top').style.clipPath='inset(0 '+(100-x)+'% 0 0)'
+  el('rule').style.left=x+'%'
+}
+function overlay(){
+  const path=el('layer').value
+  el('detail').hidden=!path || el('source').value!=='build'
+  if(!el('detail').hidden) el('detail').src='build/'+path
+  el('detail').style.opacity=el('opacity').value/100
+}
+function draw(){
+  const src=el('source').value
+  el('notice').textContent=''
+  el('controls').hidden=src!=='build'
+  for(const [side,id] of [['left','top'],['right','base']]){
+    const key=el(side).value
+    el(id).alt=names[key]
+    el(id).src=src==='preview'?'maps/'+key+'.jpg':src+'/'+key+'.png'
+  }
+  el('legend').hidden=![el('left').value,el('right').value].includes('biomes')
+  overlay()
+}
+for(const img of document.images) img.onerror=()=>{el('notice').textContent='Image unavailable. Select Previews or run python tools/build.py and choose Local build.'}
+for(const id of ['network','boundaries','labels']){
+  const img=document.querySelector('img[src="data/'+id+'.png"]')
+  el(id).onchange=()=>{img.hidden=!el(id).checked}
+}
+for(const id of ['left','right','source']) el(id).onchange=draw
+el('split').oninput=split
+el('opacity').oninput=el('layer').onchange=overlay
+split()
+draw()
+</script>
+</html>

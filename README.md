@@ -8,6 +8,14 @@ Create a city, change a recipe or write a campaign for the original **Frostpunk*
 
 *The Fall of Winterhome in FrostEditor 0.40.0 for macOS.* [Explore all 17 editor screenshots](docs/gallery.md)
 
+## Frostland atlas
+
+[![Frostland with New London, Winterhome and the Old Dreadnought](Frostland/maps/atlas.jpg)](Frostland/)
+
+Explore the same landscape before the Great Frost, during heavy snowfall and under continuous pack ice. This unofficial reconstruction follows the *Frostpunk 2* campaign in the center and draws on the first game's terrain farther out. The standalone Python kit rebuilds five maps and 57 layers without a game installation.
+
+[Open the atlas](Frostland/) · [How elevation shapes the landscape](Frostland/METHOD.md) · [Download the offline viewer and Python kit](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/Frostland-Atlas.zip)
+
 ## What's new on macOS
 
 **FrostEditor 0.40.0 · build 72** brings project review, a bilingual library and a 3D city workspace into the same editing flow. [Open the editor guide](FrostEditor/README.md)
@@ -26,6 +34,7 @@ Choose a ZIP for your platform. Source folders are for development. Back up save
 
 | Project | Source | macOS | Windows x64 |
 | --- | --- | --- | --- |
+| Frostland | [Atlas and Python tools](Frostland/) | [Python kit ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/Frostland-Atlas.zip) | — |
 | FrostFramework | [Core and macOS host](FrostFramework/) · [Windows host](FrostFramework/Windows/) | [0.6 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-macOS.zip) | [0.6 b12 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-b12-Windows.zip) |
 | Frost162 1.0.0 · **Unofficial 1.6.2 update** | [Source and installation guide](FrostFramework/Updates/Frost162/) | [Nexus Mods · Update files](https://www.nexusmods.com/frostpunk/mods/18?tab=files) | — |
 | FrostEditor | [macOS editor](FrostEditor/) · [Windows editor](FrostEditor/Windows/) | [0.40.0 arm64 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.40.0-macOS.zip) | [0.39.0 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-Windows.zip) |
