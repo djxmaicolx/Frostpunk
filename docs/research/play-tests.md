@@ -2,6 +2,23 @@
 
 These results come from recorded Steam macOS 1.6.1 sessions. The isolated examples in this repository demonstrate how to export specific changes. The campaign trials used their own profiles and settings. The [system catalog](systems.md) records the affected systems independently of the example files.
 
+## Building materials after a reload
+
+A custom campaign based on The Last Autumn ran on Steam macOS 1.6.1 with Frost162 1.0.0 and FrostFramework 0.6. The test isolated the three construction counters on day one. FrostTrainer supplied the materials while the game was paused.
+
+| Action | Structural Profiles | Steel Composites | Steam Exchangers |
+| --- | ---: | ---: | ---: |
+| Enter the city | 0 | 0 | 0 |
+| Add materials and save in a new slot | 1 | 5 | 6 |
+| Add five more profiles | 6 | 5 | 6 |
+| Reload the saved city | 1 | 5 | 6 |
+
+The return from six profiles to one distinguishes a restored value from the last displayed value. The three counters stayed visible after reload. A Workshop built after loading opened the technology tree. The save predates that building.
+
+A follow-up run with the current macOS framework loaded the same day-one state, showed **1 / 5 / 6** and returned to the menu without saving. The scenario selector switched from 14 entries to the single custom entry and back to 14. Game and host exit codes were both zero. The game, framework and settings passed the integrity check.
+
+This evidence covers the counters, saved quantities and menu transition. Normal material production and the [day-45 decision](campaigns.md#campaign-authoring) need separate play tests. The campaign was a development test case and is outside the downloads.
+
 ## The Fall of Winterhome
 
 The comparison used a reference run with no active gameplay plan and two modified FrostInvernia runs on Medium. The 0.2.0 run used FrostFramework r4.23 AUTO. The 0.3.0 run used r4.24 AUTO and completed the campaign. The later 0.3.1 research curve passed a separate offline test.

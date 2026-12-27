@@ -14,7 +14,7 @@ import uuid
 LIMIT = 8 * 1024 * 1024
 PREFIX = re.compile(r'^\[f:\d+\](?:\[Day[^\]]*\])?\s*')
 EVENT = re.compile(r'^\[(FF[A-Z0-9_]*|FrostFramework|FrostTrainer|FrostAutoDevConsole|FrostShell|FrostBridge|FrostLogger)\]\s*(.*)')
-WARNING = re.compile(r'\b(error|fatal|exception|warning|failed|crash|assertion|panic)\b', re.I)
+WARNING = re.compile(r'\b(error|fatal|exception|warning|failed|crash|assertion|panic|collector_failed|channel_closed|fallback)\b', re.I)
 
 
 def clean(text):

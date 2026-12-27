@@ -1,0 +1,11 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_reset",
+  "operation": "reset",
+  "category": "Acciones",
+  "tier": "basic",
+  "verificationStatus": "offline_verified",
+  "messageEs": "Reiniciar contador",
+  "target": "BehaviorLab",
+  "inputs": []
+}

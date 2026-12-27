@@ -38,17 +38,16 @@ def manifests(framework,game_version='1.6.1'):
                 and isinstance(spec['id'],str) and ID.fullmatch(spec['id'])
                 and isinstance(spec['version'],str) and re.fullmatch(r'[0-9]{1,5}(\.[0-9]{1,5}){2}',spec['version'])
                 and type(spec['order']) is int and 0<=spec['order']<=65535
-                and isinstance(spec['resources'],list) and 0<len(spec['resources'])<=64,
+                and isinstance(spec['resources'],list) and bool(spec['resources']),
                 'UPDATE_MANIFEST '+name)
         require(name==update_folder(spec),'UPDATE_FOLDER_MISMATCH '+name)
         require(all(other['id']!=spec['id'] for other,_ in found),'UPDATE_DUPLICATE_ID '+spec['id'])
         found.append((spec,meta['sha256']))
-        require(len(found)<=32, 'UPDATE_LIMIT')
     return sorted(found,key=lambda row:(row[0]['order'],row[0]['id']))
 
 
 def splice(source, edits):
-    require(isinstance(edits,list) and 0<len(edits)<=4096, 'UPDATE_EDITS')
+    require(isinstance(edits,list) and bool(edits), 'UPDATE_EDITS')
     out = bytearray()
     last = 0
     for edit in edits:
@@ -80,7 +79,7 @@ def translate(source, values, additions=()):
 def local_asset(framework,folder,item,ident):
 
     family,key = item['family'],item['key']
-    require(family in ('templates','textures-s3') and item['edits'] is None, 'UPDATE_ASSET')
+    require(family in ('templates','scenes','textures-s3') and item['edits'] is None, 'UPDATE_ASSET')
     base = item['base']
     if base is None:
         require(item['stream'] is None, 'UPDATE_NEW_STREAM')
@@ -101,7 +100,7 @@ def local_asset(framework,folder,item,ident):
         gp.members(framework,profile,{key:[]},terrain_sources=family=='textures-s3')
     path = api.safe_path(framework,'updates/'+folder+'/'+family+'-'+key+'.bin')
     data,_ = api.read_verified(path,max_bytes=gp.slot_limit(family+'_001.dat'))
-    require(data, 'UPDATE_EMPTY_ASSET')
+    require(data or family=='scenes', 'UPDATE_EMPTY_ASSET')
     return data
 
 
@@ -151,9 +150,17 @@ def winterhome(framework,item):
     return raw
 
 
+class UpdateLayer(tuple):
+    """Tupla retrocompatible (protected, texts, report) con metadatos de splices para SessionComposer."""
+    def __new__(cls, protected, texts, report, records=None):
+        obj = super().__new__(cls, (protected, texts, report))
+        obj.records = records or {}
+        return obj
+
+
 def load(framework,game_version='1.6.1'):
 
-    protected, texts, report = {}, {}, []
+    protected, texts, report, records = {}, {}, [], {}
     size = language_size = 0
     for spec,digest in manifests(framework,game_version):
         owner = spec['id']
@@ -176,9 +183,11 @@ def load(framework,game_version='1.6.1'):
             if family=='videos':
                 require(not api.platform_io and ident==gp.INTRO_ID and ident not in target,'UPDATE_VIDEO_CONFLICT')
                 output = target[ident] = winterhome(framework,item)
+                records[(family,ident)] = dict(owner=owner,family=family,key=key,base=item['base'],result=item['result'],edits=None)
             elif extended and edits is None:
                 require(ident not in target, 'UPDATE_MEMBER_CONFLICT '+key)
                 output = target[ident] = local_asset(framework,update_folder(spec),item,ident)
+                records[(family,ident)] = dict(owner=owner,family=family,key=key,base=item['base'],result=item['result'],edits=None)
             else:
                 require(family in FAMILIES and all(isinstance(item[f],str) and HASH.fullmatch(item[f])
                         for f in ('base','stream')), 'UPDATE_SOURCE '+key)
@@ -195,9 +204,12 @@ def load(framework,game_version='1.6.1'):
                     output = translate(source,values,additions)
                     previous.update({k:(baseline.get(k),v) for k,v in values.items()})
                     target[ident] = output if len(previous)==len(values) else translate(source,{k:v for k,(_,v) in previous.items()},[k for k,(old,_) in previous.items() if old is None])
+                    records[(family,ident)] = dict(owner=owner,family=family,key=key,base=item['base'],result=item['result'],edits=dict(edits),base_bytes=source)
                 else:
                     require(ident not in target, 'UPDATE_MEMBER_CONFLICT '+key)
                     output = target[ident] = splice(source,edits)
+                    parsed_edits = [(pos,count,bytes.fromhex(val)) for pos,count,val in edits]
+                    records[(family,ident)] = dict(owner=owner,family=family,key=key,base=item['base'],result=item['result'],edits=parsed_edits,base_bytes=source)
             require(api.sha(output)==item['result'], 'UPDATE_RESULT '+owner+' '+key)
 
             if family=='videos':
@@ -213,9 +225,9 @@ def load(framework,game_version='1.6.1'):
 
             if family=='localizations':
                 language_size += len(output)
-            require(size<=128*1024**2+min(language_size,48*1024**2), 'UPDATE_TOTAL_SIZE')
+            require(size<=192*1024**2+min(language_size,48*1024**2), 'UPDATE_TOTAL_SIZE')
         report.append(dict(id=owner,version=spec['version'],sha256=digest,resources=len(spec['resources'])))
-    return protected,texts,report
+    return UpdateLayer(protected,texts,report,records)
 
 
 def merge_catalog(current,updated):
@@ -261,8 +273,16 @@ def merge_catalog(current,updated):
     return encode(records,target[:21873]+tree[at:stop]+target[21877:])
 
 
-def compose(layer, compiled):
-    """Mantener la prioridad de las correcciones al componer la única pareja VFS."""
+def register_in_composer(composer, layer, *, seed_payload=False, claim_texts=True):
+    """Mantener la firma anterior. Las claves protegidas se reservan siempre."""
+    del claim_texts
+    composer.register_base_updates(layer, seed_payload=seed_payload)
+    return composer
+
+
+def compose(layer, compiled, *, composer=None):
+    """Componer Frost162 y los dominios de la sesión mediante SessionComposer (Vía A / Vía B)."""
+    import session_composer
     protected,texts,report = layer
     payload,info = compiled
     building=info.get('building')
@@ -276,24 +296,93 @@ def compose(layer, compiled):
                 report[0]['id']=='frost162' and report[0]['version']=='1.0.0','BUILDING_REQUIRES_FROST162')
     if not report:
         return compiled
+    bus = composer if composer is not None else getattr(info, 'composer', None)
+    if bus is not None:
+        require(bus.payload is payload, 'UPDATE_COMPOSER_PAYLOAD')
+    if bus is None:
+        bus = session_composer.SessionComposer(payload=payload)
+    records = getattr(layer, 'records', {}) or {}
+    register_in_composer(bus, layer)
+    config_store = getattr(bus, 'config_entries', {})
+    config_members_info = info.get('configs', {}).get('members', {})
     conflicts = []
     for family,entries in protected.items():
-        dest = payload.setdefault(family,{})
         for key,output in entries.items():
-            current = dest.get(key)
-            if current is not None and family=='localizations':
-                values = {k:v for k,(_,v) in texts[key].items()}
-                known = {k:v for _,k,v in lang.parse_lang(current)}
-                additions = [k for k,(old,_) in texts[key].items() if old is None]
+            tag = f'{family}/{key:08x}'
+            current = bus.payload.get(family, {}).get(key)
+            rec = records.get((family, key))
+            meta_top = bus.layer_meta.get((family, key), {})
 
-                output = translate(current,values,additions)
-                if any(known.get(k) not in texts[key][k] for k in values):
-                    conflicts.append(f'{family}/{key:08x} protected={len(values)}')
-            elif current is not None and current!=output and family=='templates' and key==0xfdf27723:
-                output = merge_catalog(current,output)
+
+            if current is not None and family == 'localizations' and key in texts:
+                rows = lang.parse_lang(current)
+                known = {k:v for _,k,v in rows}
+                require(len(known) == len(rows), 'COMPOSER_LANG_DUPLICATE_BASE')
+                pending = {}
+                for raw_key, (old, value) in texts[key].items():
+                    if known.get(raw_key) == value:
+                        continue
+                    if known.get(raw_key) != old or meta_top.get('based_on_update'):
+                        raise session_composer.ModConflictError(
+                            'l10n', f'{key:08x}:{raw_key.decode("utf-8")}', 'frost162',
+                            meta_top.get('owner', 'session'))
+                    pending[raw_key] = value
+                if pending:
+                    bus.merge_lang(key, pending, 'frost162', None)
+                continue
+
+            if (current is not None and meta_top.get('based_on_update') is True
+                    and meta_top['sha256'] == api.sha(current)):
+                continue
+
+
+            if (family, key) in config_store:
+                entry_state = config_store[(family, key)]
+                import frostconfig
+
+                structural = entry_state.get('structural_input')
+                if structural is not None:
+                    owner = meta_top.get('owners', ['session'])[0]
+                    if not rec or 'base_bytes' not in rec:
+                        raise session_composer.ModConflictError('member', tag, 'frost162', owner)
+                    merged = frostconfig.merge_structural_with_update(
+                        family, key, rec['base_bytes'], structural, output, owner)
+                    bus.put_member(family, key, merged, allow_replace=True, owner=owner,
+                                   mode='STRUCTURAL_CODEC', based_on_update=True)
+                elif current is not None:
+                    bus.payload[family].pop(key, None)
+                    bus.byte_ranges.pop((family, key), None)
+                    bus.layer_meta.pop((family, key), None)
+                updated_meta = frostconfig.compose_with_update(bus, family, key, rec, output)
+                if updated_meta is not None and tag in config_members_info:
+                    config_members_info[tag].update(updated_meta)
+                continue
+
+
+            if tag in config_members_info:
+                raise session_composer.ModConflictError('member', tag, 'frost162', 'frostconfig')
+
+            if current is not None and current!=output and family=='templates' and key==0xfdf27723:
+                if session_composer.is_extended_catalog(current):
+                    import frostmesh
+                    additions, kinds = session_composer.extract_catalog_additions(current)
+                    output = frostmesh.catalog(output, additions, kinds, windows=True)
+                else:
+                    output = merge_catalog(current,output)
+                bus.put_member(family, key, output, allow_replace=True, owner='frost162', mode='CATALOG_MERGE', based_on_update=True)
+                continue
             elif current is not None and current!=output:
+                if 'STRUCTURAL_CODEC' in meta_top.get('modes', ()) and rec and 'base_bytes' in rec:
+                    owner = meta_top.get('owner', 'session')
+                    import frostconfig
+                    merged = frostconfig.merge_structural_with_update(
+                        family, key, rec['base_bytes'], current, output, owner)
+                    bus.put_member(family, key, merged, allow_replace=True, owner=owner,
+                                   mode='STRUCTURAL_CODEC', based_on_update=True)
+                    continue
                 conflicts.append(f'{family}/{key:08x}')
-            dest[key] = output
+            bus.put_member(family, key, output, allow_replace=True, owner='frost162', mode='FULL_REPLACE', based_on_update=True)
+    payload = bus.payload
     if building:
         import frostbuilding
         require(not conflicts,'BUILDING_UPDATE_CONFLICT')
@@ -302,7 +391,7 @@ def compose(layer, compiled):
     if info.get('types'):
         import frostbuilding
         require(not conflicts,'TYPES_UPDATE_CONFLICT')
-        payload=frostbuilding.register_types(payload,info['types'])
+        payload=frostbuilding.register_types(payload,info['types'],composer=bus)
         info['buildingApplied']=True
     info['updates'] = report
     info['updatePriority'] = conflicts

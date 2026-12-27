@@ -114,22 +114,67 @@ extension TerrainRenderer {
 
 enum TerrainPatch {
   static let limit = 48*1024*1024
-  static func encode(_ folder: URL, _ map: MapFile, _ strokes: [BrushStroke]) throws -> Data {
+  // Use the FrostMapEditor patch as an immutable base for new strokes.
+  static func restore(_ patch: Data?, _ dir: URL, _ p: TerrainProfile) throws -> [String:Data] {
+    guard let patch else {return [:]}
+    let bad = Problem("El relieve importado no coincide con la escena original.")
+    guard patch.count <= limit, patch.count > 78, patch.starts(with:Data(("FTER01"+p.id+p.sha).utf8)) else {throw bad}
+    var at=78, result=[String:Data]()
+    func read(_ count:Int) throws -> Data {
+      guard count <= patch.count-at else {throw bad}
+      defer {at+=count}
+      return patch.subdata(in:at..<at+count)
+    }
+    func int() throws -> Int {
+      let raw=try read(4)
+      return raw.withUnsafeBytes {Int(UInt32(littleEndian:$0.loadUnaligned(as:UInt32.self)))}
+    }
+    while at < patch.count {
+      let tag=String(decoding:try read(1),as:UTF8.self)
+      guard let name=["H":"height","L":"layers","U":"upper"][tag],
+            result[name]==nil, tag != "U" || p.upper else {throw bad}
+      let height=tag=="H", width=height ? 2 : 4
+      var bytes=try Data(contentsOf:dir.appendingPathComponent(name+".bin"))
+      guard bytes.count == (height ? 33554432 : 16777216), try read(64)==Data(digest(bytes).utf8) else {throw bad}
+      let expected=try read(64), count=try int()
+      guard (1...1_000_000).contains(count) else {throw bad}
+      var end=0
+      for _ in 0..<count {
+        let start=try int(), n=try int()
+        guard n>0, start>=end, start+n<=bytes.count/width else {throw bad}
+        end=start+n
+        let payload=try read(height ? 2*n : 1)
+        if height {
+          guard payload.withUnsafeBytes({ $0.bindMemory(to:UInt16.self).allSatisfy{ ($0 & 0x7fff) <= 0x3c00 } }) else {throw bad}
+          bytes.replaceSubrange(start*width..<end*width,with:payload)
+        } else {
+          guard payload[0] < (p.upper ? 16 : 9) else {throw bad}
+          bytes.replaceSubrange(start*width..<end*width,with:Data(repeating:payload[0],count:4*n))
+        }
+      }
+      guard expected==Data(digest(bytes).utf8) else {throw bad}
+      result[name]=bytes
+    }
+    return result
+  }
+
+  static func encode(_ folder: URL, _ map: MapFile, _ strokes: [BrushStroke], initial:Data? = nil) throws -> Data {
     let dir = folder.appendingPathComponent(map.scene=="0d8ed6c5" ? "Terrain" : "Terrain/"+map.scene)
     let p = try JSONDecoder().decode(TerrainProfile.self, from: Data(contentsOf: dir.appendingPathComponent("terrain.json")))
     guard p.id == map.scene, p.sha == map.sha, p.model.count == 16, (1...32).contains(p.model[0]),
       (1...64).contains(p.model[5]), (1...32).contains(p.displacement),
       abs(p.model[12]) <= 10000, abs(p.model[14]) <= 10000
     else { throw Problem("La caché de terreno no corresponde a esta escena.") }
+    let imported = try restore(initial,dir,p)
     var output = Data(("FTER01"+p.id+p.sha).utf8)
     for (name,tag) in [("height","H"),("layers","L"),("upper","U")] {
       if tag == "U" && !p.upper { continue }
       let height = tag=="H", size = height ? 4096 : 2048
       let selected = strokes.filter { !$0.mask && ($0.tool != .paint) == height }
-      if selected.isEmpty { continue }
+      if selected.isEmpty && imported[name] == nil { continue }
       let base = try Data(contentsOf: dir.appendingPathComponent(name+".bin"))
       guard base.count == size*size*(height ? 2 : 4) else { throw Problem("Textura de terreno incompleta.") }
-      var edited = base
+      var edited = imported[name] ?? base
       for b in selected {
         if !height && !p.upper && b.material >= 9 {
           throw Problem("Los mapas de invierno exportan materiales del 1 al 9. Retira los trazos con capas del 10 al 16 o desactiva la exportación de terreno.")

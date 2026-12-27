@@ -307,12 +307,12 @@ struct TestCity {
         let hours=profile.phases?[key] ?? plan.phase.flatMap{$0>0 ? $0:nil} ?? costs["hours"] ?? 0
         var price=[String:Int]()
         for (k,v) in costs where k != "hours" {
-            guard profile.capacity[k] != nil, v.isFinite, (0...16777215).contains(v), v==v.rounded()
+            guard profile.capacity[k] != nil, v.isFinite, (0...Double(Int32.max)).contains(v), v==v.rounded()
                 else {throw Problem("Coste no válido · "+item(k))}
             if v>0 {price[k]=Int(v)}
         }
         if !existing {
-            guard (0.0...16777215.0).contains(hours),hours>0 else {throw Problem("Duración sin contrato para esta obra.")}
+            guard (0.0...Double(Int32.max)).contains(hours),hours>0 else {throw Problem("Duración sin contrato para esta obra.")}
             guard !profile.locks.contains(key) else {throw Problem("Bloqueado por el escenario.")}
             if let reason=unmet(plan.gates) {throw Problem(reason)}
             for tech in requirements ?? [] where !known.contains(tech) {

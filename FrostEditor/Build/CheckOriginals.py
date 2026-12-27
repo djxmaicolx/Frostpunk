@@ -2,7 +2,7 @@
 import os,sys,hashlib,subprocess,csv,json,sqlite3,tempfile,zipfile,collections
 from pathlib import Path
 src=Path(__file__).resolve().parents[1]
-corpus=src.parents[2]/'FrostLibrary/Corpus'
+corpus=Path(os.environ['FROST_MATRIX_OUTPUT'])
 code=Path(os.environ['FROSTEDITOR_CODE'])
 data=Path(os.environ['FROSTEDITOR_RESOURCES'])
 app=Path(os.environ['FROSTPUNK_APP'])
@@ -231,16 +231,16 @@ native=[['receta','selecciones candidatas','pestañas','botones declarados','sig
 for name,route in sorted(routes.items()):
     tabs=route['widgets']
     native.append([name,len(owners[name]),' | '.join(k for k in tabs if k!='header'),sum(w['kind']=='Button' for nodes in tabs.values() for w in nodes),'Resolver selector y comprobar disposición y acciones' if not owners[name] else 'Contrastar controlador y acciones por variante'])
-db=sqlite3.connect((corpus/'F1/FrostKnowledge.sqlite').as_uri()+'?mode=ro&immutable=1',uri=True)
+db=sqlite3.connect((Path(os.environ['FROST_REFERENCE_DB']).resolve()).as_uri()+'?mode=ro&immutable=1',uri=True)
 assets=[['paquete','id','ruta','sha256 F1','propietarios directos en índice','paso']]
-for pack,idx,dat in db.execute('select * from package'):
+for pack,idx,dat in db.execute('select * from core_package'):
     path=app/'Contents/Resources'/(pack+'.idx')
     assert digest(path)==idx,pack
-for pack,id,name,sha in db.execute('select pack,id,name,sha from resource order by pack,id'):
+for pack,id,name,sha in db.execute('select pack,id,name,sha from core_resource order by pack,id'):
     owners=by_file[pack,id]
     assets.append([pack,id,name,sha,len(owners),'Ver miembro en matriz' if owners else 'Resolver uso indirecto o aplicabilidad'])
 assert len(assets)==30845
-for path,sha in db.execute('select path,sha from loose order by path'):
+for path,sha in db.execute('select path,sha from core_loose order by path'):
     assets.append(['loose','',path,sha,'','Archivo suelto F1 · comprobar uso'])
 # Evitar sobrescribir las tres matrices por operación con el desglose de F1 y widgets.
 save('-desglose',records)

@@ -11,9 +11,9 @@ import zipfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PACKAGES = {
-    "FrostFramework-0.6-b12-macOS.zip": ("FrostFramework/Tools/Package.json", "FrostFramework/"),
+    "FrostFramework-0.6-macOS.zip": ("FrostFramework/Tools/Package.json", "FrostFramework/"),
     "FrostFramework-0.6-b12-Windows.zip": ("FrostFramework/Package.json", ""),
-    "FrostEditor-0.39.0-macOS.zip": ("FrostEditor-0.39.0.app/Contents/Info.plist", "FrostEditor-0.39.0.app/Contents/"),
+    "FrostEditor-0.40.0-macOS.zip": ("FrostEditor-0.40.0.app/Contents/Info.plist", "FrostEditor-0.40.0.app/Contents/"),
     "FrostEditor-0.39.0-Windows.zip": ("FrostEditor/Package.json", "FrostEditor/"),
     "FrostMapEditor-0.4.0-macOS-Installer.zip": (
         "FrostMapEditor-0.4.0-macOS-Installer/Installer.json",
@@ -28,6 +28,22 @@ PACKAGES = {
 sys.path[:0] = [str(HERE / "Developer/AppEntry"), str(ROOT / "sdk")]
 import gameplay_resources as gameplay
 import export as sdk
+import pack_example
+from Behaviors.build import runtime_bundle
+
+
+# The Mac download supplies generated profiles, manifests and native build products.
+APP = "Developer/AppEntry/"
+PACKAGED_ONLY = {
+    "Console/Manifest.json", "Console/Support/L3b/Bundle.json",
+    "Developer/AutoDevConsole/BackendReference.json", "Developer/AutoDevConsole/Manifest.json",
+    "Tools/Package.json",
+} | {APP + name for name in (
+    "EndlessProfile.json", "FrostAppEntry", "GameplayAccelerated.json", "GameplayExtended.json",
+    "GameplayProfile.json", "GameplayRange.json", "GameplayResearch.json", "Manifest.json",
+    "MapDocuments.zip", "MapProfile.json", "Native/Behaviors.a", "RegisterApp",
+    "TerrainProfile.json", "TreeProfile.json",
+)}
 
 
 def require(condition, label):
@@ -63,12 +79,43 @@ def check_preset(archive, prefix):
     require(owners == ["tent_test"] and field[2:] == (10, 5), "tent price")
 
 
+def check_mac_framework(archive, members, prefix, manifest):
+    source_names = {key[len(prefix):] for key in members}
+    require(PACKAGED_ONLY <= source_names, "Mac profiles and binaries")
+    for name in source_names - PACKAGED_ONLY:
+        source = HERE / name
+        key = prefix + name
+        require(source.is_file() and not source.is_symlink() and source.read_bytes() == archive.read(key)
+                and (source.stat().st_mode & 0o111) == (archive.getinfo(key).external_attr >> 16 & 0o111), name)
+    require(runtime_bundle("mac") in archive.read(prefix + APP + "Native/Behaviors.a"), "Mac behavior VM")
+    installer = HERE / "Mods/FrostMapEditor/install.py"
+    require(f'FRAMEWORK_SHA = "{digest(archive.read(manifest))}"' in installer.read_text(),
+            "Mac map installer targets the published framework")
+    check_preset(archive, prefix)
+
+
+def check_mac_editor(archive, prefix):
+    resources = prefix + "Resources/"
+    for line in (ROOT / "FrostEditor/Build/AuditedSources.sha256").read_text().splitlines():
+        checksum, name = line.split("  ", 1)
+        require(digest(archive.read(prefix + name)) == checksum, name)
+    modules = ["sdk/export.py"] + ["FrostFramework/" + APP + name for name in
+                                    ("integration.py", "gameplay_resources.py", "session_composer.py")]
+    for name in modules:
+        require(archive.read(resources + "BlocksSDK/" + name) == (ROOT / name).read_bytes(), name)
+    catalog = ROOT / "FrostEditor/packages/frost-blocks-core"
+    for template in [catalog / "catalog.json", *catalog.glob("ff_*.json")]:
+        require(archive.read(resources + "BlocksSDK/Catalog/" + template.name) == template.read_bytes(),
+                template.name)
+    require(len(json.loads(archive.read(resources + "Systems.json"))) == 149, "editor systems")
+
+
 def check_package(path, manifest, prefix):
     with zipfile.ZipFile(path) as archive:
         members = inventory(archive)
         if manifest.endswith("Info.plist"):
             info = plistlib.loads(archive.read(manifest))
-            require(info["CFBundleShortVersionString"] == "0.39.0" and info["CFBundleVersion"] == "60"
+            require(info["CFBundleShortVersionString"] == "0.40.0" and info["CFBundleVersion"] == "72"
                     and info["CFBundleExecutable"] == "FrostEditor", path.name)
             require(all(name.startswith(prefix) for name in members), "Mac editor bundle")
             for name in ("MacOS/FrostEditor", "MacOS/Thumbnails", "Resources/BehaviorLab"):
@@ -76,6 +123,7 @@ def check_package(path, manifest, prefix):
                 require(archive.read(key).startswith(bytes.fromhex("cffaedfe"))
                         and archive.getinfo(key).external_attr >> 16 & 0o111, key)
             require(prefix + "_CodeSignature/CodeResources" in members, "Mac editor signature inventory")
+            check_mac_editor(archive, prefix)
             return
 
         info = json.loads(archive.read(manifest))
@@ -107,13 +155,17 @@ def check_package(path, manifest, prefix):
                     require(digest(data) == record["sha256"] and len(data) == record["bytes"]
                             and archive.getinfo(key).external_attr >> 16 & 0o777 == record["mode"], key)
             if path.name.startswith("FrostFramework-"):
-                require((info["release"], info["build"]) == ("0.6", 12), path.name)
+                is_mac = path.name.endswith("-macOS.zip")
+                require((info["release"], info["build"]) == ("0.6", 14 if is_mac else 12), path.name)
                 require(not any("/Repository/" in key for key in members), "local startup files")
-            if path.name.endswith("b12-macOS.zip"):
-                for name in ("loader.lua", "Core/Content.lua", "Developer/AppEntry/gameplay_resources.py",
-                             "Developer/AppEntry/frostmaps.py", "Tools/update.py"):
-                    require(archive.read(prefix + name) == (HERE / name).read_bytes(), name)
-                check_preset(archive, prefix)
+                if is_mac:
+                    check_mac_framework(archive, members, prefix, manifest)
+                else:
+                    require(runtime_bundle("plugin") in archive.read("FrostFramework/Runtime/Behaviors.dll"),
+                            "Windows behavior VM")
+            elif path.name.startswith("FrostEditor-"):
+                require(runtime_bundle("windows") in archive.read("FrostEditor/Runtime/BehaviorLab.exe"),
+                        "Windows editor behavior VM")
             return
 
         ident = prefix.rstrip("/")
@@ -149,7 +201,10 @@ def main():
         path = directory / name
         require(digest(path.read_bytes()) == sums[name], name)
         check_package(path, manifest, prefix)
-    print(f"Verified {len(PACKAGES)} downloads, package manifests, source checks, and the tent preset.")
+    for example in pack_example.EXAMPLES:
+        pack_example.build(example, check_source=True)
+    print(f"Verified {len(PACKAGES)} downloads, source files, manifests, the tent preset "
+          f"and {len(pack_example.EXAMPLES)} example bundles.")
 
 
 if __name__ == "__main__":

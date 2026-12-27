@@ -3,11 +3,59 @@ import AppKit
 import simd
 
 struct Mesh: Decodable {
-  let v, f: Data
+  struct Material:Decodable {
+    let first,count:Int
+    let texture:String?
+    init(from decoder:Decoder)throws {
+      var c=try decoder.unkeyedContainer()
+      first=try c.decode(Int.self)
+      count=try c.decode(Int.self)
+      texture=try c.decodeIfPresent(String.self)
+    }
+  }
+  let v, f, uv: Data
+  let parts:[Material]
   let o: [Float]
   let u: Float
 }
-struct Atlas: Decodable { let meshes: [String: Mesh] }
+struct Atlas: Decodable { let meshes: [String: Mesh], textures:[String:Data] }
+
+// Keep silhouettes and section colors intact while limiting memory use during batch generation.
+final class Swatch {
+  static let cache=NSCache<NSString,Swatch>()
+  let width,height:Int
+  var rgba:[UInt8]
+  init?(_ data:Data) {
+    guard let source=CGImageSourceCreateWithData(data as CFData,nil),
+          let image=CGImageSourceCreateImageAtIndex(source,0,nil) else {return nil}
+    width=min(512,image.width)
+    height=min(512,image.height)
+    rgba=Array(repeating:0,count:width*height*4)
+    let w=width,h=height
+    let drawn=rgba.withUnsafeMutableBytes { pixels -> Bool in
+      guard let ctx=CGContext(data:pixels.baseAddress,width:w,height:h,bitsPerComponent:8,bytesPerRow:w*4,
+                              space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)
+      else {return false}
+      ctx.interpolationQuality = .high
+      ctx.draw(image,in:CGRect(x:0,y:0,width:w,height:h))
+      return true
+    }
+    if !drawn {return nil}
+  }
+  static func read(_ key:String)->Swatch? {
+    if let hit=cache.object(forKey:key as NSString) {return hit}
+    guard let raw=atlas.textures[key] ?? (try? Data(contentsOf:root.appendingPathComponent("Models/"+key+".image"))),
+          let result=Swatch(raw) else {return nil}
+    cache.setObject(result,forKey:key as NSString,cost:result.rgba.count)
+    return result
+  }
+  func sample(_ uv:SIMD2<Float>)->SIMD4<UInt8> {
+    let x=min(width-1,Int((uv.x-floor(uv.x))*Float(width)))
+    let y=min(height-1,Int((uv.y-floor(uv.y))*Float(height)))
+    let i=(x+y*width)*4
+    return SIMD4(rgba[i],rgba[i+1],rgba[i+2],rgba[i+3])
+  }
+}
 struct Part: Decodable {
   let key: String, m: [Float]
   init(from decoder: Decoder) throws {
@@ -28,12 +76,15 @@ let json = try Data(contentsOf: root.appendingPathComponent("Campaigns/atlas.js"
 let atlas = try JSONDecoder().decode(Atlas.self, from: json.dropFirst(12).dropLast())
 let items = try JSONDecoder().decode(
   [Entry].self, from: Data(contentsOf: root.appendingPathComponent("Assets.json")))
-let side = 192
+Swatch.cache.totalCostLimit=96*1024*1024
+let side = 224
 var footprints = [String: [Float]]()
 var buildingBounds = [String: [Float]]()
 func render(_ a: Entry, boundsOnly: Bool = false) throws {
   var vertices = [V]()
   var triangles = [Int]()
+  var uv=[SIMD2<Float>]()
+  var materials=[(end:Int,image:Swatch?)]()
   var low = V(repeating: 1e6)
   var high = -low
   for part in a.parts {
@@ -47,6 +98,16 @@ func render(_ a: Entry, boundsOnly: Bool = false) throws {
     }
     let m = part.m
     let start = vertices.count
+    if !boundsOnly {
+      for piece in mesh.parts {
+        let image=piece.texture.flatMap(Swatch.read)
+        materials.append((triangles.count+piece.first+piece.count,image))
+      }
+      mesh.uv.withUnsafeBytes { data in
+        let pairs=data.bindMemory(to:SIMD2<Float16>.self)
+        for t in pairs {uv.append(t.x.isFinite && t.y.isFinite ? SIMD2<Float>(t):.zero)}
+      }
+    }
     mesh.f.withUnsafeBytes { buf in
       triangles += buf.bindMemory(to: UInt16.self).map { start + Int($0) }
     }
@@ -85,7 +146,10 @@ func render(_ a: Entry, boundsOnly: Bool = false) throws {
     bitsPerPixel: 32)!
   let pixel = bitmap.bitmapData!
   pixel.initialize(repeating: 0, count: side * side * 4)
+  var material=0
   for f in stride(from: 0, to: triangles.count, by: 3) {
+    while material<materials.count && materials[material].end<=f { material+=1 }
+    let image=material<materials.count ? materials[material].image : nil
     let u = vertices[triangles[f]]
     let v = vertices[triangles[f + 1]]
     let w = vertices[triangles[f + 2]]
@@ -103,8 +167,16 @@ func render(_ a: Entry, boundsOnly: Bool = false) throws {
         let depth = u.z + l * b.z + r * c.z
         let k = y * side + x
         if l < 0 || r < 0 || l + r > 1 || depth <= z[k] { continue }
+        var color=tint*tone
+        if let image {
+          let st=uv[triangles[f]]*(1-l-r) + uv[triangles[f+1]]*l + uv[triangles[f+2]]*r
+          let texel=image.sample(st)
+          if texel.w<92 {continue}
+          let albedo=V(Float(texel.x),Float(texel.y),Float(texel.z))
+          color=albedo*(0.48+tone*0.72)+V(12,16,19)
+        }
         z[k] = depth
-        for j in 0..<3 { pixel[4 * k + j] = UInt8(min(255, tint[j] * tone)) }
+        for j in 0..<3 { pixel[4 * k + j] = UInt8(min(255,color[j])) }
         pixel[4 * k + 3] = 255
       }
     }

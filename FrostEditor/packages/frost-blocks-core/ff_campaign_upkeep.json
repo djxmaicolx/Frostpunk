@@ -1,0 +1,18 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_campaign_upkeep",
+  "operation": "campaign_upkeep",
+  "category": "Campaña",
+  "messageEs": "Generador apagado · coste %1",
+  "inputs": [
+    {
+      "name": "VALUE",
+      "type": "Number",
+      "default": 0,
+      "shadowBlock": "ff_number"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

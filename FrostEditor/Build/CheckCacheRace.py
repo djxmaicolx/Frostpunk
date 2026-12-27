@@ -19,11 +19,11 @@ def check():
     env=dict(PATH='/usr/bin:/bin',HOME=str(Path.home()),LANG='en_US.UTF-8')
     if old:
         expected=subprocess.check_output(['/usr/bin/python3','-IB',code/'prepare.py','--cache-path'],env=env,text=True)
-        assert not source.parent.exists() and source==Path(expected.strip()).resolve()/'Resources'
+        assert not source.parent.exists() and source==Path(expected.strip()).resolve()/'Editor'
     with tempfile.TemporaryDirectory(prefix='FrostEditor-recovery-') as tmp:
         cache=Path(tmp)/'FrostEditor Cache'
         root=cache/source.parent.name
-        target=root/'Resources'
+        target=root/'Editor'
         target.mkdir(parents=True)
         project=cache/'Proyectos/Reserva.frostmod/Manifest.json'
         project.parent.mkdir(parents=True)

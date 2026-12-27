@@ -1,4 +1,4 @@
-"""Control de procedencia del paquete. Las únicas tablas admitidas son esquemas y huellas."""
+"""Check bundle provenance against the reviewed program and data inventory."""
 import hashlib
 import json
 from pathlib import Path
@@ -11,11 +11,11 @@ SCHEMAS={
     'Readers/BuildingLayout.json':'b72cf800b8796760571fdded857bc9574b8f4eb9ba00342bd9f83f1c971dbdc8',
     'Readers/ConfigLayout.json':'733079cccaa67b378180e8a674cc4a37d4dbdba3585c1722ae53cb8783aed9f7'
 }
-PINS={'Bank','BehaviorContract','BehaviorB8','BehaviorB5','BehaviorB4','BehaviorB2','BehaviorLegacy'}
+PINS={'FrameworkPins','Bank','BehaviorContract','BehaviorB8','BehaviorB5','BehaviorB4','BehaviorB2','BehaviorLegacy'}
 PROGRAMS={'MacOS/FrostEditor','MacOS/Thumbnails','Resources/BehaviorLab','Resources/BehaviorCity.dylib'}
 SOURCES={'.py','.js','.css','.html'}
 def verified_sources():
-    # Lista revisada en desarrollo. La compilación nunca la actualiza.
+    # The build must never update its own allowlist.
     rows=Path(__file__).with_name('AuditedSources.sha256').read_text().splitlines()
     return {name:sha for sha,name in (r.split('  ',1) for r in rows)}
 
@@ -26,24 +26,26 @@ def audit(app):
     own={}
     for path in contents.rglob('*'):
         key=path.relative_to(contents).as_posix()
-        if path.is_symlink():raise ValueError('Enlace en el paquete · '+key)
+        if path.is_symlink():raise ValueError('Unexpected link in bundle · '+key)
         if path.is_dir():continue
         raw=path.read_bytes()
         seen.add(key)
         def check(ok):
-            if not ok:raise ValueError('Contenido sin procedencia permitida · '+key)
+            if not ok:raise ValueError('Unapproved bundle member · '+key)
         check(not any(p in raw for p in (b'/Volumes/',b'FrostLibrary/',str(Path.home()).encode())))
         check(not zipfile.is_zipfile(path))
         if key in PROGRAMS:
             check(raw[:4]==bytes.fromhex('cffaedfe'))
             continue
         if key in ('Info.plist','_CodeSignature/CodeResources'):continue
-        if key in ('Resources/LICENSE-Lua.txt','Resources/FrostEditor.icns'):
+        if key in ('Resources/LICENSE-Lua.txt','Resources/FrostEditor.icns','Resources/UIEnglish.plist','Resources/Authoring.plist'):
             check(hashlib.sha256(raw).hexdigest()==expected.get(key))
             continue
         check(key.startswith('Resources/'))
         name=key[len('Resources/'):]
-        if path.parent==contents/'Resources/Creator':
+        if name.startswith('BlocksSDK/') or name=='Systems.json':
+            check(hashlib.sha256(raw).hexdigest()==expected.get(key))
+        elif path.parent==contents/'Resources/Creator':
             own[path.name]=raw
         elif name in SCHEMAS:
             check(hashlib.sha256(raw).hexdigest()==SCHEMAS[name])
@@ -59,8 +61,8 @@ def audit(app):
             check(hashlib.sha256(raw).hexdigest()==expected.get(key))
     profile=b''.join(k.encode()+b'\0'+hashlib.sha256(v).digest() for k,v in sorted(own.items()))
     if len(own)!=36 or hashlib.sha256(profile).hexdigest()!='6db25be2115e4cb24c84d037ca00e2fdcad7f7e90e1e53fa7cd4b65c34d2e332':
-        raise ValueError('Los vértices, colores o curvas de autor no coinciden con la fuente revisada.')
+        raise ValueError('Creator geometry, colors or tracks differ from their reviewed source.')
     required=PROGRAMS|set(expected)|{'Resources/'+name for name in SCHEMAS}|{'Resources/'+name+'.json' for name in PINS}
-    if not required<=seen:raise ValueError('Faltan archivos revisados · '+str(sorted(required-seen)))
-    print('Paquete ·',len(seen),'miembros · esquemas y huellas comprobados')
+    if not required<=seen:raise ValueError('Missing reviewed files · '+str(sorted(required-seen)))
+    print('Bundle ·',len(seen),'members · verified schemas and digests')
 if __name__=='__main__':audit(Path(sys.argv[1]))

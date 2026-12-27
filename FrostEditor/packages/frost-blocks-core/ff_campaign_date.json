@@ -1,0 +1,28 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_campaign_date",
+  "operation": "campaign_date",
+  "category": "Campaña",
+  "messageEs": "%1 de %2 = %3",
+  "inputs": [
+    {
+      "name": "UNIT",
+      "type": "Choice",
+      "default": "day"
+    },
+    {
+      "name": "EPISODE",
+      "type": "Choice",
+      "default": ""
+    },
+    {
+      "name": "VALUE",
+      "type": "Number",
+      "default": 3,
+      "shadowBlock": "ff_number"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

@@ -16,14 +16,14 @@ struct CitizenHeader:View {
         VStack(spacing:12) {
             SelectorArt.caption("CIUDADANO",13)
             if session.editingName {
-                TextField("Nombre en la vista previa",text:$session.draftName)
+                TextField(tr("Nombre en la vista previa"),text:$session.draftName)
                     .focused($focused).textFieldStyle(.roundedBorder)
                     .onSubmit{session.finishName(true)}
                     .onExitCommand{session.finishName(false)}
                     .onAppear{focused=true}
                 HStack {
-                    Button("Cancelar"){session.finishName(false)}.trialTarget("Cancelar nombre")
-                    Button("Confirmar"){session.finishName(true)}.trialTarget("Confirmar nombre")
+                    Button(tr("Cancelar")){session.finishName(false)}.trialTarget("Cancelar nombre")
+                    Button(tr("Confirmar")){session.finishName(true)}.trialTarget("Confirmar nombre")
                         .disabled(session.draftName.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 }.buttonStyle(.bordered)
             } else {
@@ -33,12 +33,12 @@ struct CitizenHeader:View {
                 } label:{
                     HStack { SelectorArt.caption(name,15);Image(systemName:"pencil") }
                         .frame(width:290,height:35).background(SelectorArt.bar(294,35)).contentShape(Rectangle())
-                }.disabled(!canRename).trialTarget("Editar nombre").help("Editar nombre en la vista previa")
+                }.disabled(!canRename).trialTarget("Editar nombre").help(tr("Editar nombre en la vista previa"))
                 if !session.previewName.isEmpty {
-                    Button("Restaurar nombre"){session.previewName=""}.trialTarget("Restaurar nombre")
+                    Button(tr("Restaurar nombre")){session.previewName=""}.trialTarget("Restaurar nombre")
                 }
             }
-            Text("El nombre se conserva solo en la vista previa.").font(.caption).foregroundStyle(dim)
+            Text(tr("El nombre se conserva solo en la vista previa.")).font(.caption).foregroundStyle(dim)
         }.padding(.horizontal,10)
     }
 }
@@ -52,20 +52,20 @@ struct CitizenDetails:View {
         let uses=Set(edges.filter{$0[0]=="Uso en plantilla"}.map{$0[1]}).sorted()
         ScrollView {
             VStack(alignment:.leading,spacing:9) {
-                Text("Plantilla").bold()
-                Text(source.template).textSelection(.enabled)
+                Text(tr("Plantilla")).bold()
+                Text(tr(source.template)).textSelection(.enabled)
                 if !appearances.isEmpty {
-                    Text("Apariencia declarada").bold()
+                    Text(tr("Apariencia declarada")).bold()
                     ForEach(appearances.indices,id:\.self) {i in
-                        Text(appearances[i][1]+" · "+(OriginalRecord.index[appearances[i][2]]?.name ?? appearances[i][2]))
+                        Text(tr(appearances[i][1]+" · "+(OriginalRecord.index[appearances[i][2]]?.name ?? appearances[i][2])))
                     }
                 }
                 if !uses.isEmpty {
-                    Text("Referencias").bold()
-                    ForEach(uses,id:\.self) { value in Text(value) }
+                    Text(tr("Referencias")).bold()
+                    ForEach(uses,id:\.self) { value in Text(tr(value)) }
                 }
                 Divider()
-                Text("Salud, vivienda, empleo y familia requieren una persona concreta de la ciudad.")
+                Text(tr("Salud, vivienda, empleo y familia requieren una persona concreta de la ciudad."))
                     .foregroundStyle(dim)
             }.font(.callout).padding(12).frame(width:303,alignment:.leading)
         }
@@ -90,14 +90,14 @@ struct CitizenSelection:View {
             SelectorArt.frame(6,SelectorArt.edge)
             VStack(spacing:10) {
                 SelectorArt.caption(header ?? "Lista de ciudadanos",16)
-                Text("Selección de plantillas · "+String(ids.count)).foregroundStyle(ice)
+                Text(tr("Selección de plantillas · "+String(ids.count))).foregroundStyle(ice)
                 ScrollView {
                     VStack(spacing:5) {
                         ForEach(ids.sorted(),id:\.self) {id in
                             let name=OriginalRecord.index[id]?.name ?? id
                             Button {select(id)} label:{
                                 HStack {
-                                    Text(name).lineLimit(1)
+                                    Text(tr(name)).lineLimit(1)
                                     Spacer()
                                     Image(systemName:"arrow.right")
                                 }.padding(.horizontal,12).frame(width:286,height:34)

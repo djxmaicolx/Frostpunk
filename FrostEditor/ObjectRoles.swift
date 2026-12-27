@@ -34,75 +34,75 @@ struct RoleEditor: View {
     }
     @ViewBuilder private var choices: some View {
         let kind = object.role?.kind
-        Picker("Función",selection:Binding(get:{object.role?.kind},set:select)) {
-            Text("Original").tag(ObjectRole.Kind?.none)
+        Picker(tr("Función"),selection:Binding(get:{object.role?.kind},set:select)) {
+            Text(tr("Original")).tag(ObjectRole.Kind?.none)
             ForEach(ObjectRole.Kind.allCases,id:\.self) { k in
-                Label(k == .generator ? "Sustituir generador central" : k.rawValue,systemImage:k.icon).tag(Optional(k))
+                Label(tr(k == .generator ? "Sustituir generador central" : k.rawValue),systemImage:k.icon).tag(Optional(k))
             }
         }
         if kind == .resource || kind == .housing || kind == .building {
             let ids = kind == .resource ? initialStock.keys.sorted() : kind == .housing ? ObjectRole.homes : buildings
-            Picker(kind == .resource ? "Material" : "Plantilla",selection:Binding(
+            Picker(tr(kind == .resource ? "Material" : "Plantilla"),selection:Binding(
                 get:{ object.role?.template ?? "" },set:{ assign(kind,$0) })) {
                 ForEach(ids,id:\.self) { id in
                     let local = kind == .resource ? !ObjectRole.gatherable.contains(id) : kind == .building && ObjectRole.plots[id] == nil
-                    Text((initialStock[id] ?? s.items[id]?.name ?? id) + (local ? " · solo diseño" : "")).tag(id)
+                    Text(tr((initialStock[id] ?? s.items[id]?.name ?? id) + (local ? " · solo diseño" : ""))).tag(id)
                 }
             }
         }
     }
     @ViewBuilder private var building: some View {
         if let id = object.buildingID, let item = s.items[id] {
-            Text(item.name + (ObjectRole.homes.contains(id) ? " · 10 plazas" : "")).bold()
+            Text(tr(item.name + (ObjectRole.homes.contains(id) ? " · 10 plazas" : ""))).bold()
             ForEach(item.fields.indices,id:\.self) { i in
                 let field = item.fields[i]
                 if field.group == "construction" {
                     let delta = s.project.mods.values.compactMap { $0.changes[field.key(id)] }.first
-                    HStack { Text(field.title); Spacer(); Text(number(delta?.after ?? field.base)) }
+                    HStack { Text(tr(field.title)); Spacer(); Text(tr(number(delta?.after ?? field.base))) }
                 }
             }
             if item.visible {
-                Button("Ver plantilla de edificio") { s.selectItem(id) }.disabled(original != object)
-                    .help("Los cambios en Edificios y recetas afectan a toda la plantilla.")
+                Button(tr("Ver plantilla de edificio")) { s.selectItem(id) }.disabled(original != object)
+                    .help(tr("Los cambios en Edificios afectan a toda la plantilla."))
             }
             if object.lot(s.engine.construction.lots) == nil {
-                Text("Posición libre. Esta plantilla no tiene sector verificado.").foregroundStyle(dim)
+                Text(tr("Posición libre. Esta plantilla no tiene sector verificado.")).foregroundStyle(dim)
             }
         }
     }
     var body: some View {
         VStack(alignment:.leading,spacing:7) {
-            Text("FUNCIÓN EN EL MAPA").captionStyle()
+            Text(tr("FUNCIÓN EN EL MAPA")).captionStyle()
             choices
             if object.role?.kind == .generator || object.buildingID == BuildingType.hub {
-                Text("Emisor de calor adicional · sobre una calle, con la central encendida. Cada unidad tiene su horario y consumo.").foregroundStyle(ice)
-                Button("Crear emisor y desactivar instancia") { s.createEmitter(from:object) }
-                    .disabled(original != object || s.extra.definitions.count >= 16 || s.extra.locked.contains(object.id))
-                Text(s.binaries[object.asset] == nil ? "Usa el modelo de Caldera de vapor." : "Conserva el modelo importado. Se construye en partida.").font(.caption)
+                Text(tr("Emisor de calor adicional · sobre una calle, con la central encendida. Cada unidad tiene su horario y consumo.")).foregroundStyle(ice)
+                Button(tr("Crear emisor y desactivar instancia")) { s.createEmitter(from:object) }
+                    .disabled(original != object || s.extra.locked.contains(object.id))
+                Text(tr(s.binaries[object.asset] == nil ? "Usa el modelo de Caldera de vapor." : "Conserva el modelo importado. Se construye en partida.")).font(.caption)
             }
             if object.role == nil {
-                Text(object.roleTitle(s.engine)+" · modelo original").foregroundStyle(ice)
+                Text(tr(object.roleTitle(s.engine)+" · modelo original")).foregroundStyle(ice)
             } else if let role = object.role {
                 switch role.kind {
                 case .housing, .building:
                     if object.lot(s.engine.construction.lots) != nil {
-                        Text(object.polar == nil ? "Aplica la función y ajusta el edificio a un sector. Comprueba el acceso por calle antes de exportar." : "Se exporta el edificio con este modelo y su sector.")
+                        Text(tr(object.polar == nil ? "Aplica la función y ajusta el edificio a un sector. Comprueba el acceso por calle antes de exportar." : "Se exporta el edificio con este modelo y su sector."))
                             .foregroundStyle(object.polar == nil ? amber : ice)
                     }
                 case .resource:
-                    Text(ObjectRole.gatherable.contains(role.template) ? "Pila recolectable con la cantidad indicada." : "Solo diseño. Este material carece de una pila compatible.")
+                    Text(tr(ObjectRole.gatherable.contains(role.template) ? "Pila recolectable con la cantidad indicada." : "Solo diseño. Este material carece de una pila compatible."))
                 case .generator:
-                    Text("Sustituye el modelo del generador estándar en el centro. Los generadores especiales quedan excluidos.")
+                    Text(tr("Sustituye el modelo del generador estándar en el centro. Los generadores especiales quedan excluidos."))
                 default:
-                    Text("Malla estática sin la función original. Para vías transitables usa Calles.")
+                    Text(tr("Malla estática sin la función original. Para vías transitables usa Calles."))
                 }
             }
             building
             if object.role?.kind == .generator {
-                Text("Centro de la malla · " + number(s.grid.distance(object.pos)) + " m")
-                Button("Situar en el centro") { object.pos = s.grid.center; object.elevation = 0 }
+                Text(tr("Centro de la malla · " + number(s.grid.distance(object.pos)) + " m"))
+                Button(tr("Situar en el centro")) { object.pos = s.grid.center; object.elevation = 0 }
                 if let anchor = s.city.landmarks.first(where: { $0.name == "Generador" }) {
-                    Button("Mover generador original aquí…") {
+                    Button(tr("Mover generador original aquí…")) {
                         if dialog("¿Mover el generador?", "Se modificará la posición inicial. El modelo asignado debe coincidir con el centro. Puedes restaurar la posición en Inicio.", "Mover") {
                             s.updateDesign { $0.anchors[anchor.id] = object.pos }
                         }
@@ -110,10 +110,10 @@ struct RoleEditor: View {
                 }
             }
             if original.role != object.role && original.polar != nil {
-                Text("Al cambiar la función se libera el sector. Si la huella cruza una calle, mueve el objeto o desactiva la comprobación de colisiones.").fixedSize(horizontal:false,vertical:true)
+                Text(tr("Al cambiar la función se libera el sector. Si la huella cruza una calle, mueve el objeto o desactiva la comprobación de colisiones.")).fixedSize(horizontal:false,vertical:true)
             }
             if original.role != object.role {
-                Button("Aplicar función y propiedades") { s.replaceObject(object) }.buttonStyle(.borderedProminent)
+                Button(tr("Aplicar función y propiedades")) { s.replaceObject(object) }.buttonStyle(.borderedProminent)
             }
         }.font(.caption).padding(10).card()
     }

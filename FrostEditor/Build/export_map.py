@@ -9,6 +9,8 @@ from mathutils.bvhtree import BVHTree
 
 def export(scene):
     deps = bpy.context.evaluated_depsgraph_get()
+    if 'Terrain' not in scene.objects or scene.objects['Terrain'].type!='MESH':
+        raise ValueError('Nombra Terrain a la malla de terreno.')
     obj = scene.objects['Terrain'].evaluated_get(deps)
     mesh = obj.data
     world = [obj.matrix_world @ v.co for v in mesh.vertices]
@@ -59,6 +61,12 @@ def export(scene):
 
 
 if __name__ == '__main__':
+    args = sys.argv[sys.argv.index('--')+1:]
+    if len(args)==2:
+        bpy.ops.wm.open_mainfile(filepath=args[1], load_ui=False, use_scripts=False)
+        for key in ('id', 'title', 'description', 'info'):
+            if key not in bpy.context.scene:
+                bpy.context.scene[key]=''
     data = export(bpy.context.scene)
-    with open(sys.argv[sys.argv.index('--')+1], 'x', encoding='utf8') as f:
+    with open(args[0], 'x', encoding='utf8') as f:
         json.dump(data, f, ensure_ascii=False, allow_nan=False)

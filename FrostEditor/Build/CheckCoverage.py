@@ -46,7 +46,7 @@ def graph_check(folder):
     with tempfile.TemporaryDirectory() as work:
         exe=Path(work)/'check'
         table=Path(work)/'links.tsv'
-        subprocess.run(['swiftc','-O','-module-cache-path','/private/tmp/frostnative-cache',
+        subprocess.run(['swiftc','-O','-module-cache-path',Path(work)/'swift-cache',
                         SRC/'OriginalRecord.swift',SRC/'Build/ChecksGraph.swift','-o',exe],check=True)
         subprocess.run([exe,folder,table],check=True)
         with table.open() as stream:

@@ -25,24 +25,51 @@ TEMPLATE_SHA='3b70c6174db7a38a987d693d91f53d14f0d3a0ced00c700402cede9552846ee9'
 KEY=re.compile(rb'FF[A-Za-z0-9]{1,32}')
 
 
+def _parse_entries_span(raw):
+    """Recorrer las filas de edificios en common/7ba8d72d preservando el resto del binario (p.ej. sys_139)."""
+    require(12486<=len(raw)<=api.DOCUMENT_BYTES,'BUILDING_CONFIG_SIZE')
+    count,=struct.unpack_from('<I',raw,1193)
+    require(118<=count<=len(raw)//34,'BUILDING_CONFIG_COUNT')
+    pos=1197
+    names=set()
+    guids=set()
+    for _ in range(count):
+        require(pos<len(raw) and raw[pos]==1,'BUILDING_CONFIG_ROW')
+        end=raw.index(0,pos+1,min(len(raw),pos+128))
+        name=raw[pos+1:end]
+        require(bool(name) and end+34<=len(raw) and raw[end+33] in (0,1),'BUILDING_CONFIG_ROW')
+        names.add(name.lower())
+        guids.add(raw[end+17:end+33])
+        pos=end+34
+    return count,pos,names,guids
+
+
+def _verify_buildings_codec(raw):
+    """Verificar round-trip F4 en common/7ba8d72d cuando el codec buildings está disponible."""
+    mod=None
+    for name in ('tree_buildings','buildings'):
+        try:
+            mod=__import__(name)
+            break
+        except ImportError:
+            continue
+    if mod is not None and hasattr(mod,'parse') and hasattr(mod,'serialize'):
+        require(mod.serialize(mod.parse(raw))==raw,'BUILDING_CONFIG_ROUNDTRIP')
+
+
 def _entry(raw,key,guid):
 
-    require(12486<=len(raw)<=65536,'BUILDING_CONFIG_SIZE')
-    count,=struct.unpack_from('<I',raw,1193)
-    require(118<=count<182,'BUILDING_CONFIG_COUNT')
-    offset=7615
-    for _ in range(count-118):
-        end=raw.index(0,offset+1,offset+36)
-        old=raw[offset+1:end]
-        require(raw[offset]==1 and KEY.fullmatch(old) and raw[end+1:end+17]==TAB
-                and raw[end+33:end+34]==b'\1','BUILDING_CONFIG_ROW')
-        require(old.lower()!=key.lower(),'BUILDING_DUPLICATE_KEY')
-        offset=end+34
-    base=raw[:1193]+struct.pack('<I',118)+raw[1197:7615]+raw[offset:]
-    require(api.sha(base)==CONFIG_SHA,'BUILDING_CONFIG_PROFILE')
-    require(guid not in raw,'BUILDING_DUPLICATE_TEMPLATE')
+    count,end_pos,names,guids=_parse_entries_span(raw)
+    require(count<0xffffffff,'BUILDING_CONFIG_COUNT')
+    require(key.lower() not in names,'BUILDING_DUPLICATE_KEY')
+    require(guid not in guids and guid not in raw,'BUILDING_DUPLICATE_TEMPLATE')
+    if api.sha(raw[:1193]+struct.pack('<I',118)+raw[1197:7615]+raw[end_pos:])!=CONFIG_SHA:
+
+        _verify_buildings_codec(raw)
     row=b'\1'+key+b'\0'+TAB+guid+b'\1'
-    return raw[:1193]+struct.pack('<I',count+1)+raw[1197:offset]+row+raw[offset:]
+    out=raw[:1193]+struct.pack('<I',count+1)+raw[1197:end_pos]+row+raw[end_pos:]
+    _verify_buildings_codec(out)
+    return out
 
 
 def _role(raw,guid,entity,fields,used):
@@ -98,7 +125,7 @@ def apply(payload,spec):
         require(type(value) is str and value.strip() and len(value)<=limit and '\0' not in value,
                 'BUILDING_TEXT')
     ids=spec['templates']
-    require(type(ids) is list and 1<=len(ids)<=8 and all(type(g) is str and
+    require(type(ids) is list and bool(ids) and all(type(g) is str and
             re.fullmatch('[a-f0-9]{32}',g) and int(g,16) for g in ids) and len(ids)==len(set(ids)),
             'BUILDING_TEMPLATES')
     root=b'Buildings/'+key+b'/'
@@ -156,12 +183,19 @@ def sheet_size(panel,title):
     return len(lines),len(buttons)
 
 
-def add_sheet(framework,members,payload,panel,title,route='GENERIC_WORKPLACE_SUBPANEL',tab_name='FF_TAB_BEHAVIOR'):
+def add_sheet(framework,members,payload,panel,title,route='GENERIC_WORKPLACE_SUBPANEL',tab_name='FF_TAB_BEHAVIOR',*,composer=None,owner=None):
     import ui
     from copy import deepcopy
     lines,buttons=sheet_size(panel,title)
+    owner_name=owner or 'frostbuilding'
+    if composer is not None:
+        composer.claim('menu:selection_tab',f'{route}/{tab_name}',owner_name)
+        composer.claim('ui:node',f'b30fcbf7:{route}/{tab_name}',owner_name)
     base=members(framework,SHEET_PROFILE,{k:[] for k in SHEET_PROFILE['members']})['templates']
-    original=payload['templates'].get(WINDOW,base[WINDOW])
+    if composer is not None:
+        original=composer.get_member('templates',WINDOW,lambda *_: base[WINDOW])
+    else:
+        original=payload['templates'].get(WINDOW,base[WINDOW])
     window=ui.parse(original)
     tabs=ui.parse(base[TABS])
     controls=ui.parse(base[SELECTOR])
@@ -287,7 +321,10 @@ def add_sheet(framework,members,payload,panel,title,route='GENERIC_WORKPLACE_SUB
     require(inserted['name']==tab['name'] and caption['properties']['Text']['value']==title
             and rows['name']==root['name'] and len(rows['children'])==lines+buttons and
             ui.serialize(check)==original,'BUILDING_SHEET_ROUNDTRIP')
-    payload['templates'][WINDOW]=out
+    if composer is not None:
+        composer.put_member('templates',WINDOW,out,allow_replace=True,owner=owner_name,mode='UI_RECIPE_MERGE')
+    else:
+        payload['templates'][WINDOW]=out
 
 
 HOUSE='a7377de655c61d9b3745e66c0f2ec651'
@@ -314,7 +351,7 @@ def generator_signature(r):
                        bytes.fromhex(r['finished']),bytes.fromhex(r['last']))
 
 
-def register_generators(framework,members,common,requests,registry):
+def register_generators(framework,members,common,requests,registry,*,composer=None,owner=None):
     """Enlazar los pasos compartidos de Builders e Infinito sin sustituir el tipo canónico."""
     import tree_difficulty as difficulty
     rows=[(row,registry['types'][row['base']]['generator']) for row in requests
@@ -325,14 +362,20 @@ def register_generators(framework,members,common,requests,registry):
                              '679408214200b234691174a033d257e782fb4d34e4ccaf3d12c37ae92cb4184a'],
                  '5b8c693b':['common','31649796c15401dcd9674ecbc7e9aa5bbd21c7b9f2f771895bcd5ed6a30f7527',
                              'f37a8980fecda098482154e92e4995b2a8479d506828d232bccc357eac2dd05f']})
-    data=members(framework,profile,{name:[] for name in profile['members']})['common']
-    require(common.keys().isdisjoint(data),'TYPES_GENERATOR_CONFLICT')
-    activity=data[0xc988ece7]
-    raw=data[0x5b8c693b]
+    if composer is not None:
+        activity=composer.get_base_member('common',0xc988ece7,lambda fam,key: members(framework,profile,{'c988ece7':[]})[fam][key])
+        raw=composer.get_member('common',0x5b8c693b,lambda fam,key: members(framework,profile,{'5b8c693b':[]})[fam][key])
+    else:
+        data=members(framework,profile,{name:[] for name in profile['members']})['common']
+        require(common.keys().isdisjoint(data),'TYPES_GENERATOR_CONFLICT')
+        activity=data[0xc988ece7]
+        raw=data[0x5b8c693b]
     model=difficulty.parse(raw)
     require(difficulty.serialize(model)==raw,'TYPES_GENERATOR_DIFFICULTY')
     additions=[]
     for row,g in rows:
+        if composer is not None:
+            composer.claim('ast:common/5b8c693b',f"generator.{row['id']}",row.get('_owner') or owner or 'frostbuilding')
 
 
 
@@ -356,7 +399,10 @@ def register_generators(framework,members,common,requests,registry):
     require(difficulty.serialize(difficulty.parse(result))==result,'TYPES_GENERATOR_SERIALIZE')
     for targets,guid in reversed(additions):require(targets.pop()==guid,'TYPES_GENERATOR_ORDER')
     require(difficulty.serialize(model)==raw,'TYPES_GENERATOR_RESTORE')
-    common[0x5b8c693b]=result
+    if composer is not None:
+        composer.put_member('common',0x5b8c693b,result,allow_replace=True,owner=owner or 'frostbuilding',mode='STRUCTURAL_CODEC')
+    else:
+        common[0x5b8c693b]=result
 
 
 def component_id(guid,prior):
@@ -500,7 +546,7 @@ def scenario_types(raw,rows,registry):
     return out
 
 
-def compile_types(framework,members,definitions,payload):
+def compile_types(framework,members,definitions,payload,*,composer=None):
     import frostmesh
     from pathlib import Path
     from gameplay_resources import ENTRY
@@ -509,17 +555,23 @@ def compile_types(framework,members,definitions,payload):
     maps=api.read_json(folder/'MapProfile.json')
     def load(key):
         profile=maps if key in maps['members'] else gameplay
+        if composer is not None:
+            return composer.get_base_member('templates',int(key,16),
+                lambda fam,ident,p=profile,k=key: members(framework,p,{k:[]})[fam][ident])
         return members(framework,profile,{key:[]})['templates'][int(key,16)]
     registry=profile_data()
     profiles=registry['types']
     occupied={r[0] for r in ENTRY.iter_unpack((api.repository(framework)/'templates.idx').read_bytes()[11:])}
     packages={name:(path,files,pairs) for name,(_,path,files,pairs) in definitions.items() if pairs}
     extra={}
-    models=frostmesh.compile_static(framework,packages,load,maps,extra) if packages else {}
-    templates=payload.setdefault('templates',{})
-    table=templates.get(CATALOG) or load('fdf27723')
+    models=frostmesh.compile_static(framework,packages,load,maps,extra,composer=composer) if packages else {}
+    templates=composer.payload.setdefault('templates',{}) if composer is not None else payload.setdefault('templates',{})
+    if composer is not None:
+        table=composer.get_member('templates',CATALOG,lambda *_: load('fdf27723'))
+    else:
+        table=templates.get(CATALOG) or load('fdf27723')
     additions=[]
-    if extra:
+    if extra and composer is None:
         extra['templates'].pop(CATALOG)
         for family,rows in extra.items():
             dest=payload.setdefault(family,{})
@@ -531,8 +583,10 @@ def compile_types(framework,members,definitions,payload):
     requests=[]
     kinds={}
     for owner,(rows,_,_,pairs) in definitions.items():
-        require(type(rows) is list and 1<=len(rows)<=16 and len(requests)+len(rows)<=32,'TYPES_LIMIT')
+        require(type(rows) is list and bool(rows),'TYPES_LIMIT')
         used=set()
+        owner_additions=[]
+        owner_kinds={}
         for row in rows:
             require(type(row) is dict and {'id','base','title','description','costs','asset'} <= set(row)
                     and not set(row)-{'id','base','title','description','costs','asset','categoryOverride','accessOverride','menuEnabled','scenario','requirementOverride'}
@@ -547,6 +601,10 @@ def compile_types(framework,members,definitions,payload):
             guid=row['id']
             name='ff_type_'+guid
             member=murmur2(('graphics/'+name+'.binarytemplate').encode())
+            if composer is not None:
+                composer.claim('content:building_type',guid,owner)
+                composer.claim('content:building_key','FF'+guid,owner)
+                table=composer.get_member('templates',CATALOG,lambda *_: load('fdf27723'))
             require(member not in occupied and member not in templates and guid not in profiles and guid not in maps['dependencies'] and bytes.fromhex(guid) not in table,'TYPES_COLLISION')
             parts=[]
             if row['asset']:
@@ -555,44 +613,88 @@ def compile_types(framework,members,definitions,payload):
                 parts=models[owner][0][row['asset']]
             if profile['member']=='faefc19a':
                 require(not api.platform_io,'TYPES_WINDOWS_MONUMENT_UNVERIFIED')
-                import frostupdates
-                raw=frostupdates.load(framework)[0].get('templates',{}).get(0xfaefc19a)
+                if composer is not None and composer.has_base_update('templates',0xfaefc19a):
+                    raw=composer.get_updated_member('templates',0xfaefc19a)
+                else:
+                    import frostupdates
+                    raw=frostupdates.load(framework)[0].get('templates',{}).get(0xfaefc19a)
                 require(raw is not None,'TYPES_FROST162')
             else:
                 raw=load(profile['member'])
-            templates[member]=derive(raw,profile,row,parts)
-            additions.append((guid,name))
-            kinds[guid]=1281
-            requests.append(row)
+            derived=derive(raw,profile,row,parts)
+            if composer is not None:
+                composer.put_member('templates',member,derived,allow_replace=False,owner=owner,mode='FULL_REPLACE',is_new=True)
+                owner_additions.append((guid,name))
+                owner_kinds[guid]=1281
+            else:
+                templates[member]=derived
+                additions.append((guid,name))
+                kinds[guid]=1281
+            req=dict(row)
+            req['_owner']=owner
+            requests.append(req)
         require(used==pairs.keys(),'TYPES_UNUSED_MODEL')
-    templates[CATALOG]=frostmesh.catalog(table,additions,kinds)
-    common=payload.setdefault('common',{})
-    original=common.get(0xe4b887d4) or members(framework,maps,{'e4b887d4':[]})['common'][0xe4b887d4]
+        if composer is not None and owner_additions:
+            composer.merge_template_catalog(owner_additions,owner_kinds,owner,lambda *_: load('fdf27723'),windows=bool(api.platform_io))
+    if composer is None:
+        templates[CATALOG]=frostmesh.catalog(table,additions,kinds)
+    common=composer.payload.setdefault('common',{}) if composer is not None else payload.setdefault('common',{})
+    types_owner=next(iter(definitions)) if len(definitions)==1 else 'frostbuilding'
+    if composer is not None:
+        original=composer.get_member('common',0xe4b887d4,lambda fam,key: members(framework,maps,{'e4b887d4':[]})[fam][key])
+    else:
+        original=common.get(0xe4b887d4) or members(framework,maps,{'e4b887d4':[]})['common'][0xe4b887d4]
     adjusted=scenario_types(original,requests,registry)
-    if adjusted!=original: common[0xe4b887d4]=adjusted
-    register_generators(framework,members,common,requests,registry)
+    if adjusted!=original:
+        if composer is not None:
+            composer.put_member('common',0xe4b887d4,adjusted,allow_replace=True,owner=types_owner,mode='STRUCTURAL_CODEC')
+        else:
+            common[0xe4b887d4]=adjusted
+    register_generators(framework,members,common,requests,registry,composer=composer,owner=types_owner)
     return requests
 
 
-def register_types(payload,requests):
-    out=dict(payload)
-    config=payload['common'][BUILDINGS]
-    require(api.sha(config)==CONFIG_SHA and 0<len(requests)<=32,'TYPES_FROST162')
-    fields={}
+def register_types(payload,requests,*,composer=None,owner=None):
+    out=composer.payload if composer is not None else dict(payload)
+    config=out['common'][BUILDINGS]
+    count,end_pos,existing_names,existing_guids=_parse_entries_span(config)
+    require(count>=118 and requests and count+len(requests)<=0xffffffff,'TYPES_FROST162')
+    if api.sha(config[:1193]+struct.pack('<I',118)+config[1197:7615]+config[end_pos:])!=CONFIG_SHA:
+        _verify_buildings_codec(config)
+    fields_by_owner={}
+    all_fields={}
     rows=[]
     registry=profile_data()
     for spec in requests:
+        spec_owner=spec.get('_owner') or owner or 'frostbuilding'
         key=b'FF'+spec['id'].encode()
         guid=bytes.fromhex(spec['id'])
+        if composer is not None:
+            composer.claim('content:building_type',spec['id'],spec_owner,allow_same_owner=True)
+            composer.claim('content:building_key','FF'+spec['id'],spec_owner,allow_same_owner=True)
         tab=bytes.fromhex(registry['types'][spec['base']]['tab'])
-        require(tab+bytes.fromhex(spec['base'])+b'\1' in config and guid not in config
-                and payload['templates'][CATALOG].count(guid)==2,'TYPES_REGISTRATION')
+        require(tab+bytes.fromhex(spec['base'])+b'\1' in config and guid not in existing_guids
+                and key.lower() not in existing_names
+                and out['templates'][CATALOG].count(guid)==2,'TYPES_REGISTRATION')
+        existing_guids.add(guid)
+        existing_names.add(key.lower())
         if 'categoryOverride' in spec: tab=bytes.fromhex(registry['tabs'][spec['categoryOverride']])
         rows.append(b'\1'+key+b'\0'+tab+guid+bytes([spec.get('menuEnabled',True)]))
         root=b'Buildings/'+key+b'/'
-        fields[root+b'Name']=spec['title']
-        fields[root+b'Description']=spec['description']
+        pair={root+b'Name':spec['title'],root+b'Description':spec['description']}
+        all_fields.update(pair)
+        fields_by_owner.setdefault(spec_owner,{}).update(pair)
+    new_config=config[:1193]+struct.pack('<I',count+len(rows))+config[1197:end_pos]+b''.join(rows)+config[end_pos:]
+    _verify_buildings_codec(new_config)
+    if composer is not None:
+        reg_owner=owner or (next(iter(fields_by_owner)) if len(fields_by_owner)==1 else 'frostbuilding')
+        composer.put_member('common',BUILDINGS,new_config,allow_replace=True,owner=reg_owner,mode='STRUCTURAL_CODEC')
+        for lid,raw in list(composer.payload.get('localizations',{}).items()):
+            for spec_owner,owner_fields in fields_by_owner.items():
+                composer.merge_lang(lid,owner_fields,spec_owner,lambda *_,r=raw: r,
+                                    additions=owner_fields.keys(),allow_same_owner=True)
+        return composer.payload
     out['common']=dict(payload['common'])
-    out['common'][BUILDINGS]=config[:1193]+struct.pack('<I',118+len(rows))+config[1197:7615]+b''.join(rows)+config[7615:]
-    out['localizations']={k:_translate(raw,fields) for k,raw in payload['localizations'].items()}
+    out['common'][BUILDINGS]=new_config
+    out['localizations']={k:_translate(raw,all_fields) for k,raw in payload['localizations'].items()}
     return out

@@ -51,9 +51,27 @@ def validate(menu):
                 label(s,n)
     frost_ui.validate(menu)
 
+def _recipe_codecs():
+    try:
+        import recipe_reader as rr
+        import recipe_roundtrip as rt
+    except ImportError:
+        from pathlib import Path
+        import sys
+        archive = Path(__file__).resolve().parent.parent / 'Archive'
+        if archive.is_dir() and str(archive) not in sys.path:
+            sys.path.append(str(archive))
+        import recipe_reader as rr
+        import recipe_roundtrip as rt
+    if 'UITextInputRecipe' not in rr.DERIVED:
+        rr.DERIVED['UITextInputRecipe'] = rr.DERIVED['UITextRecipe'] + rr.spec(
+            'Max input length|Can select text|Unselectable by tap|Limit to width', 'i b b b'
+        )
+    return rr.parse, rt.serialize
+
+
 def inputs(repo,carousel=False,configuration=False,fields=False,city=False,*,digests=None):
-    from recipe_reader import parse
-    from recipe_roundtrip import serialize
+    parse, serialize = _recipe_codecs()
     index=(repo/'templates.idx').read_bytes()
     check(index[:3]==HEADER and len(index)==11+ROW.size*int.from_bytes(index[3:11],'little'),'UNKNOWN_INDEX')
     entries=list(ROW.iter_unpack(index[11:]))
@@ -86,8 +104,10 @@ def find(t,path):
 
 
 class Builder:
-    def __init__(self, base, selector, scenarios=None, editor=None):
-        self.target=deepcopy(base)
+    def __init__(self, base, selector, scenarios=None, editor=None, *, composer=None, ident=PANEL):
+        self.composer,self.ident=composer,ident
+        self.owners=[]
+        self.target=(composer.ui_panel(ident,base,*_recipe_codecs()) if composer else deepcopy(base))
         self.frame=find(self.target,'FRAME')
         self.base,self.selector=base,selector
         self.ids=count(-1,-1)
@@ -95,13 +115,18 @@ class Builder:
         self.presets=defaultdict(list)
         self.editor=editor
         self.scenarios=scenarios
+        seen_templates=set()
         for t in (base,selector,scenarios,editor):
-            if t is None: continue
+            if t is None or id(t) in seen_templates: continue
+            seen_templates.add(id(t))
             for x in t['recipes']:
                 self.children[id(t),x['parent_offset']].append(x)
             for x in t['presets']:
                 self.presets[id(t),x['owner_offset']].append(x)
         self.owned=defaultdict(list)
+
+    def contribute(self,owner):
+        self.owners.append(owner)
 
     def clone(self,t,src,parent,name=None,deep=False):
         if isinstance(src,str):
@@ -110,6 +135,10 @@ class Builder:
         node.update(offset=next(self.ids),parent_offset=parent['offset'])
         if name:
             node['name']=name
+        if self.composer:
+            node['path']=parent['path']+'/'+(node['name'] or '(unnamed)')
+            self.composer.claim('ui:node',f"{self.ident:08x}:{node['path']}",self.owners[-1],
+                                allow_same_owner=True)
         self.target['recipes'].append(node)
         self.owned[node['offset']].append(node)
         for original in self.presets[id(t),src['offset']]:
@@ -446,6 +475,53 @@ class Builder:
         reset=self.clone(t,'DEFAULTS_BUTTON',settings,'FF_RESET',True)
         self.set(reset,Position=(175,266),**{'Bi-state':True})
 
+    def scenario_group_selector(self):
+
+
+
+        t=self.base
+        content=find(self.target,'CONTENT')
+        sel_layout=find(self.target,'SCENARIO_SELECTION_LAYOUT')
+
+
+
+        sel_pos=[175.0,191.0,0.0,2.0]
+        sel_layout['properties']['Position']['value']=list(sel_pos)
+        for preset in self.target['presets']:
+            if preset['owner_offset']==sel_layout['offset'] and 'Position' in preset['properties']:
+                preset['properties']['Position']['value']=list(sel_pos)
+
+
+        group=self.clone(t,'SCENARIO_TITLE',content,'FF_SCENARIO_GROUP_SELECTOR')
+        pos=(175.0,-8.0,0.0,9.0)
+        size=(280.0,28.0,0.0,0.0)
+        self.set(group,Position=pos,Size=size,Hidden=True,Transparent=True,
+                 **{'Anchor by':0,'Auto layout':False,'Focusable with mouse':False})
+        for preset in self.owned[group['offset']][1:]:
+            if preset['name']=='SELECTION':
+                preset['properties']['Hidden']['value']=False
+                preset['active_properties']=['Hidden']
+            elif preset['name'] in ('DETAILS','CUSTOMISATION','ALL_HIDDEN'):
+                preset['properties']['Hidden']['value']=True
+                preset['active_properties']=['Hidden']
+        back_sounds=deepcopy(find(t,'BACK_BUTTON')['sounds'])
+        left=self.clone(t,'SCENARIOS_ARROW_LEFT',group,'FF_GROUP_ARROW_LEFT')
+        self.set(left,Position=(24.0,14.0,0.0,3.0),Size=(16.0,16.0),Hidden=False,Transparent=False,
+                 **{'Anchor by':0,'Bi-state':False,'Focusable with mouse':True})
+        if not left.get('sounds'):
+            left['sounds']=deepcopy(back_sounds)
+        title=self.clone(t,'SCENARIO_SELECTOR/TITLE_TEXT',group,'FF_GROUP_TITLE')
+        self.set(title,Position=(140.0,14.0,0.0,4.0),Size=(204.0,28.0),Hidden=False,Transparent=False,
+                 Text='Principales',Localized=False,
+                 **{'Anchor by':0,'Font size':18,'Horizontal alignment':2,'Vertical alignment':2,
+                    'Focusable with mouse':False})
+        right=self.clone(t,'SCENARIOS_ARROW_RIGHT',group,'FF_GROUP_ARROW_RIGHT')
+        self.set(right,Position=(256.0,14.0,0.0,3.0),Size=(16.0,16.0),Hidden=False,Transparent=False,
+                 **{'Anchor by':0,'Bi-state':False,'Focusable with mouse':True})
+        if not right.get('sounds'):
+            right['sounds']=deepcopy(back_sounds)
+        return group
+
     def board(self,root,fields=False,city=False):
         s=self.selector
 
@@ -603,9 +679,13 @@ class Builder:
         self.set(back,**{'Bi-state':True})
 
 
-def compile_menu(repo,menus,*,digests=None):
-    from recipe_reader import parse
-    from recipe_roundtrip import serialize
+def compile_menu(repo,menus,*,digests=None,composer=None):
+    parse, serialize = _recipe_codecs()
+    if composer:
+        for menu in menus:
+            if 'cityHUD' not in menu:
+                composer.claim('menu:entry_prefix',menu['prefix'],menu['prefix'])
+        frost_ui.claim_hud_nodes(composer,menus)
     check(len({m['prefix'] for m in menus})==len(menus),'MENU_SLOT_CONFLICT')
     cards=[m['cityHUD'] for m in menus if 'cityHUD' in m]
     for card in cards:
@@ -618,31 +698,35 @@ def compile_menu(repo,menus,*,digests=None):
     check(not (vanilla and unified))
     fields=any(m.get('frostUI',{}).get('version',0)>=2 for m in menus)
     cities=[m for m in menus if m.get('frostUI',{}).get('city')]
-    check(len(cards)<=6 and len(menus)<=6,'MENU_LIMIT')
     sources=list(inputs(repo,any(menu['schema']>=3 for menu in menus),vanilla or unified,fields,bool(cities or cards),digests=digests))
     city=sources.pop() if cities or cards else None
     editor=sources.pop() if fields else None
-    b=Builder(*sources[:3],editor=editor)
+    b=Builder(*sources[:3],editor=editor,composer=composer if menus else None)
     for slot,menu in enumerate(menus):
+        b.contribute(menu['prefix'])
         b.entry(menu,slot)
-    panels={PANEL:b.target} if menus else {}
+    panels={PANEL:b} if menus else {}
     if cities or cards:
-        hud=Builder(city,b.selector,editor=editor)
+        hud=Builder(city,b.selector,editor=editor,composer=composer,ident=frost_ui.CITY[0])
         root=find(hud.target,'FRAME/HUD')
         for slot,menu in enumerate(cities):
+            hud.contribute(menu['prefix'])
             frost_ui.add_city(hud,root,menu['prefix'],menu['frostUI']['version'],slot)
         for slot,card in enumerate(cards):
+            hud.contribute(card['prefix'])
             frost_ui.add_card(hud,root,card,slot)
-        panels[frost_ui.CITY[0]]=hud.target
+        panels[frost_ui.CITY[0]]=hud
     if unified:
-        editor=Builder(sources[2],b.selector,sources[3])
+        editor=Builder(sources[2],b.selector,sources[3],composer=composer,ident=0x27f609fb)
+        editor.contribute('FFMP')
         editor.unified_scenarios(sources[3])
-        panels[0x27f609fb]=editor.target
+        panels[0x27f609fb]=editor
     if vanilla:
 
 
         for key,tr in zip((0x27f609fb,0xfee9c48e),sources[2:]):
-            editor=Builder(tr,b.selector,None if tr is b.scenarios else b.scenarios)
+            editor=Builder(tr,b.selector,None if tr is b.scenarios else b.scenarios,composer=composer,ident=key)
+            editor.contribute('FFMP')
             start=find(editor.target,'START_BUTTON')
             label=editor.clone(tr,'START_BUTTON/TEXT',start,'FFMP_CREATE')
             editor.set(label,Text='CREAR SALA',Localized=False,Hidden=True,**{'Font size':15})
@@ -652,18 +736,39 @@ def compile_menu(repo,menus,*,digests=None):
                     btn=editor.clone(b.scenarios,'SCENARIOS_ARROW_'+side,title,'FFMP_MODE_'+str(i))
                     editor.set(btn,Position=(54+i*404,16),Size=(20,20),Hidden=True,
                                **{'Bi-state':True,'Ignore layout':True})
-            panels[key]=editor.target
-    data=b''
-    index=HEADER+struct.pack('<Q',len(panels))
-    for ident,panel in sorted(panels.items()):
-        raw=serialize(panel)
+            panels[key]=editor
+    members={}
+    for ident,builder in sorted(panels.items()):
+        raw=serialize(builder.target)
         if ident == PANEL and any(m['prefix']=='FFME' and m['schema']==4 for m in menus):
             import editor_menu
             import sys
             raw=editor_menu.adapt_panel(raw, sys.modules[__name__])
         check(serialize(parse(raw))==raw and len(raw)<=(6000000 if ident==frost_ui.CITY[0] else 2000000),'MENU_LIMIT')
+        members[ident]=raw
+    if composer:
+        for ident,raw in members.items():
+            composer.put_ui_panel(ident,raw,panels[ident].owners)
+        return
+    data=b''
+    index=HEADER+struct.pack('<Q',len(members))
+    for ident,raw in members.items():
         codec=zlib.compressobj(9,zlib.DEFLATED,31)
         block=codec.compress(raw)+codec.flush()
         index+=ROW.pack(ident,len(block),len(raw),len(data),1)
         data+=block
     return data,index
+
+
+def add_scenario_group_selector(raw, *, allow_chained=False):
+    parse, serialize = _recipe_codecs()
+    if not allow_chained:
+        check(hashlib.sha256(raw).hexdigest()=='f29ed973089e52e6546df871880107b2d072c43b27be7857d0c58bc562c8df6c','UNSUPPORTED_MENU_BASE')
+    base=parse(raw)
+    check(serialize(base)==raw,'MENU_ROUNDTRIP')
+    check(not any(x.get('name')=='FF_SCENARIO_GROUP_SELECTOR' for x in base['recipes']),'DUPLICATE_SCENARIO_GROUP_SELECTOR')
+    editor=Builder(base,None)
+    editor.scenario_group_selector()
+    out=serialize(editor.target)
+    check(serialize(parse(out))==out,'MENU_ROUNDTRIP')
+    return out

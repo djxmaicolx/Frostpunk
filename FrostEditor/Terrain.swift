@@ -82,6 +82,7 @@ func requireMetal<T>(_ value: T?) throws -> T {
 }
 // Los mapas de deshielo del juego se proyectan con las dos bases XZ de cada SnowQuad.
 // El relieve del proyecto se conserva por separado para poder mover y deshacer sin acumular surcos.
+#if !FROST_EDITOR_APP
 struct SnowField {
   struct Profile: Decodable {
     struct Stamp: Decodable {
@@ -158,7 +159,9 @@ struct SnowField {
   }
 }
 
+#endif
 final class TerrainRenderer {
+#if !FROST_EDITOR_APP
   static var steam: URL { EditorRuntime.app.appendingPathComponent("Contents/Resources/MetalCompiled") }
   let device: MTLDevice, queue: MTLCommandQueue, pipeline: MTLRenderPipelineState
   let upperPipeline: MTLRenderPipelineState?
@@ -174,6 +177,7 @@ final class TerrainRenderer {
   let profile: TerrainProfile?
   let textures: [MTLTexture], samplers: [MTLSamplerState]
   typealias V = SIMD4<Float>
+#endif
   // La máscara se rasteriza en el rectángulo afectado de la textura original.
   static func paint(
     _ bytes: inout Data, _ side: Int, _ profile: TerrainProfile, _ stroke: BrushStroke
@@ -243,6 +247,7 @@ final class TerrainRenderer {
       withExtendedLifetime(context) {}
     }
   }
+#if !FROST_EDITOR_APP
   // Rebajar la nieve de calles y parcelas originales antes de aplicar los trazos del proyecto.
   // La simulación térmica del juego no está activa en el editor.
   static func clearSnow(_ bytes: inout Data, _ profile: TerrainProfile, _ net: StreetGrid) throws {
@@ -1041,4 +1046,5 @@ final class TerrainRenderer {
     }
     return bytes
   }
+#endif
 }

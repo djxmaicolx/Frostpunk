@@ -140,13 +140,18 @@ function renderer(canvas){
       vec3 smoothN=normalize(smoothNormal);
       n=normalize(mix(n,faceforward(smoothN,-n,smoothN),.88));
     }
+    float roughness=.67;
     if(hasNormal){
-      vec2 xy=texture(normalTex,texcoord).rg*2.-1.;
+      // Decode Liquid A/G/R as normal X/Y and roughness.
+      vec3 material=texture(normalTex,texcoord).rgb;
+      vec2 xy=material.rg*2.-1.;
+      roughness=clamp(material.b,.16,.96);
       vec3 a=cross(dFdy(world),n),b=cross(n,dFdx(world));
       vec2 u=dFdx(texcoord),v=dFdy(texcoord);
       vec3 tangent=a*u.x+b*v.x,bitangent=a*u.y+b*v.y;
       float scale=inversesqrt(max(.00000000001,max(dot(tangent,tangent),dot(bitangent,bitangent))));
-      n=normalize(n+(tangent*xy.x-bitangent*xy.y)*scale*.82);
+      float nz=sqrt(max(.05,1.-dot(xy,xy)));
+      n=normalize(n*nz+(tangent*xy.x-bitangent*xy.y)*scale*.9);
     }
     vec2 st=(world.xz-landRect.xy)/landRect.zw;
     vec4 ground=texture(field,st);
@@ -173,6 +178,8 @@ function renderer(canvas){
         melt=max(melt,square);
         alb=mix(alb,mud*.68,smoothstep(.12,1.,melt));
       }
+      float material=floor(ground.b*255.+.5);
+      if(material>.5)alb=mix(alb,.52+.28*cos(material*2.4+vec3(0.,2.,4.)),.68);
     }
     if(surface==2&&!summer){
       float cap=smoothstep(.18,.93,n.y+.31*(texture(noiseTex,world.xz*.08).r-.5));
@@ -196,9 +203,10 @@ function renderer(canvas){
     float diffuse=max(0.,dot(n,direct));
     float shade=0.;
     if(max(abs(light.x),abs(light.y))<.998){
-      float bias=.00035+.00042*(1.-diffuse);
+      vec2 texel=1./vec2(textureSize(shadows,0));
+      float bias=.00018+.00042*(1.-diffuse);
       for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)
-        shade+=1.-texture(shadows,vec3(uv.xy+vec2(i,j)*.00115,uv.z-bias));
+        shade+=1.-texture(shadows,vec3(uv.xy+vec2(i,j)*texel*1.25,uv.z-bias));
     }
     shade*=shadowStrength/9.;
     vec3 ambient=mix(bounce,sky,clamp(.65+.35*n.y,0.,1.));
@@ -209,7 +217,15 @@ function renderer(canvas){
     float wet=surface==4?1.:surface==6?.45:surface==1?melt*.45:0.;
     float spec=surface==5?.32:surface==0?.17:surface==2?.09:surface==3?.035:.055;
     vec3 base=alb*(ambient+sun);
-    base+=sunColor*pow(gloss,mix(24.,94.,wet))*(spec+.78*wet)*(1.-shade)*diffuse;
+    float power=mix(24.,94.,wet);
+    if(hasNormal && (surface==5||surface==0||surface==6)){
+      // Smooth sheet metal concentrates highlights. Wood and stone scatter them.
+      float polish=1.-roughness;
+      power=mix(8.,128.,polish*polish);
+      spec*=mix(.26,1.52,polish);
+      base+=sky*(.035+.16*fresnel)*polish*(.5+.5*n.y);
+    }
+    base+=sunColor*pow(gloss,power)*(spec+.78*wet)*(1.-shade)*diffuse;
     base=mix(base,sky*1.35,wet*fresnel*.65);
     if(surface==1){
       base*=mix(1.-grade.z*1.65,1.,ground.g);
@@ -315,7 +331,8 @@ function renderer(canvas){
   const tint=uniform('tint');
   const gpu=new Map(),tex=gl.createTexture(),fb=gl.createFramebuffer();
   gl.bindTexture(gl.TEXTURE_2D,tex);
-  gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,2048,2048);
+  const shadowSize=min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,shadowSize,shadowSize);
   for(const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,tex,0);
@@ -325,6 +342,9 @@ function renderer(canvas){
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,plain);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
   gl.uniform1i(uniform('diffuseMap'),1);
+  // Filter oblique views to preserve distant facades and paving.
+  const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic');
+  const samples=anisotropy?min(8,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
   function texture(key,source=atlas.textures[key]){
     if(!key)return;
     needed.add(key);
@@ -338,6 +358,8 @@ function renderer(canvas){
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
       gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      if(anisotropy)gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,samples);
       cache.set(key,tex);if(source.startsWith("iVBOR"))dirty=true;redraw();
     };
     im.onerror=()=>{if(pending.get(key)===im){pending.delete(key);warn('No se pudo leer la textura '+key)}};
@@ -380,7 +402,7 @@ function renderer(canvas){
           occ+=min(1,max(0,rise*.55));
         }
       }
-      data[4*i]=Math.round(255*(scene.mask?.[i]||0));data[4*i+1]=255-55*occ;
+      data[4*i]=Math.round(255*(scene.mask?.[i]||0));data[4*i+1]=255-55*occ;data[4*i+2]=scene.paint?.[i]||0;
     }
     upload(field,3,n,data);
     const pixels=new Uint8ClampedArray(n*n*4),points=[];
@@ -436,7 +458,7 @@ function renderer(canvas){
       const p=map.weather;
       gl.uniform3fv(uniform('snowSpan'),p.size);
       for(let i=0;i<p.life*p.rate;i++)dot(p.size.map(v=>random()*v),4,p);
-    }else{
+    }else if(map.water){
       const {splash,sources}=map.water;
       for(const source of sources)for(let i=0;i<splash.life*splash.rate;i++)dot(source,5,splash);
     }
@@ -469,20 +491,20 @@ function renderer(canvas){
     // Calibración del azimut de referencia. Los otros perfiles giran respecto a esa base.
     const [dx,dz,exp]=({'13c36b98':[-.47,-2.07,.98],'06a7bdeb':[-.50,-1.84,1.12],
       '814a3248':[-.61,-1.91,1.06],'5c086a66':[.8,1.65,.66],'f3b88360':[1.45,-1,1.02],
-      '0d8ed6c5':[1.5,-1.32,.74]})[map.id];
+      '0d8ed6c5':[1.5,-1.32,.74]})[map.id]??[-.47,-2.07,.98];
     const [progress,yaw,tilt]=star.orbit;
     const base=map.lighting.presets[map.lighting.initial];
     const [start,rotation]=(map.lighting.initial==='00'?base.moon:base.sun).orbit;
-    const angle=Math.atan2(dz,dx)+(progress-start+yaw-rotation)*PI/180;
+    const angle=Math.atan2(dz,dx)+(progress-start+yaw-rotation+(map.sun??276)-276)*PI/180;
     const len=1/max(.29,Math.abs(sin(progress*PI/180)*sin(tilt*PI/180)));
-    const ref=hour===map.lighting.initial;
+    const ref=hour===map.lighting.initial&&(map.sun??276)===276;
     gl.uniform2f(uniform('sunDir'),ref?dx:len*cos(angle),ref?dz:len*sin(angle));
     gl.uniform1i(uniform('night'),night);
     gl.uniform1f(uniform('exposure'),exp*2**((11.55-p.ev)*.16));
     gl.uniform1f(uniform('shadowStrength'),p.shadow);
     gl.uniform4f(uniform('grade'),p.contrast,p.saturation,p.occlusion,p.glowGain);
     gl.uniform4f(uniform('heightFog'),...p.heightFog,p.fogGain);
-    gl.uniform1f(uniform('fogDensity'),p.density);
+    gl.uniform1f(uniform('fogDensity'),p.density+.012*(map.fog||0));
     gl.uniform3fv(uniform('glowTint'),p.glow.map(c=>c/255));
     const set=(name,values)=>gl.uniform3fv(uniform(name),values);
     set('sky',p.sky.map((c,i)=>(.24+c/730)*(.66+.34*p.skyLux/2800)+[.005,.006,.062][i]));
@@ -495,7 +517,7 @@ function renderer(canvas){
     gl.uniform1i(uniform(name),i);
   function load(scene,hot=map.id==='06a7bdeb'||map.id==='f3b88360'){
     needed.clear();
-    texture('s'+map.id,map.land.slopes);
+    if(map.land.slopes)texture('s'+map.id,map.land.slopes);
     atmosphere(scene,hot);
     period=undefined;
     for(const e of entries||[])gl.deleteBuffer(e.instances);
@@ -516,7 +538,7 @@ function renderer(canvas){
         norm=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,norm);gl.bufferData(gl.ARRAY_BUFFER,normals,gl.STATIC_DRAW);
         gl.enableVertexAttribArray(6);gl.vertexAttribPointer(6,3,gl.BYTE,true,0,0);
       }
-      for(const [,,key] of parts||[]){texture(key);texture(atlas.normals[key])}
+      for(const [,,key,relief] of parts||[]){texture(key);texture(relief||atlas.normals[key])}
       gpu.set(id,{vao,buf,idx,coords,norm,parts,count:f.length,type:f.BYTES_PER_ELEMENT===4?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT});
     }
     for(const [key,tex] of cache)if(!needed.has(key)){
@@ -571,7 +593,7 @@ function renderer(canvas){
     return owners[pixel[0]+256*pixel[1]];
   }
   function pass(shadow,pixel){
-    const slopes=cache.get('s'+map.id),a=atlas.environment,w=map.water;
+    const slopes=map.land.slopes&&cache.get('s'+map.id),a=atlas.environment,w=map.water;
     gl.uniform1i(uniform('relief'),!!slopes);
     gl.uniform1i(uniform('hasSnow'),!!cache.get(a.snowNormal));
     for(const [unit,image] of [[2,slopes],[4,cache.get(a.noise)],[5,cache.get(a.mud)],
@@ -582,7 +604,7 @@ function renderer(canvas){
     gl.bindTexture(gl.TEXTURE_2D,shadow?null:tex);
     gl.bindFramebuffer(gl.FRAMEBUFFER,pixel?selection:shadow?fb:null);
     gl.uniform1i(uniform('picking'),!!pixel);
-    gl.viewport(pixel?.[0]||0,pixel?.[1]||0,shadow?2048:canvas.width,shadow?2048:canvas.height);
+    gl.viewport(pixel?.[0]||0,pixel?.[1]||0,shadow?shadowSize:canvas.width,shadow?shadowSize:canvas.height);
     if(pixel)gl.clearColor(0,0,0,0);else gl.clearColor(.09,.15,.21,1);gl.clear(gl.DEPTH_BUFFER_BIT|(shadow?0:gl.COLOR_BUFFER_BIT));
     gl.uniform1i(uniform('shadowPass'),shadow?1:0);
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,plain);
@@ -601,8 +623,8 @@ function renderer(canvas){
       }
       if(shadow&&kind!=='pine'){gl.uniform1i(hasMap,0);gl.drawElementsInstanced(gl.TRIANGLES,count,type,0,total);continue}
       gl.uniform1i(surface,({land:1,grass:1,rock:2,forest:3,pine:3,water:4,city:5,tower:5,ruin:5,road:6})[kind]||0);
-      for(const [start,n,key] of parts||[[0,count]]){
-        const tex=cache.get(key),normal=cache.get(atlas.normals[key]);
+      for(const [start,n,key,relief] of parts||[[0,count]]){
+        const tex=cache.get(key),normal=cache.get(relief||atlas.normals[key]);
         gl.uniform1i(uniform('hasNormal'),!!normal);
         gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,normal||plain);
         gl.activeTexture(gl.TEXTURE1);
@@ -612,7 +634,8 @@ function renderer(canvas){
     }
   }
   return {load,preview,pick,atmosphere,draw(cam,refresh,time=0,hour=map.lighting.initial){
-    if(period!==hour){lighting(hour);period=hour;dirty=true}
+    const key=[hour,map.sun,map.fog].join('/');
+    if(period!==key){lighting(hour);period=key;dirty=true}
     gl.uniform1f(uniform('seconds'),time);
     camera(cam);
     if(dirty||refresh){pass(true);dirty=false}pass(false);
@@ -647,9 +670,9 @@ function project([x,y,z]){
 // Niveles de la cámara urbana de 1.6.1. El encuadre inicial se calibra por foto.
 let zoomFrame=0,zoomGoal=null;
 function stopZoom(){cancelAnimationFrame(zoomFrame);zoomGoal=null}
-function zoomBy(factor){
+function zoomBy(factor,detail=0){
   const stops=atlas.camera.stops,from=cam.slice(),f=cam[4];
-  const scale=min(f/stops[0][0],max(1.35,(zoomGoal||from[1])*factor));
+  const scale=min(max(detail,f/stops[0][0]),max(1.35,(zoomGoal||from[1])*factor));
   stopZoom();zoomGoal=scale;
   const distance=f/scale,i=stops.findIndex(s=>s[0]>=distance);
   const a=stops[i<0?stops.length-1:max(0,i-1)],b=stops[i<0?stops.length-1:i];

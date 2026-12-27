@@ -1,0 +1,59 @@
+{
+  "schema": "FrostMenu/1",
+  "items": [
+    {
+      "id": "NEWGAME_BUTTON",
+      "text": "",
+      "visible": true
+    },
+    {
+      "id": "CONTINUE_BUTTON",
+      "text": "",
+      "visible": false
+    },
+    {
+      "id": "SCENARIO_BUTTON",
+      "text": "",
+      "visible": true
+    },
+    {
+      "id": "ENDLESS_BUTTON",
+      "text": "",
+      "visible": true
+    },
+    {
+      "id": "CUSTOM_SCENARIO_BUTTON",
+      "text": "",
+      "visible": false
+    },
+    {
+      "id": "LOADGAME_BUTTON",
+      "text": "",
+      "visible": true
+    },
+    {
+      "id": "SETTINGS_BUTTON",
+      "text": "",
+      "visible": true
+    },
+    {
+      "id": "CREDITS_BUTTON",
+      "text": "",
+      "visible": true
+    },
+    {
+      "id": "DLC_BUTTON",
+      "text": "",
+      "visible": true
+    },
+    {
+      "id": "EXIT_BUTTON",
+      "text": "",
+      "visible": true
+    }
+  ],
+  "x": 640,
+  "y": 369,
+  "scale": 95,
+  "gap": 2
+}

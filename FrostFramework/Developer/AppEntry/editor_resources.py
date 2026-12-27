@@ -58,7 +58,7 @@ def compose(framework, plan, layer, compiled, expected_update):
             models = api.parse_json(archive.read('Models.json'))
     except (zipfile.BadZipFile, KeyError, EOFError) as error:
         raise ValueError('EDITOR_INVALID_PACKAGE') from error
-    api.require(isinstance(models, list) and len(models) <= 8 and
+    api.require(isinstance(models, list) and
                 set(payload) == {'common','templates','scenes','textures-s3'} and
                 set(payload['common']) == {0xe4b887d4} and len(payload['scenes']) == 28 and
                 0xfdf27723 in payload['templates'], 'EDITOR_PACKAGE_PROFILE')

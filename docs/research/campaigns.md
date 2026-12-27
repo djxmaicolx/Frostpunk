@@ -6,6 +6,16 @@
 
 A scenario selects a base city, world map and variation together with scenario flags and conditions. Campaign and Endless presets can share resources while using different difficulty, event or street-network profiles. The readers verify the expected source profile before applying a change. Use the same mode and map when comparing two outputs. [Scenario reader](../../FrostEditor/Readers/scenarios.py) · [Scenario application](../../FrostFramework/Developer/AppEntry/frostendless.py)
 
+## Campaign authoring
+
+FrostEditor 0.40.0 on macOS tested five starting points for a custom campaign. A New Home, The Arks, The Refugees, The Last Autumn and On The Edge each produced an export accepted by the framework reader. Each copy gets its own scenario identity and retains its original access and DLC requirements. The Fall of Winterhome needs a third variant that the current pairing logic cannot supply.
+
+The branching example asks for ten wood on day two. Giving the wood and keeping it lead to different events on day three. The editor checked both sequences, rejected a missing link and reopened the edited project. The new events check the scenario identity. Changes to shared laws, technology and city rules can still reach other scenarios while a mod is active.
+
+A separate development campaign tested all 64 combinations of six construction stages in a simulation. Only the complete set enabled the return option on day 45. Live evidence covers [day-one materials and a reload](play-tests.md#building-materials-after-a-reload). The winter transition, Workshop tabs and a save after that transition remain open.
+
+[Campaign reader](../../FrostFramework/Developer/AppEntry/frostcampaign.py) · [Story editing](../../FrostEditor/CampaignStories.swift) · [Editor project guide](../../FrostEditor/README.md)
+
 ## Laws, technology and unlocks
 
 Laws and policies use conditions, cooldowns and unlock effects. Research and construction unlocks have their own dependency lists. Read the base table and scenario overrides together. A correctly exported change should be checked in the game by observing availability, activation and the resulting state. [Society reader](../../FrostEditor/Readers/society.py) · [Unlocks reader](../../FrostEditor/Readers/unlocks.py) · [Runtime tree application](../../FrostFramework/Developer/AppEntry/frosttrees.py)

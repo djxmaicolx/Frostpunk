@@ -35,7 +35,12 @@ def build_native(host, reader, output, environment, sdl):
     command = ['/usr/bin/clang', '-arch', 'x86_64', '-dynamiclib', '-fobjc-arc', '-fblocks',
                '-mmacosx-version-min=10.13', '-O2', '-Wall', '-Wextra', '-Werror',
                '-I', str(native), str(source), str(sdl), '-framework', 'Cocoa', '-framework', 'QuartzCore', '-o', str(library)]
+    inputs = {
+        'mod_loader_sha256': reader.sha((HERE / 'Native/ModLoader.m').read_bytes()),
+        'scenario_group_selector_sha256': reader.sha((HERE / 'Native/ScenarioGroupSelector.h').read_bytes()),
+    }
     if (output/'Behaviors.json').exists():
+        inputs['behaviors_sha256'] = reader.sha((HERE / 'Native/Behaviors.a').read_bytes())
         command.extend(['-DFF_BEHAVIORS_ENABLED',str(HERE/'Native/Behaviors.a')])
     records = []
     for label, args in [('Compile', command),
@@ -44,10 +49,10 @@ def build_native(host, reader, output, environment, sdl):
         record, _ = reader.run_tool(args, output, label)
         records.append(record)
         if record['status'] != 'OK' or record['truncated']:
-            reader.write_json(output / 'Build.json', {'status': 'FAILED', 'commands': records})
+            reader.write_json(output / 'Build.json', {'status': 'FAILED', 'commands': records, **inputs})
             raise ValueError('Automatic setup stopped · ' + label + '.stderr.txt')
     record, _ = reader.read_file(library)
-    reader.write_json(output / 'Build.json', {'status': 'BUILT', 'commands': records,
+    reader.write_json(output / 'Build.json', {'status': 'BUILT', 'commands': records, **inputs,
         'dylib': record, 'source_sha256': reader.sha(source.read_bytes()),
         'gate_sha256': reader.sha((HERE / 'Native/MenuGate.h').read_bytes()),
         'interface_sha256': reader.sha((HERE / 'Native/Interface.m').read_bytes()),
@@ -152,6 +157,35 @@ def start_interface(host, reader, output, process, connection):
     return {'status': 'UNCONFIRMED', 'reason': 'INTERFACE_RECEIPT_TIMEOUT'}
 
 
+def compile_resources(framework, output, plan, packages, menus, layer):
+    """El editor necesita decidir sobre FFME antes de incorporar las entradas nativas."""
+    import frostupdates, gameplay_resources
+    is_editor = any(m['id'] == 'FrostMapEditor' for m in plan['load'])
+    compiled = gameplay_resources.compile_content(
+        framework, packages, base_updates=None if is_editor else layer,
+        native_menus=() if is_editor else menus)
+    if not is_editor:
+        return frostupdates.compose(layer, compiled), None
+
+    import editor_resources, menu_resources, session_composer
+    compiled, editor = editor_resources.prepare(
+        framework, output, plan, menus, layer, compiled, RETURN_MANIFESTS['1.0.0'])
+    try:
+        payload, info = compiled
+
+        bus = getattr(info, 'composer', None)
+        if bus is None:
+            bus = session_composer.SessionComposer(payload)
+            info = gameplay_resources.CompilationReport(bus, **info)
+        integration.require(bus.payload is payload, 'UPDATE_COMPOSER_PAYLOAD')
+        menu_resources.compose(framework, menus, bus)
+        return (payload, info), editor
+    except BaseException:
+        if editor is not None:
+            editor.close()
+        raise
+
+
 def run_start(host, session, reader, codec, terminal, baseline, install, game, output, environment):
     act = host.act
     state = {'schema': 1, 'kind': 'FROSTFRAMEWORK_DEVELOPER_SESSION', 'version': act.VERSION,
@@ -203,21 +237,21 @@ def run_start(host, session, reader, codec, terminal, baseline, install, game, o
                 print('Skipped mod', item['id'], item['reason'], flush=True)
             session.game_closed(environment)
             session.verify_inactive_framework(framework)
-            import menu_resources
             import gameplay_resources, universal_log
+            scenario_groups_bytes = None
             try:
-                compiled = gameplay_resources.compile_content(framework, packages)
-                if any(m['id'] == 'FrostMapEditor' for m in plan['load']):
-                    import editor_resources
-                    compiled, editor = editor_resources.prepare(
-                        framework, output, plan, menus, layer, compiled, RETURN_MANIFESTS['1.0.0'])
-                else:
-                    compiled = frostupdates.compose(layer, compiled)
+                compiled, editor = compile_resources(framework, output, plan, packages, menus, layer)
                 del layer
-                state['menu_resources'] = menu_resources.prepare(framework, menus, plan)
-                if state['menu_resources']=='BLOCKED' and (editor is not None or any(mods.NATIVE in c for _,_,c in packages)):
-                    raise ValueError('MOD_MENU_BLOCKED')
+                state['menu_resources'] = 'COMPOSED' if menus else 'NONE'
                 state['gameplay'] = gameplay_resources.prepare(framework, state['menu_resources'], compiled=compiled)
+                if state['gameplay'] and 'scenarioGroups' in state['gameplay']:
+                    scenario_groups_bytes = json.dumps(
+                        state['gameplay']['scenarioGroups'],
+                        ensure_ascii=False,
+                        allow_nan=False,
+                        separators=(',', ':'),
+                    ).encode('utf-8')
+                    reader.write_bytes(output / 'ScenarioGroups.json', scenario_groups_bytes)
                 if state['updates']:
                     universal_log.append(framework, 'Updates', 'PREPARED '+json.dumps(
                         dict(active=state['updates'],priority=compiled[1]['updatePriority'])), output.name)
@@ -244,6 +278,9 @@ def run_start(host, session, reader, codec, terminal, baseline, install, game, o
         env.pop('FF_BEHAVIORS',None)
         if behaviors:
             env['FF_BEHAVIORS']=integration.sha(behaviors)
+        env.pop('FF_SCENARIO_GROUPS',None)
+        if scenario_groups_bytes is not None:
+            env['FF_SCENARIO_GROUPS']=integration.sha(scenario_groups_bytes)
         env.pop('FF_162_RETURN',None)
         if any(u['id']=='frost162' and u['version'] in RETURN_MANIFESTS and
                u['sha256']==RETURN_MANIFESTS[u['version']]

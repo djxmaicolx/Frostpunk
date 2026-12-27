@@ -92,7 +92,7 @@ function graph(stage){
   const canvas=el(board,'div');canvas.id='canvas';
   const inspector=el(stage,'aside');
   const nodes=doc.nodes??[];
-  if(!Array.isArray(nodes)||nodes.length>256)throw Error('Máximo de 256 nodos.');
+  if(!Array.isArray(nodes))throw Error('Se esperaba una lista de nodos.');
   const defaultHeight=Math.ceil(nodes.length/5)*150+100;
   const height=Math.max(1580,defaultHeight,...nodes.map(n=>Math.min(10000,(+n.y||0)+180)));
   canvas.style.height=height+'px';

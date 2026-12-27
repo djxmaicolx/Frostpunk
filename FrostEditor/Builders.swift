@@ -41,7 +41,8 @@ struct BuildersProfile: Decodable {
     let offset, count: Int
   }
   struct Mesh: Decodable {
-    let translucent: Bool?
+    let name: String?
+    let translucent, projection: Bool?
     let vertices: Int
     let parts: [Part]
   }
@@ -90,6 +91,7 @@ struct BuildersProfile: Decodable {
 }
 
 // La geometría estática y las cadenas de mipmaps se comparten entre todas las cámaras.
+#if !FROST_EDITOR_APP
 final class BuildersScene {
   typealias V = SIMD4<Float>
   typealias M = simd_float4x4
@@ -561,3 +563,4 @@ extension BuildersScene {
     }
     """
 }
+#endif

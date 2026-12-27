@@ -1,12 +1,12 @@
 """Verificación estática de los selectores y receptores del ejecutable original 381A9DB7.
 
-Ejecutar con el Python de FrostLibrary (Capstone). No se carga la imagen.
+Requires external analysis helpers and Capstone. Reads the file without loading the image.
 Solo genera identificadores y referencias para el compilador de recetas.
 """
 import json, os, re, sys, hashlib
 from pathlib import Path
 src=Path(__file__).resolve().parents[1]
-sys.path[:0]=[str(src/'Readers'),str(src.parents[2]/'FrostLibrary/Tools')]
+sys.path[:0]=[str(src/'Readers'),os.environ['FROST_ANALYSIS_TOOLS']]
 import selection, static_engine, frost
 
 def registry(image, start, table):

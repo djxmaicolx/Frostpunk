@@ -1,0 +1,18 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_call",
+  "operation": "call",
+  "category": "Funciones",
+  "messageEs": "Ejecutar %1",
+  "inputs": [
+    {
+      "type": "Text",
+      "name": "NAME",
+      "default": "ajustes",
+      "shadowBlock": "ff_text"
+    }
+  ],
+  "target": "FrostGameplay/1",
+  "verificationStatus": "experimental",
+  "tier": "advanced"
+}

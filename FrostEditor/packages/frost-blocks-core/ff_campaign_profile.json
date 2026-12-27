@@ -1,0 +1,22 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_campaign_profile",
+  "operation": "campaign_profile",
+  "category": "Campaña",
+  "messageEs": "%1 de %2",
+  "inputs": [
+    {
+      "name": "PROFILE",
+      "type": "Choice",
+      "default": "resources"
+    },
+    {
+      "name": "SCENE",
+      "type": "Choice",
+      "default": "13c36b98"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

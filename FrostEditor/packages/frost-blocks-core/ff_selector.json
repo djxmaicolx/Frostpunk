@@ -1,0 +1,18 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_selector",
+  "operation": "selector",
+  "category": "Interfaz",
+  "messageEs": "Selector con título %1",
+  "inputs": [
+    {
+      "type": "Text",
+      "name": "VALUE",
+      "shadowBlock": "ff_text",
+      "default": "Mi ciudad"
+    }
+  ],
+  "target": "Lua",
+  "verificationStatus": "experimental",
+  "tier": "advanced"
+}

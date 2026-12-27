@@ -173,6 +173,14 @@ def generate(mesh, recipe):
     return bytes(raw)
 
 
+def compose(mesh, recipe, *, composer=None, owner=None, asset=None):
+    """Generar la cubierta de nieve de forma determinista y reclamar su unidad atómica en SessionComposer."""
+    opts = settings(recipe)
+    if composer is not None and owner and asset:
+        composer.claim('world:snow', f'{owner.lower()}/{asset}', owner)
+    return generate(mesh, recipe), opts
+
+
 if __name__ == '__main__':
     from pathlib import Path
     import sys

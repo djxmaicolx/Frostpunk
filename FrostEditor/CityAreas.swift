@@ -60,8 +60,11 @@ extension Studio {
         return areas.compactMap { original in
             var a=original
             guard a.mask & (1 << index) != 0, tags.isSubset(of:a.tags),!occupied.contains(a.id),
-                  !extra.hidden.contains(a.source),roots?.contains(a.source) != false else {return nil}
-            if let move=moves[a.source] {
+                  !extra.hidden.contains(a.source),!extra.hidden.contains(a.id),
+                  roots?.contains(a.source) != false else {return nil}
+            if let target=design.sitePositions?[a.id] {
+                a.pos=target
+            } else if let move=moves[a.source] {
                 for i in 0...1 {a.pos[i]+=move.after[i]-move.before[i]}
             } else if let after=anchors[a.source],let before=city.landmarks.first(where:{$0.id==a.source})?.pos {
                 for i in 0...1 {a.pos[i]+=after[i]-before[i]}

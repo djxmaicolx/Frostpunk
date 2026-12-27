@@ -1,0 +1,28 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_if_stock",
+  "operation": "if_stock",
+  "category": "Control",
+  "tier": "basic",
+  "verificationStatus": "offline_verified",
+  "messageEs": "Si %1 es menor que %2 %3",
+  "target": "BehaviorLab",
+  "inputs": [
+    {
+      "type": "Choice",
+      "name": "RESOURCE",
+      "default": "coal"
+    },
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 100
+    },
+    {
+      "type": "Statements",
+      "name": "BODY",
+      "default": ""
+    }
+  ]
+}

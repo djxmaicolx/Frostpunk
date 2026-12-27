@@ -1,4 +1,4 @@
-"""Publicación coordinada de plantillas y texturas VFS bajo el bloqueo de arranque y con el juego cerrado."""
+"""Composición de UI de sesión y compatibilidad con los suplementos de menú antiguos."""
 import hashlib
 import json
 import os
@@ -44,7 +44,39 @@ def publish(path,blob,replace=False):
             temp.unlink(missing_ok=True)
 
 
-def sync(framework,menus,legacy=False):
+def _sources(framework,repo,artwork):
+    base=framework.parent/'Frostpunk.app/Contents/Resources'
+    for name in (['templates','textures-s3'] if artwork else ['templates']):
+        api.require(not any(repo.glob(name+'_00[23].*')),'MENU_RESOURCE_PRIORITY_CONFLICT')
+        for ext in ('idx','dat'):
+            p=repo/(name+'.'+ext)
+            api.require(p.is_symlink() and p.resolve(strict=True)==(base/p.name).resolve(strict=True),
+                        'INVALID_MENU_BASE')
+
+
+def compose(framework,menus,composer):
+    """AUTO comparte los miembros en memoria. Solo gameplay_resources publica los pares."""
+    if not menus:
+        return
+    repo=api.safe_path(framework,'Repository')
+    artwork=any('frostUI' in m or m.get('cityHUD',{}).get('version')==2 for m in menus)
+    _sources(framework,repo,artwork)
+    with composer.composing_updates():
+        ui.compile_menu(repo,menus,composer=composer)
+        if artwork:
+            ui.frost_ui.compose_textures(repo,menus,composer)
+
+
+def recover(framework):
+    """Retirar solo pares inventariados, después de restaurar los originales de GameplaySession."""
+    if not os.path.lexists(api.safe_path(framework,'Runtime/MenuResources.json')):
+        return False
+    sync(framework,[],recover_only=True)
+    return True
+
+
+def sync(framework,menus,legacy=False,*,recover_only=False):
+    """Compatibilidad con herramientas independientes y diarios de esquema 1/2."""
     repo=api.safe_path(framework,'Repository')
     journal=api.safe_path(framework,'Runtime/MenuResources.json')
     previous=[]
@@ -77,7 +109,7 @@ def sync(framework,menus,legacy=False):
     if artwork and not had_textures:
         api.require(not any(v is not None for v in current[2:]),'FROSTUI_TEXTURE_CONFLICT')
         previous=[pair+[None,None] for pair in previous]
-    if old_button(blobs[:2]) and not any(current[2:]):
+    if not recover_only and old_button(blobs[:2]) and not any(current[2:]):
         if legacy and not menus and not previous:
             return 'LEGACY'
     else:
@@ -88,15 +120,17 @@ def sync(framework,menus,legacy=False):
             if any(pair):
                 api.require(any(pair==v[i:i+2] or pair==[v[i],None] for v in previous),
                             'MENU_RESOURCE_CONFLICT')
+    if recover_only:
+
+        for j in ([1,0,3,2] if owns_art else [1,0]):
+            if blobs[j] is not None:
+                api.require(read(j)==blobs[j],'MENU_CHANGED')
+                paths[j].unlink()
+        journal.unlink()
+        return 'REMOVED'
     desired=[None]*len(paths)
     if menus:
-        base=framework.parent/'Frostpunk.app/Contents/Resources'
-        for name in (names if artwork else ['templates']):
-            api.require(not any(repo.glob(name+'_00[23].*')),'MENU_RESOURCE_PRIORITY_CONFLICT')
-            for ext in ('idx','dat'):
-                p=repo/(name+'.'+ext)
-                api.require(p.is_symlink() and p.resolve(strict=True)==(base/p.name).resolve(strict=True),
-                            'INVALID_MENU_BASE')
+        _sources(framework,repo,artwork)
         desired[:2]=ui.compile_menu(repo,menus)
         if artwork:
             desired[2:]=ui.frost_ui.compile_textures(repo,menus,ui.ROW,ui.HEADER)
@@ -113,11 +147,11 @@ def sync(framework,menus,legacy=False):
         finish()
         return 'UNCHANGED'
 
-    record([current,target],owns_art)
 
     removed=[]
     added=[]
     try:
+        record([current,target],owns_art)
         order=[1,0,3,2] if owns_art else [1,0]
         for j in order:
             if blobs[j] is not None:
@@ -130,8 +164,7 @@ def sync(framework,menus,legacy=False):
                 added.append(j)
         api.require([read(i) for i in range(len(paths))]==desired,'MENU_CHANGED')
         finish()
-    except (OSError,ValueError,RuntimeError):
-
+    except (Exception, KeyboardInterrupt):
 
         for j in reversed(added):
             if read(j)==desired[j]:
@@ -139,6 +172,11 @@ def sync(framework,menus,legacy=False):
         for j in reversed(removed):
             if not os.path.lexists(paths[j]):
                 publish(paths[j],blobs[j])
+        if [read(i) for i in range(len(paths))]==blobs:
+            if previous:
+                record(state['pairs'],had_textures)
+            else:
+                journal.unlink(missing_ok=True)
         raise
     return 'PREPARED' if menus else 'REMOVED'
 

@@ -33,7 +33,7 @@ function frostProject(catalog){
   }
   function value(field,n){
     if(!field)fail('Campo ajeno al perfil.');
-    if(typeof n!=='number'||!(n>0&&n<=16777215))fail('El valor debe ser positivo y como máximo 16.777.215.');
+    if(typeof n!=='number'||!(n>0&&n<=(field.type==='int32'?2147483647:3.4028234663852886e38)))fail('Valor positivo fuera de rango para el campo.');
     if(field.type==='int32'){
       if(!Number.isInteger(n))fail('Introduce un número entero.');
       return n;
@@ -66,7 +66,7 @@ function frostProject(catalog){
       if(!match)fail('Dependencia inválida. Usa nombre@1.0.0.');
       const [,id,min]=match;
       version(min);
-      if(seen.has(id)||seen.size>=32)fail('Dependencias repetidas o más de 32.');
+      if(seen.has(id))fail('Dependencias repetidas.');
       seen.add(id);dependencies.push({id,version:'>='+min});
     }
     return {version:release,dependencies};
@@ -88,7 +88,7 @@ function frostProject(catalog){
     for(const id of mods.keys())visit(id);
   }
   function validate(mods,exporting=false){
-    if(!mods.size||mods.size>64)fail('El proyecto admite entre 1 y 64 mods.');
+    if(!mods.size)fail('El proyecto necesita al menos un mod.');
     checkDependencies(mods);
     const used=new Map();
     for(const [id,changes] of mods){

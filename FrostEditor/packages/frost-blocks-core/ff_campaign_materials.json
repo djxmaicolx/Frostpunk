@@ -1,0 +1,17 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_campaign_materials",
+  "operation": "campaign_materials",
+  "category": "Campaña",
+  "messageEs": "HUD de materiales %1",
+  "inputs": [
+    {
+      "name": "STATE",
+      "type": "Choice",
+      "default": "on"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

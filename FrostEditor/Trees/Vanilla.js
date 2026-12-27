@@ -238,7 +238,7 @@ function renderMenu(){
  const add=button(tools,'+ Botón',()=>{
   chosen='FE_'+uid().slice(0,12).toUpperCase();
   menu.items.splice(index+1,0,{id:chosen,visible:true,text:'Nuevo botón'});commitMenu()
- },'gold');add.disabled=menu.items.length>=20;
+ },'gold');
  function move(delta){menu.items.splice(index,1);menu.items.splice(index+delta,0,item);commitMenu()}
  button(tools,'↑ Subir',()=>move(-1)).disabled=index===0;
  button(tools,'↓ Bajar',()=>move(1)).disabled=index===menu.items.length-1;

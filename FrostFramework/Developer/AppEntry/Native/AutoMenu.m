@@ -52,16 +52,19 @@ static void FFAutoPoll(void *unused)
             if (FFDirectoryFD >= 0 && FFStartup.returned) {
                 const char *abort = FFAbortGuard();
                 if (abort) { FFAutoBlocked(abort); return; }
-                FFMenuSnapshot menu;
-                const char *reason = FFMenuReadSnapshot(FFAutoRead, NULL, FFSlide, &menu);
-                if (!reason && !FFAutoPrepared) {
-                    reason = FFPrepareNative();
-                    if (reason) { FFAutoBlocked(reason); return; }
-                    FFAutoPrepared = YES;
+                 
+                if (!FFAutoPrepared) {
+                    const char *failure=FFPrepareNative();
+                    if (failure) { FFAutoBlocked(failure); return; }
+                    FFAutoPrepared=YES;
+                    fprintf(stderr,"[FrostFramework] EARLY CORE SDL +%.3fs\n",FFTime()-FFBootTime);
                 }
                 FFSnapshot console;
-                if (!reason) reason = FFReadObjects(&console);
-                if (!reason) reason = FFBootstrapReady(&console);
+                const char *reason=FFReadObjects(&console);
+                if (!reason) reason=FFBootstrapReady(&console);
+                if (!reason && !console.active) FFPrepareEarlyViews();
+                FFMenuSnapshot menu;
+                if (!reason) reason=FFMenuReadSnapshot(FFAutoRead,NULL,FFSlide,&menu);
                 if (reason) {
                     FFAutoLastReason = reason; FFAutoHavePrevious = NO; FFAutoSamples = 0;
                 } else {
@@ -116,7 +119,7 @@ static void FFAutoPoll(void *unused)
             FFAutoBlocked("AUTO_MENU_OBJC_EXCEPTION"); return;
         }
         if (FFCurrentPhase != FFFinished)
-            dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC),
+            dispatch_after_f(dispatch_time(DISPATCH_TIME_NOW, (FFAutoHavePrevious ? 50 : 100) * NSEC_PER_MSEC),
                              dispatch_get_main_queue(), NULL, FFAutoPoll);
     }
 }

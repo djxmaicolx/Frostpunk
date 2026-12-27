@@ -68,13 +68,13 @@ struct RecipeSurface:View {
                         }
                     }
                 }
-                Text("Capas de la receta · \(layers.count) dibujadas · \(drawing.deferred.count+drawing.draw.count-layers.count) pendientes")
+                Text(tr("Capas de la receta · \(layers.count) dibujadas · \(drawing.deferred.count+drawing.draw.count-layers.count) pendientes"))
                     .font(.caption).foregroundStyle(dim)
             } else {
                 if let session,let node=NativeRoute.all[route]?.closeNode {
                     RecipeClose(name:route,node:node,session:session)
                 }
-                Text(drawing==nil ? "No se pudo leer la receta":"La receta carece de capas estáticas visibles.")
+                Text(tr(drawing==nil ? "No se pudo leer la receta":"La receta carece de capas estáticas visibles."))
                     .foregroundStyle(amber)
             }
         }.frame(width:348,height:560)
@@ -134,7 +134,7 @@ struct RecipeClose:View {
                 }
                 RoundedRectangle(cornerRadius:4).stroke(hovering ? ice:.clear,lineWidth:1)
             }.frame(width:32,height:24).contentShape(Rectangle())
-        }.buttonStyle(.plain).onHover{hovering=$0}.accessibilityLabel("Cerrar ficha")
-            .help("Cerrar ficha").trialTarget("Cerrar ficha")
+        }.buttonStyle(.plain).onHover{hovering=$0}.accessibilityLabel(tr("Cerrar ficha"))
+            .help(tr("Cerrar ficha")).trialTarget("Cerrar ficha")
     }
 }

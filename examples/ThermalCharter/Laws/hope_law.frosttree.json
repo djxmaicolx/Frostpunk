@@ -1,0 +1,31 @@
+{
+  "schema": "FrostTrees/1",
+  "changes": [
+    {
+      "type": "law",
+      "copy": "23f2d199a0efd9b4334458ac3e7271c9",
+      "id": "d4a77ba42baf874d8ee6ff67bf6160f8",
+      "set": {
+        "name": "Tier1ThermalCharter",
+        "display": {
+          "$text": "Thermal Charter"
+        },
+        "grid": {
+          "x": 12,
+          "y": 7
+        },
+        "base_time": {
+          "value": 18.0,
+          "unit": 2
+        },
+        "hope": 0.15
+      },
+      "campaigns": {
+        "eab266e3fb82e2b1334c7cc1e953e30f": {
+          "locked": false,
+          "starting": false
+        }
+      }
+    }
+  ]
+}

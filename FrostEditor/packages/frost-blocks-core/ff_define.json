@@ -1,0 +1,23 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_define",
+  "operation": "define",
+  "category": "Funciones",
+  "messageEs": "Definir %1 %2",
+  "inputs": [
+    {
+      "type": "Text",
+      "name": "NAME",
+      "default": "ajustes",
+      "shadowBlock": "ff_text"
+    },
+    {
+      "type": "Statements",
+      "name": "BODY",
+      "default": ""
+    }
+  ],
+  "target": "FrostGameplay/1",
+  "verificationStatus": "experimental",
+  "tier": "advanced"
+}

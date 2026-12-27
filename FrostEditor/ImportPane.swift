@@ -55,9 +55,8 @@ extension Studio {
         guard session == self.mapSession else { return }
         do {
           let data = try result.get()
-          guard self.extra.assets.count < 128,
-            self.binaries.values.reduce(data.count, { $0 + $1.count }) <= 134_217_728
-          else { throw Problem("Máximo de 128 activos y 128 MB por proyecto.") }
+          guard self.binaries.values.reduce(data.count, { $0 + $1.count }) <= 134_217_728
+          else { throw Problem("Máximo de 128 MB por proyecto.") }
           var next=self.extra
           if let target {
             guard let index=next.definitions.firstIndex(where:{$0.id==target}) else {
@@ -216,24 +215,24 @@ struct MaterialControls:View {
   }
   func channel(_ label:String,_ value:String,_ target:TextureChannel) -> some View {
     HStack {
-      Picker(label,selection:Binding(get:{value},set:{ key in
+      Picker(tr(label),selection:Binding(get:{value},set:{ key in
         edit { asset in
           if target == .normal { asset.normal=key.isEmpty ? nil:key }
           else { asset.pbr=key }
         }
       })) {
-        Text("Sin textura").tag("")
+        Text(tr("Sin textura")).tag("")
         ForEach(s.extra.assets.filter(\.png)) { Text($0.name).tag($0.id) }
       }
       if let owner {
-        Button("Importar…") { s.importAsset(forType:owner,albedoOf:mesh,channel:target) }
-          .disabled(s.busy).help("Importar y asignar "+label)
+        Button(tr("Importar…")) { s.importAsset(forType:owner,albedoOf:mesh,channel:target) }
+          .disabled(s.busy).help(tr("Importar y asignar "+label))
       }
     }
   }
   var body:some View {
     if let a=s.extra.assets.first(where:{$0.id==mesh && !$0.png}) {
-      Picker("Material",selection:Binding(get:{a.packedPBR == true},set:{ packed in
+      Picker(tr("Material"),selection:Binding(get:{a.packedPBR == true},set:{ packed in
         edit { asset in
           guard (asset.packedPBR == true) != packed else {return}
           asset.packedPBR=packed
@@ -242,23 +241,23 @@ struct MaterialControls:View {
           asset.invertY=nil
         }
       })) {
-        Text("Mapas separados").tag(false)
-        Text("_NOR de Liquid").tag(true)
+        Text(tr("Mapas separados")).tag(false)
+        Text(tr("_NOR de Liquid")).tag(true)
       }.pickerStyle(.segmented)
       if a.packedPBR == true {
         channel("_NOR",a.pbr,.packed)
-        Text("R rugosidad · G normal Y · B metal · A normal X").font(.caption).foregroundStyle(dim)
+        Text(tr("R rugosidad · G normal Y · B metal · A normal X")).font(.caption).foregroundStyle(dim)
       } else {
         channel("PBR · G rugosidad, B metal",a.pbr,.properties)
         channel("Normales RGB",a.normal ?? "",.normal)
         if !(a.normal ?? "").isEmpty {
-          Toggle("Invertir Y · mapa DirectX",isOn:Binding(get:{a.invertY == true},
+          Toggle(tr("Invertir Y · mapa DirectX"),isOn:Binding(get:{a.invertY == true},
             set:{ value in edit { $0.invertY=value } }))
         }
       }
-      Text("PNG de datos de 8 bits por canal").font(.caption).foregroundStyle(dim)
+      Text(tr("PNG de datos de 8 bits por canal")).font(.caption).foregroundStyle(dim)
       if s.extra.definitions.filter({$0.asset==mesh}).count>1 {
-        Text("Los tipos que usan este modelo comparten su material.").font(.caption).foregroundStyle(amber)
+        Text(tr("Los tipos que usan este modelo comparten su material.")).font(.caption).foregroundStyle(amber)
       }
     }
   }
@@ -268,34 +267,99 @@ struct ImportPane: View {
   @ObservedObject var s: Studio
   var selected:String { s.assetSelection }
   @State var box = true
-  func texture(_ label: String, _ i: Int, _ key: WritableKeyPath<LocalAsset, String>) -> some View {
+  private func changeSnow(_ id:String,_ edit:(inout SnowSettings?)->Void) {
+    if let index=s.extra.assets.firstIndex(where:{$0.id==id}) { edit(&s.extra.assets[index].snow) }
+  }
+  private func controls(_ a:LocalAsset,_ bytes:Data) -> some View {
+    VStack(spacing:10) {
+      if a.png, let image = NSImage(data: bytes) {
+        Image(nsImage: image).resizable().scaledToFit().frame(maxHeight:320)
+      } else if !a.png {
+        MeshInspector(
+          bytes: bytes, asset: a, files: s.binaries, box: box
+        )
+        .id(a.previewKey+String(box)).frame(height:220).card()
+        HStack {
+          Text(bytes.count==96 ? authorText("1 triángulo","1 triangle") : tr("\(bytes.count/96) triángulos"))
+          Toggle(tr("Caja de límites"), isOn: $box)
+        }
+        texture("Albedo", a, \.albedo)
+        Button(tr("Crear edificio con este modelo…")) {
+          s.originalSheet=OriginalRequest(id:"",recipient:.model(a.id))
+        }.disabled(s.busy)
+        ForEach(s.extra.definitions.filter { $0.asset == a.id }) { type in
+          Button { s.openTypeBlocks(type) } label: { Label(tr("Programar " + type.blockName),systemImage:"puzzlepiece.extension") }
+        }
+        MaterialControls(s:s,mesh:a.id,owner:nil)
+        Toggle(tr("Cubierta automática de nieve"), isOn:Binding(
+          get:{ a.snow != nil },set:{ flag in changeSnow(a.id) { $0 = flag ? SnowSettings() : nil } }))
+          .disabled(bytes.count > 9_600_000)
+        if let snow = a.snow {
+          HStack {
+            Stepper(tr("Espesor \(snow.depth) ‰"),value:Binding(get:{ snow.depth },
+              set:{ depth in changeSnow(a.id) { $0?.depth = depth } }),in:1...15)
+            Stepper(tr("Pendiente máxima \(snow.slope)°"),value:Binding(get:{ snow.slope },
+              set:{ slope in changeSnow(a.id) { $0?.slope = slope } }),in:15...65)
+          }
+          Text(tr("Espesor relativo al lado mayor en planta. Nieve fija para todas las instancias y estaciones."))
+            .font(.caption).foregroundStyle(dim)
+        }
+        if let type=s.currentType {
+          Button(tr("Usar en " + type.title)) {
+            if let index=s.extra.definitions.firstIndex(where:{$0.id==type.id}) {
+              s.extra.types?[index].asset=a.id
+              s.returnToBuilding()
+            }
+          }
+        }
+        Menu(tr("Instancias · " + String(s.extra.instances.filter{$0.asset==a.id}.count))) {
+          ForEach(s.extra.instances.filter{$0.asset==a.id}) { o in
+            Button(tr(o.name+" · "+o.id.prefix(8))) { s.showInstance(o) }
+          }
+        }
+        Button(tr("Ir a Objetos para colocar")) {
+          s.section = .map
+          s.tool = .assets
+          s.selected = nil
+          s.outliner = false
+          s.painting = false
+          s.objectQuery = a.name
+        }
+      }
+    }.padding(.horizontal,4)
+  }
+  func texture(_ label: String, _ asset: LocalAsset, _ key: WritableKeyPath<LocalAsset, String>) -> some View {
     Picker(
-      label,
+      tr(label),
       selection: Binding(
-        get: { s.extra.assets[i][keyPath: key] }, set: { s.extra.assets[i][keyPath: key] = $0 })
+        get: { asset[keyPath:key] }, set: { value in
+          if let index=s.extra.assets.firstIndex(where:{$0.id==asset.id}) { s.extra.assets[index][keyPath:key]=value }
+        })
     ) {
-      Text("Sin textura").tag("")
-      ForEach(s.extra.assets.filter { $0.png }) { a in Text(a.name).tag(a.id) }
+      Text(tr("Sin textura")).tag("")
+      ForEach(s.extra.assets.filter { $0.png }) { a in Text(tr(a.name)).tag(a.id) }
     }
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       HStack {
-        Button("‹ Ficha de edificio") { s.returnToBuilding() }
-        Text("Inspector de activos").font(.title.bold())
+        Button(tr("‹ Ficha de edificio")) { s.returnToBuilding() }
+        Text(tr("Inspector de activos")).font(.title.bold())
         Spacer()
-        Button("Deshacer") { s.undo() }.disabled(s.scenePast.isEmpty)
-        Button("Rehacer") { s.undo(true) }.disabled(s.sceneFuture.isEmpty)
-        Button("Importar…") { s.importAsset() }.disabled(s.busy)
+        Button(tr("Deshacer")) { s.undo() }.disabled(s.scenePast.isEmpty)
+        Button(tr("Rehacer")) { s.undo(true) }.disabled(s.sceneFuture.isEmpty)
+        Button(tr("Importar…")) { s.importAsset() }.disabled(s.busy)
       }
-      Text(
-        "OBJ, FBX, glTF y GLB mediante Blender local. Asigna los PNG aparte. Los modelos estáticos con albedo se exportan desde Proyecto."
-      ).foregroundStyle(dim)
+      Text(authorText("Importa OBJ, FBX, glTF o GLB con Blender local. Asigna la textura PNG por separado.",
+                      "Import OBJ, FBX, glTF or GLB with local Blender. Assign the PNG texture separately.")).foregroundStyle(dim)
       HStack {
         ScrollView {
           ForEach(s.extra.assets) { a in
-            Entry(title: a.name, icon: a.png ? "photo" : "cube", active: a.id == selected) {
-              s.assetSelection = a.id
+            HStack(spacing:4) {
+              Entry(title:s.assetLabel(a),icon:a.png ? "photo":"cube",active:a.id==selected,verbatim:true) {
+                s.assetSelection = a.id
+              }
+              EraseAssetButton(s:s,asset:a,compact:true)
             }
           }
         }.frame(width: 210)
@@ -305,69 +369,18 @@ struct ImportPane: View {
         {
           let a = s.extra.assets[i]
           VStack {
-            if a.png, let image = NSImage(data: bytes) {
-              Image(nsImage: image).resizable().scaledToFit()
-            } else if !a.png {
-              MeshInspector(
-                bytes: bytes, asset: a, files: s.binaries, box: box
-              )
-              .id(a.previewKey+String(box)).frame(minHeight: 155).card()
-              HStack {
-                Text("\(bytes.count/96) triángulos")
-                Toggle("Caja de límites", isOn: $box)
-              }
-              texture("Albedo", i, \.albedo)
-              Button("Crear edificio con este modelo…") {
-                s.originalSheet=OriginalRequest(id:"",recipient:.model(a.id))
-              }.disabled(s.busy || s.extra.definitions.count>=16)
-              MaterialControls(s:s,mesh:a.id,owner:nil)
-              Toggle("Cubierta automática de nieve", isOn:Binding(
-                get:{ a.snow != nil },set:{ s.extra.assets[i].snow = $0 ? SnowSettings() : nil }))
-                .disabled(bytes.count > 9_600_000)
-              if let snow = a.snow {
-                HStack {
-                  Stepper("Espesor \(snow.depth) ‰",value:Binding(get:{ snow.depth },
-                    set:{ s.extra.assets[i].snow?.depth = $0 }),in:1...15)
-                  Stepper("Pendiente máxima \(snow.slope)°",value:Binding(get:{ snow.slope },
-                    set:{ s.extra.assets[i].snow?.slope = $0 }),in:15...65)
-                }
-                Text("Espesor relativo al lado mayor en planta. Nieve fija para todas las instancias y estaciones.")
-                  .font(.caption).foregroundStyle(dim)
-              }
-              if let type=s.currentType {
-                Button("Usar en " + type.title) {
-                  if let index=s.extra.definitions.firstIndex(where:{$0.id==type.id}) {
-                    s.extra.types?[index].asset=a.id
-                    s.returnToBuilding()
-                  }
-                }
-              }
-              Menu("Instancias · " + String(s.extra.instances.filter{$0.asset==a.id}.count)) {
-                ForEach(s.extra.instances.filter{$0.asset==a.id}) { o in
-                  Button(o.name+" · "+o.id.prefix(8)) { s.showInstance(o) }
-                }
-              }
-              Button("Ir a Objetos para colocar") {
-                s.section = .map
-                s.tool = .assets
-                s.selected = nil
-                s.outliner = false
-                s.painting = false
-                s.objectQuery = a.name
-              }
+            HStack {
+              Text(s.assetLabel(a)).bold().lineLimit(1).truncationMode(.middle)
+              Spacer()
+              EraseAssetButton(s:s,asset:a)
             }
-            Button("Retirar activo", role: .destructive) {
-              let id = a.id
-              s.extra.assets.removeAll { $0.id == id }
-              s.binaries.removeValue(forKey: id)
-              s.assetSelection = ""
-            }.disabled(
-              s.extra.typeAssets.contains(a.id) || s.extra.menu?.contains(a.id) == true || s.extra.textures.values.contains(a.id)
-                || s.extra.instances.contains { $0.asset == a.id }
-                || s.extra.assets.contains { $0.maps.contains(a.id) })
+            if let issue=s.assetRemovalIssue(a.id) { Text(issue).font(.callout).foregroundStyle(treeGold) }
+            ScrollView {
+              controls(a,bytes)
+            }.id(a.id)
           }.frame(maxWidth: .infinity)
         } else {
-          Text(s.currentType.map { "Importa un modelo o selecciona uno y pulsa «Usar en " + $0.title + "»." } ?? "El modelo original se consulta en la ficha. Para sustituirlo en un tipo nuevo, créalo y asígnale aquí una malla importada.").foregroundStyle(dim)
+          Text(tr(s.currentType.map { "Importa un modelo o selecciona uno y pulsa «Usar en " + $0.title + "»." } ?? "El modelo original se consulta en la ficha. Para sustituirlo en un tipo nuevo, créalo y asígnale aquí una malla importada.")).foregroundStyle(dim)
         }
       }
     }

@@ -22,7 +22,13 @@ JOURNAL = 'Runtime/FrostEditor-Test.json'
 ROLE_JOURNAL = 'Runtime/FrostEditor-Roles.json'
 SUFFIXES = ('.frostmap.json','.frostdesign.json')
 ID=r'[a-z][a-z0-9_]{0,63}'
-OUTPUT=re.compile(rf'Mods/{ID}/(?:Buildings/Types\.json|Behaviors/main\.json|Assets/(?:Snow_[0-9a-f]{{32}}\.json|Static(?:_[0-9a-f]{{32}})?\.mesh|(?:Albedo|Material)(?:_[0-9a-f]{{32}})?\.dds)|Menu/{ID}\.frostmenu\.json|mod\.json|Gameplay/Gameplay\.json|Maps/{ID}\.frost(?:terrain|scene)|Maps/{ID}\.frost(?:design|map|endless)\.json|(?:Laws|Technologies|Events|Campaigns)/{ID}\.frosttree\.json)')
+OUTPUT=re.compile(rf'Mods/{ID}/(?:Config/(?:common|templates)_[0-9a-f]{{8}}\.frostconfig\.json|Buildings/Types\.json|Behaviors/main\.json|Assets/(?:Snow_[0-9a-f]{{32}}\.json|Static(?:_[0-9a-f]{{32}})?\.mesh|(?:Albedo|Material)(?:_[0-9a-f]{{32}})?\.dds)|Menu/{ID}\.frostmenu\.json|mod\.json|Gameplay/Gameplay\.json|Maps/{ID}\.frost(?:terrain|scene)|Maps/{ID}\.frost(?:design|map|endless)\.json|(?:Laws|Technologies|Events|Campaigns)/{ID}\.frosttree\.json)')
+CAMPAIGN_OUTPUT=re.compile(rf'Mods/{ID}/Campaigns/(?:[a-zA-Z0-9_]+\.frostcampaign\.json|Assets/[a-zA-Z0-9_]+\.(?:bin|dds))')
+SITE='el_ultimo_otono_whatif'
+SITE_NATIVE={
+    'Native/Mod.m':'52b71bd7cc2d5b46702618939a034c6301310a1cd2942c13cbc23cb8b87c9497',
+    'Native/mod.dylib':'0f799ce41844c02434153f371e47dd1b232d7667d733d8f714ba2f5b9118b73d',
+}
 OLD_OUTPUT=re.compile(rf'Mods/{ID}/(?:Gameplay|mod)\.json|Maps/{ID}\.frost(?:design|map|tree)\.json')
 TOOLS = {
     'Developer/AppEntry/mods.py':'513e8a9284cddc8c4d14e597d93c72d0e3e7f19e56e209a934a6aad7ab4e98f7',
@@ -64,7 +70,7 @@ def checked(path):
 
 def checked_bytes(path):
     info=checked(path).lstat()
-    require(stat.S_ISREG(info.st_mode) and info.st_size<=(48*1024*1024 if path.suffix in (".frostterrain",".frostscene") else 12*1024*1024 if path.parent.name=="Assets" else 1048576) and info.st_nlink==1, 'Archivo no admitido · '+path.name)
+    require(stat.S_ISREG(info.st_mode) and info.st_size<=(48*1024*1024 if path.suffix in (".frostterrain",".frostscene") else 12*1024*1024 if path.parent.name=="Assets" else max(1048576,os.sysconf('SC_PHYS_PAGES')*os.sysconf('SC_PAGE_SIZE')//512)) and info.st_nlink==1, 'Archivo no admitido · '+path.name)
     return path.read_bytes()
 
 
@@ -221,15 +227,19 @@ APPENTRY_MANIFESTS={
     12:'fb9a91e493c52393e7a9e9d2dfee9c08117c0f29580f680852927ed2cf7aff7a',
 }
 
+PINS=HERE/'FrameworkPins.json'
+if PINS.is_file():
+    APPENTRY_MANIFESTS.update(json.loads(PINS.read_bytes()))
+
 def portable_profile():
-    if (CODE/'Manifest.json').is_file() and hashlib.sha256(checked_bytes(CODE/'Manifest.json')).hexdigest()==APPENTRY_MANIFESTS[12]:
+    if (CODE/'Manifest.json').is_file() and hashlib.sha256(checked_bytes(CODE/'Manifest.json')).hexdigest() in {v for k,v in APPENTRY_MANIFESTS.items() if k==12 or isinstance(k,str)}:
         return appentry_profile()
     return {}
 
 def appentry_profile():
     raw=checked_bytes(CODE/'Manifest.json')
     require(hashlib.sha256(raw).hexdigest() in APPENTRY_MANIFESTS.values(),
-            'Manifiesto de FrostFramework no reconocido. Se requiere 0.6 b8–b12 para este lector.')
+            'Manifiesto de FrostFramework no reconocido. Se requiere 0.6 para este lector.')
     files=json.loads(raw)['files']
     return {'Developer/AppEntry/'+name:record['sha256'] for name,record in files.items()}
 
@@ -366,7 +376,7 @@ def validate(stage, live=False):
         require(not live,'El perfil dev1 solo permite validar y exportar. No se puede activar en partida.')
         require(not (development and local_city),'Separa la ciudad y los tipos propios.')
         require(construction and any(p and checksum(CODE/'mods.py')==p['Developer/AppEntry/mods.py']
-                                     for p in (portable_profile(),B8,BEHAVIOR_TOOLS)),'El banco necesita datos de FrostFramework 0.6 b7–b12.')
+                                     for p in (portable_profile(),B8,BEHAVIOR_TOOLS)),'El banco necesita datos de FrostFramework 0.6.')
         use_development_profile()
         print('Banco aislado · '+(CITY_PROFILE if local_city else TYPES_PROFILE)+' · no instalar en el juego')
     import integration as api
@@ -376,26 +386,32 @@ def validate(stage, live=False):
     old=checksum(CODE/'mods.py')==STABLE_TOOLS['Developer/AppEntry/mods.py']
     if any(stage.glob('Mods/*/Buildings/Types.json')):
         require(construction and any(t and checksum(CODE/'frostbuilding.py')==t['Developer/AppEntry/frostbuilding.py'] for t in (portable_profile(),B8,BEHAVIOR_TOOLS,B5_TOOLS)),
-                'Los tipos independientes requieren FrostFramework 0.6 b7–b12 en Mac (b5 para Casa y Caldera heredadas) y Frost162.')
+                'Los tipos independientes requieren FrostFramework 0.6 en Mac (b5 para Casa y Caldera heredadas) y Frost162.')
     mixed=list(stage.glob('Mods/*/'+BEHAVIOR))
     if mixed:
-        require(len(mixed)==1,'Un proyecto admite un mod principal con comportamientos.')
+        expected=set()
+        building_sheet=None
         if old:
             require(not live,'Instala FrostFramework 0.6 antes de preparar una partida.')
             require(BEHAVIOR_TOOLS and checksum(HERE/'behavior_contract.py')==BEHAVIOR_TOOLS['Developer/AppEntry/mods.py'],
                     'Falta el lector de FrostFramework 0.6 en la aplicación.')
             import behavior_contract as mods
-        raw=checked(mixed[0])
-        checksum(raw)
-        doc=api.parse_json(raw.read_bytes())
-        building=isinstance(doc,dict) and 'building' in doc
-        if building:
-            require(construction,'Edificio propio requiere la revisión de FrostFramework 0.6 con construcción y Frost162 en macOS.')
-            if 'sheet' in doc['building']:
-                require(any(p and checksum(CODE/'frostbuilding.py')==p['Developer/AppEntry/frostbuilding.py'] for p in (portable_profile(),B8,BEHAVIOR_TOOLS,B5_TOOLS,B4_TOOLS)),
-                        'Las pestañas nativas requieren FrostFramework 0.6 b4 con Frost162.')
-        for program in (doc['documents'].values() if multi else [doc]):
-            behavior_lab(json.dumps(dict(behavior=program,frames=[]),ensure_ascii=False).encode())
+        for path in sorted(mixed):
+            raw=checked(path)
+            checksum(raw)
+            doc=api.parse_json(raw.read_bytes())
+            many=isinstance(doc,dict) and doc.get('schema')=='FrostBehaviors/2'
+            if many:
+                expected.update(k for k,d in doc['documents'].items() if 'sheet' in d)
+            if isinstance(doc,dict) and 'building' in doc:
+                building=True
+                building_sheet=doc['building'].get('sheet')
+                require(construction,'Edificio propio requiere la revisión de FrostFramework 0.6 con construcción y Frost162 en macOS.')
+                if 'sheet' in doc['building']:
+                    require(any(p and checksum(CODE/'frostbuilding.py')==p['Developer/AppEntry/frostbuilding.py'] for p in (portable_profile(),B8,BEHAVIOR_TOOLS,B5_TOOLS,B4_TOOLS)),
+                            'Las pestañas nativas requieren FrostFramework 0.6 b4 con Frost162.')
+            for program in (doc['documents'].values() if many else [doc]):
+                behavior_lab(json.dumps(dict(behavior=program,frames=[]),ensure_ascii=False).encode())
         print('Comportamientos · Grafo y Lua compilados en BehaviorLab. La ejecución en partida requiere 0.6.')
 
     staged=[]
@@ -407,7 +423,11 @@ def validate(stage, live=False):
         if f.is_dir():
             continue
         rel=f.relative_to(stage).as_posix()
-        require(OUTPUT.fullmatch(rel),'Contenido de salida inesperado · '+rel)
+        site_native=rel in ('Mods/'+SITE+'/'+key for key in SITE_NATIVE)
+        campaign=CAMPAIGN_OUTPUT.fullmatch(rel)
+        if campaign or site_native:
+            require(not live and (CODE/'frostcampaign.py').is_file(),'Las campañas necesitan el lector de FrostFramework 0.6 y una validación aislada.')
+        require(OUTPUT.fullmatch(rel) or campaign or site_native,'Contenido de salida inesperado · '+rel)
         if f.name.endswith('.frostendless.json'):
             require((CODE/'frostendless.py').is_file(),'Instala FrostFramework 0.5 para la novena ficha.')
         if f.name.endswith('.frostmenu.json'):
@@ -417,42 +437,55 @@ def validate(stage, live=False):
                     {group['Developer/AppEntry/mods.py'] for group in
                      (TERRAIN_TOOLS,MENU_TOOLS,ENDLESS_TOOLS,CITY_TOOLS,MOTION_TOOLS,CITY_BUNDLE_TOOLS,ROLE_TOOLS,UPDATE_TOOLS,UNIVERSAL_TOOLS,STABLE_TOOLS,portable_profile(),B8,BEHAVIOR_TOOLS,B5_TOOLS,B4_TOOLS,B2_TOOLS,LEGACY_BEHAVIOR_TOOLS) if group},
                     'Instala FrostFramework 0.5 para exportar el terreno.')
-        if '/Assets/' in rel:
+        if '/Assets/' in rel and not campaign:
             if f.name.startswith('Snow_'):
-                require(checksum(CODE/'frostmaps.py') in (MULTI_READER,ROLE_READER,UNIVERSAL_READER,STABLE_READER) and checksum(CODE/'frostmesh.py') in (STABLE_TOOLS['Developer/AppEntry/frostmesh.py'],UNIVERSAL_TOOLS['Developer/AppEntry/frostmesh.py'],ROLE_TOOLS['Developer/AppEntry/frostmesh.py'],SNOW_MESH,ENDLESS_TOOLS['Developer/AppEntry/frostmesh.py']),
+                require(portable_profile() or checksum(CODE/'frostmaps.py') in (MULTI_READER,ROLE_READER,UNIVERSAL_READER,STABLE_READER) and checksum(CODE/'frostmesh.py') in (STABLE_TOOLS['Developer/AppEntry/frostmesh.py'],UNIVERSAL_TOOLS['Developer/AppEntry/frostmesh.py'],ROLE_TOOLS['Developer/AppEntry/frostmesh.py'],SNOW_MESH,ENDLESS_TOOLS['Developer/AppEntry/frostmesh.py']),
                         'Actualiza a FrostFramework 0.5 para generar cubiertas de nieve.')
             if f.name.startswith('Material_'):
-                require(checksum(CODE/'frostmaps.py') in (MULTI_READER,ROLE_READER,UNIVERSAL_READER,STABLE_READER) and checksum(CODE/'frostmesh.py') in (STABLE_TOOLS['Developer/AppEntry/frostmesh.py'],UNIVERSAL_TOOLS['Developer/AppEntry/frostmesh.py'],ROLE_TOOLS['Developer/AppEntry/frostmesh.py'],PBR_MESH,SNOW_MESH,ENDLESS_TOOLS['Developer/AppEntry/frostmesh.py']),
+                require(portable_profile() or checksum(CODE/'frostmaps.py') in (MULTI_READER,ROLE_READER,UNIVERSAL_READER,STABLE_READER) and checksum(CODE/'frostmesh.py') in (STABLE_TOOLS['Developer/AppEntry/frostmesh.py'],UNIVERSAL_TOOLS['Developer/AppEntry/frostmesh.py'],ROLE_TOOLS['Developer/AppEntry/frostmesh.py'],PBR_MESH,SNOW_MESH,ENDLESS_TOOLS['Developer/AppEntry/frostmesh.py']),
                         'Actualiza a FrostFramework 0.5 para exportar materiales PBR.')
             readers=(STATIC_READER,MULTI_READER) if f.name in ('Static.mesh','Albedo.dds') else (MULTI_READER,)
-            require(checksum(CODE/'frostmaps.py') in readers+(ROLE_READER,UNIVERSAL_READER,STABLE_READER),'Actualiza a FrostFramework 0.5 para exportar estos modelos.')
+            require(portable_profile() or checksum(CODE/'frostmaps.py') in readers+(ROLE_READER,UNIVERSAL_READER,STABLE_READER),'Actualiza a FrostFramework 0.5 para exportar estos modelos.')
         files[rel]=checksum(f)
         if f.name=='mod.json':
             spec,digest=mods.manifest(f.parent)
             require(spec.get('type')=='bundle','Formato de mod incompatible.')
             if spec.get('framework')=='>=0.5':
-                require(checksum(CODE/'frostmaps.py')==STABLE_READER,'Instala FrostFramework 0.5 para esta exportación.')
+                require(portable_profile() or checksum(CODE/'frostmaps.py')==STABLE_READER,'Instala FrostFramework 0.5 para esta exportación.')
             if spec.get('framework')=='>=4.51':
-                require(checksum(CODE/'frostmaps.py') in (ROLE_READER,UNIVERSAL_READER,STABLE_READER),'Actualiza a FrostFramework 0.5 para exportar funciones de objetos.')
+                require(portable_profile() or checksum(CODE/'frostmaps.py') in (ROLE_READER,UNIVERSAL_READER,STABLE_READER),'Actualiza a FrostFramework 0.5 para exportar funciones de objetos.')
             staged.append((f.parent,spec))
             declared[rel]=digest
             for key,sha in mods.contents(f.parent,spec).items():
-                require(key!=mods.NATIVE,'El editor no exporta código nativo.')
+                if key in SITE_NATIVE:
+                    require(not live and spec.get('id')==SITE and spec.get('version')=='0.3.4'
+                            and 'Campaigns/site113.frostcampaign.json' in spec['content']
+                            and all(spec['content'].get(k)==v for k,v in SITE_NATIVE.items()),
+                            'Solo se acepta el controlador revisado de Site113 0.3.4.')
                 declared[str(Path(rel).parent/key)]=sha
         elif f.name.endswith(SUFFIXES):
             require(scene is None,'El proyecto solo admite una escena.')
             plan=api.read_json(f)
             scene=plan['scene']
             if any(o.get('asset')=='wh_dreadnought' and o.get('enabled',True) for o in plan.get('design',{}).get('objects',[])):
-                require(checksum(CODE/'frostmaps.py') in (LANDSHIP_READER,TINTED_READER,STEEL_READER,STATIC_READER,MULTI_READER,ROLE_READER,UNIVERSAL_READER,STABLE_READER),
-                        'Usa FrostFramework 0.5 para probar el acero. En r4.36 y r4.38 se ve naranja. En r4.37 las dos piezas desaparecen. Puedes guardar el proyecto y verlo en Metal.')
+                require(portable_profile() or checksum(CODE/'frostmaps.py') in (LANDSHIP_READER,TINTED_READER,STEEL_READER,STATIC_READER,MULTI_READER,ROLE_READER,UNIVERSAL_READER,STABLE_READER),
+                        'Usa FrostFramework 0.5 para probar el acero. En r4.36 y r4.38 se ve naranja. En r4.37 las dos piezas desaparecen. Puedes guardar el proyecto y verlo en 3D.')
     require(staged and files==declared,'Los archivos no coinciden con mod.json.')
+    campaigns=[key for key in files if key.endswith('.frostcampaign.json')]
+    native_site=any('/Native/' in key for key in files)
+    if campaigns:
+        require(not live and len(staged)==len(campaigns)==1 and (staged[0][1]['id']==SITE)==native_site,
+                'Exporta una campaña por proyecto y conserva el controlador de Site113.')
     packages=[]
     # Validar también las dependencias nativas sin cargar código ni publicar archivos.
     menus=[]
     with tempfile.TemporaryDirectory() as work:
         result=mods.prepare(ROOT,Path(work).resolve(),PrivateCopy,api.r2_reference()['baseline']['game_uuid'],
                             menus,packages,staged=staged,isolated=not live)
+        if native_site:
+            require(any(row['id']==SITE and row.get('early') and row.get('reserve')==SITE_NATIVE['Native/mod.dylib']
+                        for row in result['load']),'Falta el controlador temprano de Site113. Comprueba Xcode.')
+            print('Site113 · controlador compilado en privado y reserva verificada')
         if live:
             require(not result['skipped'],'Revisa los mods instalados · '+str(result['skipped'][:1]))
     if old and mixed:
@@ -467,6 +500,9 @@ def validate(stage, live=False):
             path=Path(os.environ['FROSTEDITOR_RESOURCES'])/'Invernia.zip'
             require(path.is_file(),'Falta el perfil local de Invernia. Prepara la caché de nuevo.')
             options['city_motion']=api.read_verified(checked(path),max_bytes=8*1024**2)[0]
+        if (CODE/'session_composer.py').is_file():
+            import frostupdates
+            options.update(base_updates=frostupdates.load(ROOT),native_menus=menus)
         payload,report=gp.compile_content(ROOT,packages,legacy=live,replace_scene=None if independent else scene,**options)
     except (RuntimeError,ValueError) as error:
         messages={
@@ -480,6 +516,9 @@ def validate(stage, live=False):
         if str(error) in messages:
             raise ValueError(messages[str(error)]) from error
         raise
+    if campaigns:
+        require(len(report.get('campaigns',[]))==1,'No se compiló la campaña.')
+        print('FrostCampaign/1 · ciudad y Tierrahelada compiladas · '+('Site113' if native_site else 'selector general'))
     if building:
         require(report.get('building'),'No se pudo registrar el edificio. Revisa las plantillas de Taller en Un nuevo hogar.')
     if report.get('building') or report.get('types'):
@@ -490,17 +529,16 @@ def validate(stage, live=False):
         require(report.get('buildingApplied') is True and not report.get('updatePriority'),
                 'Frost162 no pudo integrar el edificio sin conflictos.')
         if multi:
-            expected={k for k,d in doc['documents'].items() if 'sheet' in d}
             require(set(report.get('typeSheets',{}))==expected and (not expected or 0xb30fcbf7 in payload['templates']),
                     'Faltan pestañas por tipo.')
             if expected:
                 verify_sheet_routes(report,json.loads((Path(os.environ['FROSTEDITOR_RESOURCES'])/'PanelArt/BuildingRoutes.json').read_bytes()))
             for key,link in report.get('typeSheets',{}).items():
                 print('Pestaña',key,link['route'],link['tab'])
-        if building and 'sheet' in doc['building']:
+        if building and building_sheet is not None:
             require(report.get('buildingSheet') and 0xb30fcbf7 in payload['templates'],
                     'Falta la plantilla de la ficha nativa.')
-            print('Ficha nativa ·',doc['building']['sheet'],'·',report['buildingSheet'])
+            print('Ficha nativa ·',building_sheet,'·',report['buildingSheet'])
         for item in report.get('types') or [report['building']]:
             print('Edificio propio experimental · Frost162 ·',item['title'])
     elif any(key.endswith('.frostscene') for key in files):
@@ -516,6 +554,10 @@ def validate(stage, live=False):
             require(not report.get('updatePriority'),'Una actualización sustituiría archivos de la ciudad.')
             if any(info['id']=='frost162' for info in layer[2]):
                 print('Composición validada con Frost162 · 1.6.2 no oficial')
+    if report.get('configs'):
+        if not (report.get('building') or report.get('types')):
+            payload,report=frostupdates.compose(options['base_updates'],(payload,report))
+        print('Sistemas ·',report['configs']['splices'],'cambios en',len(report['configs']['members']),'recursos · macOS 1.6.1 · prueba en juego pendiente')
     for family,group in payload.items():
         if family=='videos':
             require(set(group)=={gp.INTRO_ID} and len(group[gp.INTRO_ID])==gp.INTRO_BYTES,'Vídeo incompatible.')
@@ -527,7 +569,7 @@ def validate(stage, live=False):
                     raise ValueError('Usa FrostFramework 0.5 para combinar Frost162 con una ciudad completa.') from error
                 raise
         else:
-            gp.pack(group)
+            gp.pack(group,gp.slot_limit(family+'_001.dat'))
     if 'menu' in report:
         menu=report['menu']
         require('3763b071' not in menu['templates'] or not any('schema' in m for m in menus),
@@ -767,6 +809,19 @@ def bridge(action,*args):
 
 
 def main(action,*args):
+    if action in ('read-map','write-map'):
+        verify('Developer/')
+        sys.path.append(str(CODE))
+        from map_exchange import transfer
+        return transfer(action,ROOT,CODE,Path(args[0]),Path(args[1]))
+    if action=='systems':
+        verify('Developer/')
+        require('Developer/AppEntry/frostconfig.py' in portable_profile(),
+                'Actualiza FrostFramework 0.6 para usar Sistemas.')
+        sys.path.append(str(CODE))
+        import frostconfig, system_recipes
+        values = json.loads(checked_bytes(Path(args[1])))
+        return print(json.dumps(system_recipes.compile_files(ROOT, HERE/'Systems.json',args[0],values,frostconfig)))
     if action=='simulate-behavior':
         data=Path(args[0]).read_bytes()
         doc=json.loads(data)
@@ -791,6 +846,17 @@ def main(action,*args):
         sys.path[:0]=[str(HERE/'Readers'),str(CODE),str(HERE/'Build')]
         from city_scene import export
         return export(Path(args[0]),Path(os.environ['FROSTEDITOR_RESOURCES'])/'Invernia.zip')
+    if action=='import-terrain':
+        source,dest=map(Path,args)
+        require(not dest.is_symlink() and dest.is_absolute(),'Carpeta temporal no válida.')
+        dest=dest.resolve(strict=True)
+        require(source.is_absolute() and source.suffix.lower()=='.blend' and checked(source).is_file()
+                and source.stat().st_size<=512*1024**2,'Selecciona un .blend local de hasta 512 MiB.')
+        require(checked(dest).is_dir() and not list(dest.iterdir()),'El directorio temporal debe estar vacío.')
+        p=subprocess.run([blender(),'--background','--factory-startup','--disable-autoexec',
+                          '--python-exit-code','1','--python',str(HERE/'export_map.py'),'--',
+                          str(dest/'terrain.json'),str(source)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=90)
+        return require(p.returncode==0,'Error de Blender · '+p.stdout.decode(errors='replace')[-800:])
     if action=='import-city':
         sys.path.insert(0,str(HERE/'Readers'))
         from custom_city import convert
@@ -859,6 +925,7 @@ def main(action,*args):
             require(action in ('check','zip'),'Operación desconocida')
             files,scene=validate(stage)
             if action=='zip':
+                require(not any('/Native/' in key for key in files),'Site113 requiere una carpeta local.')
                 out=stage.parent/'export.zip'
                 with zipfile.ZipFile(out,'x',zipfile.ZIP_DEFLATED) as z:
                     city=any(k.endswith('.frostscene') for k in files)
@@ -877,12 +944,20 @@ def main(action,*args):
                             z.write(stage/rel,name)
                 with zipfile.ZipFile(out) as z:
                     require({'Mods/'+k:hashlib.sha256(z.read(k)).hexdigest() for k in z.namelist()}==files,'Fallo en el ZIP.')
+                if any(key.endswith('.frostconfig.json') for key in files) and len(list(stage.glob('Mods/*/mod.json')))==1:
+                    import mods
+                    packet=mods.read_archive(out.read_bytes())
+                    print('ZIP de sistemas verificado por FrostFramework · '+packet.name)
+                if any(key.endswith('.frostcampaign.json') for key in files):
+                    import mods
+                    mods.read_archive(out.read_bytes())
+                    print('ZIP de campaña releído por FrostFramework · macOS · prueba en juego pendiente')
                 specs=[json.loads(p.read_bytes()) for p in stage.glob('Mods/*/mod.json')]
                 local=any('buildingProfile' in spec or 'typesProfile' in spec or 'cityProfile' in spec for spec in specs)
                 monument=any(row['base']=='63fb8ae8eb540cbff341e6ec8bf6b404' for p in stage.glob('Mods/*/Buildings/Types.json') for row in json.loads(p.read_bytes()))
                 if local or monument:print('Perfil local de Mac. No instalar en Windows.')
                 elif not city:
-                    print('FrostFramework 0.6 b12 · macOS + Frost162 / Windows Steam 1.6.2 · '+('Copia el ZIP en Mods.' if len(specs)==1 and out.stat().st_size<=64*1024**2 and sum((stage/key).stat().st_size for key in files)<=64*1024**2 else 'Extrae las carpetas en Mods.'))
+                    print('FrostFramework 0.6 · macOS + Frost162 · '+('Copia el ZIP en Mods.' if len(specs)==1 and out.stat().st_size<=64*1024**2 and sum((stage/key).stat().st_size for key in files)<=64*1024**2 else 'Extrae las carpetas en Mods.'))
                 if behavior and not local:print('Windows: sin gasto de carbón de Liquid ni cambios de temperatura. Comprueba las acciones en partida.')
                 if city and local_city:print('FrostCity/3 · Referencias locales de Invernia · Solo banco de desarrollo')
                 elif city: print('Extrae las dos carpetas del ZIP en Mods · FrostFramework 0.6' if behavior else 'ZIP universal · macOS + Frost162 · Windows Steam 1.6.2')

@@ -1,0 +1,23 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_type_cost",
+  "operation": "type_cost",
+  "category": "Mi edificio",
+  "messageEs": "Construir con %1 = %2",
+  "inputs": [
+    {
+      "name": "RESOURCE",
+      "type": "Choice",
+      "default": "wood"
+    },
+    {
+      "name": "VALUE",
+      "type": "Number",
+      "default": 5,
+      "shadowBlock": "ff_number"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

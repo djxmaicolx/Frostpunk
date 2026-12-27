@@ -1,0 +1,23 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_map_stock",
+  "operation": "map_stock",
+  "category": "Mapa",
+  "messageEs": "Recursos iniciales %1 = %2",
+  "inputs": [
+    {
+      "type": "Choice",
+      "name": "RESOURCE",
+      "default": "Coal"
+    },
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 100
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

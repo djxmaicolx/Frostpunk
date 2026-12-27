@@ -9,7 +9,7 @@ import Foundation
     let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at:tmp,withIntermediateDirectories:false)
     defer { try? FileManager.default.removeItem(at:tmp) }
-    let library = ProjectLibrary(resources:tmp.appendingPathComponent("Datos-test/Resources"))
+    let library = ProjectLibrary(resources:tmp.appendingPathComponent("Recursos/Editor"))
     let empty = try library.scan()
     precondition(empty.isEmpty)
     var p = Project(profile: engine.catalog.profile)

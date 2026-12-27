@@ -1,0 +1,23 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_if_coal",
+  "operation": "if_coal",
+  "category": "Control",
+  "tier": "advanced",
+  "verificationStatus": "experimental",
+  "messageEs": "Si el carbón es menor que %1 %2",
+  "target": "BehaviorLab",
+  "inputs": [
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 100
+    },
+    {
+      "type": "Statements",
+      "name": "BODY",
+      "default": ""
+    }
+  ]
+}

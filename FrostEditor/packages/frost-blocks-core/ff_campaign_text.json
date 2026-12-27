@@ -1,0 +1,28 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_campaign_text",
+  "operation": "campaign_text",
+  "category": "Campaña",
+  "messageEs": "%1 de %2 %3",
+  "inputs": [
+    {
+      "name": "TEXT",
+      "type": "Choice",
+      "default": "title"
+    },
+    {
+      "name": "EPISODE",
+      "type": "Choice",
+      "default": ""
+    },
+    {
+      "name": "VALUE",
+      "type": "Text",
+      "default": "Un nuevo comienzo",
+      "shadowBlock": "ff_text"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

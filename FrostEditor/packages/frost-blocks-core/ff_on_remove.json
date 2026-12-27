@@ -1,0 +1,17 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_on_remove",
+  "operation": "on_remove",
+  "category": "Eventos",
+  "tier": "basic",
+  "verificationStatus": "offline_verified",
+  "messageEs": "Al retirar el edificio %1",
+  "target": "BehaviorLab",
+  "inputs": [
+    {
+      "type": "Statements",
+      "name": "BODY",
+      "default": ""
+    }
+  ]
+}

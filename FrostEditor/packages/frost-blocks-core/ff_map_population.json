@@ -1,0 +1,23 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_map_population",
+  "operation": "map_population",
+  "category": "Mapa",
+  "messageEs": "Población inicial %1 = %2",
+  "inputs": [
+    {
+      "type": "Choice",
+      "name": "GROUP",
+      "default": "Workers"
+    },
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 60
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

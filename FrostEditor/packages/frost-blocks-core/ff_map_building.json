@@ -1,0 +1,23 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_map_building",
+  "operation": "map_building",
+  "category": "Mapa",
+  "messageEs": "Edificios adicionales %1 × %2",
+  "inputs": [
+    {
+      "type": "Choice",
+      "name": "BUILDING",
+      "default": "6373a47b5aae7aad2d40767fbe2a88e2"
+    },
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 1
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

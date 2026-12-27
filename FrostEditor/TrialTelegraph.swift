@@ -28,25 +28,25 @@ struct TrialTelegraph:View {
     var body:some View {
         VStack(alignment:.leading,spacing:6) {
             HStack {
-                Text("Apoyo logístico").bold()
+                Text(tr("Apoyo logístico")).bold()
                 Spacer()
-                Text("\(u.support) / \(u.supportLimit)").monospacedDigit().foregroundStyle(ice)
+                Text(tr("\(u.support) / \(u.supportLimit)")).monospacedDigit().foregroundStyle(ice)
             }
-            if u.shipmentOptions.isEmpty {Text("Los pedidos requieren el perfil de El último otoño.").foregroundStyle(amber)}
-            else if u.shipmentClosed {Text("Ruta cerrada").foregroundStyle(amber)}
+            if u.shipmentOptions.isEmpty {Text(tr("Los pedidos requieren el perfil de El último otoño.")).foregroundStyle(amber)}
+            else if u.shipmentClosed {Text(tr("Ruta cerrada")).foregroundStyle(amber)}
             else if !u.power || (u.needsStreet && !u.street) {
-                Text(!u.power ? "Oficina apagada":"Falta una calle conectada").foregroundStyle(amber)
+                Text(tr(!u.power ? "Oficina apagada":"Falta una calle conectada")).foregroundStyle(amber)
             } else if u.supportWait>0 && u.support<u.supportLimit {
-                Text("Siguiente punto en \(u.supportWait) min").foregroundStyle(dim)
+                Text(tr("Siguiente punto en \(u.supportWait) min")).foregroundStyle(dim)
             }
             if Self.supported && !u.shipmentOptions.isEmpty {
                 ForEach(u.shipmentOptions,id:\.key) {option in
                     line(option)
                 }
                 HStack {
-                    Text("Coste · \(total)").bold()
+                    Text(tr("Coste · \(total)")).bold()
                     Spacer()
-                    Button("Solicitar envío") {
+                    Button(tr("Solicitar envío")) {
                         let before=u.shipmentCount
                         s.order(u.id,.shipment(session.shipmentBasket))
                         if let current=s.trial.units[u.id],current.shipmentCount>before {
@@ -54,23 +54,23 @@ struct TrialTelegraph:View {
                         }
                     }.trialTarget("Solicitar envío").disabled(blocked != nil || total==0)
                 }
-                if total>0,let blocked {Text(blocked).foregroundStyle(amber)}
+                if total>0,let blocked {Text(tr(blocked)).foregroundStyle(amber)}
                 if let shipment {
                     if let key=shipment.waitingFor {
-                        Text("En destino · falta espacio para "+(resources[key] ?? key)).foregroundStyle(amber)
+                        Text(tr("En destino · falta espacio para "+(resources[key] ?? key))).foregroundStyle(amber)
                     } else {
-                        Text("Envío \(shipment.id) · llegada en \(shipment.arrival-s.trial.minutes) min")
+                        Text(tr("Envío \(shipment.id) · llegada en \(shipment.arrival-s.trial.minutes) min"))
                             .monospacedDigit().foregroundStyle(ice)
                     }
-                    Text(u.shipmentOptions.compactMap{opt in
+                    Text(tr(u.shipmentOptions.compactMap{opt in
                         u.shipments[opt.key].map{opt.title+" × "+String($0)}
-                    }.joined(separator:", ")).lineLimit(2)
+                    }.joined(separator:", "))).lineLimit(2)
                 } else if let station=u.station,station.delivered>0 {
-                    Text("Envíos descargados aquí · \(station.delivered)").foregroundStyle(ice)
+                    Text(tr("Envíos descargados aquí · \(station.delivered)")).foregroundStyle(ice)
                 } else if let duration=s.trial.shipmentRoute?.duration {
-                    Text("Viaje a velocidad base · \(Int(ceil(duration))) min").foregroundStyle(dim)
+                    Text(tr("Viaje a velocidad base · \(Int(ceil(duration))) min")).foregroundStyle(dim)
                 }
-            } else if !Self.supported {Text("No se pudo verificar el control de solicitudes.")}
+            } else if !Self.supported {Text(tr("No se pudo verificar el control de solicitudes."))}
         }.font(.caption).controlSize(.mini).buttonStyle(.bordered).padding(10).frame(width:318,alignment:.leading)
     }
     @ViewBuilder private func line(_ option:TestCity.ShipmentOption)->some View {
@@ -79,11 +79,11 @@ struct TrialTelegraph:View {
         let available=quantity+max(0,u.support-total)/max(1,option.cost)
         let missing=option.law.flatMap{s.trial.known.contains($0) ? nil:s.trial.laws[$0] ?? s.trial.signalTitle($0)}
         HStack(spacing:3) {
-            Text((option.resource=="steam_cores" ? "Núcleos":option.title)+" · "+String(option.cost)).lineLimit(1).minimumScaleFactor(0.82)
-                .help("Puntos por unidad · "+String(option.cost))
+            Text(tr((option.resource=="steam_cores" ? "Núcleos":option.title)+" · "+String(option.cost))).lineLimit(1).minimumScaleFactor(0.82)
+                .help(tr("Puntos por unidad · "+String(option.cost)))
             Spacer(minLength:0)
             if let missing,quantity==0 {
-                Label(missing,systemImage:"lock.fill").lineLimit(1).foregroundStyle(dim).help("Requiere "+missing)
+                Label(tr(missing),systemImage:"lock.fill").lineLimit(1).foregroundStyle(dim).help(tr("Requiere "+missing))
             } else {
                 adjust("0",key,quantity,0)
                 adjust("−10",key,quantity,max(0,quantity-10))
@@ -96,7 +96,7 @@ struct TrialTelegraph:View {
         }.frame(height:18)
     }
     private func adjust(_ label:String,_ key:String,_ current:Int,_ amount:Int)->some View {
-        Button(label) {
+        Button(tr(label)) {
             if amount==0 {session.shipmentBasket.removeValue(forKey:key)}
             else {session.shipmentBasket[key]=amount}
         }.trialTarget("Pedido "+key+" "+label)

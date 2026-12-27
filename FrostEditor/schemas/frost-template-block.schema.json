@@ -1,0 +1,205 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "templateVersion",
+    "blockId",
+    "category",
+    "tier",
+    "verificationStatus",
+    "messageEs",
+    "inputs",
+    "target",
+    "operation"
+  ],
+  "properties": {
+    "templateVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "blockId": {
+      "type": "string",
+      "pattern": "^ff_[a-z][a-z0-9_]*$",
+      "readOnly": true
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tier": {
+      "enum": [
+        "basic",
+        "advanced"
+      ]
+    },
+    "verificationStatus": {
+      "enum": [
+        "play_verified",
+        "offline_verified",
+        "experimental"
+      ]
+    },
+    "messageEs": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operation": {
+      "enum": [
+        "call",
+        "capacity",
+        "change",
+        "construction",
+        "consumption",
+        "count",
+        "define",
+        "gathering",
+        "hud",
+        "if_coal",
+        "if_counter",
+        "if_stock",
+        "map_building",
+        "map_move",
+        "map_population",
+        "map_stock",
+        "map_technology",
+        "map_temperature",
+        "map_time",
+        "multiply",
+        "notify",
+        "on_button",
+        "on_change",
+        "on_create",
+        "on_remove",
+        "on_tick",
+        "production",
+        "repeat",
+        "reset",
+        "selector",
+        "set",
+        "start",
+        "sum",
+        "tree_body",
+        "tree_chance",
+        "tree_event",
+        "tree_hours",
+        "tree_law",
+        "tree_pause",
+        "tree_sign",
+        "tree_title",
+        "type_asset",
+        "type_category",
+        "type_cost",
+        "type_research",
+        "type_visible",
+        "upkeep",
+        "variable"
+      ]
+    },
+    "target": {
+      "enum": [
+        "FrostGameplay/1",
+        "Lua",
+        "BehaviorLab",
+        "FrostProject/1"
+      ]
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type",
+          "default"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z_]+$"
+          },
+          "type": {
+            "enum": [
+              "Building",
+              "Resource",
+              "Number",
+              "Text",
+              "Owner",
+              "Statements",
+              "Choice"
+            ]
+          },
+          "default": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "dependsOn": {
+            "type": "string"
+          },
+          "shadowBlock": {
+            "type": "string",
+            "enum": [
+              "ff_number",
+              "ff_text"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "Number",
+                    "Text"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "shadowBlock"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "Number"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "default": {
+                  "type": "number"
+                },
+                "shadowBlock": {
+                  "const": "ff_number"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "Resource"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "dependsOn"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

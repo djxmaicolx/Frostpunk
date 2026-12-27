@@ -1,0 +1,13 @@
+{
+  "id": "tier1_tech_tree_unlocks",
+  "name": "Tier 1 - Tech Tree Unlocks",
+  "version": "1.0.0",
+  "author": "FrostSDK Tier1",
+  "type": "bundle",
+  "gameVersion": "1.6.1",
+  "framework": ">=0.6",
+  "dependencies": [],
+  "content": {
+    "Technologies/custom_tech.frosttree.json": "2f61781daf2b5f13aa53af09c8780dd7b69f46b1a4454f69de74942c77145a62"
+  }
+}

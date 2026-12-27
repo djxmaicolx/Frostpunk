@@ -1,0 +1,13 @@
+{
+  "id": "tier1_laws_book_hope",
+  "name": "Tier 1 - Laws Book & Hope",
+  "version": "1.0.0",
+  "author": "FrostSDK Tier1",
+  "type": "bundle",
+  "gameVersion": "1.6.1",
+  "framework": ">=0.6",
+  "dependencies": [],
+  "content": {
+    "Laws/hope_law.frosttree.json": "7db6b47d6fd2b58a6dc4ad2df5008ba9d5b706921e4aabfe8c10c77a6db09ace"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_start",
+  "operation": "start",
+  "category": "Inicio",
+  "messageEs": "Al iniciar el mod %1",
+  "inputs": [
+    {
+      "type": "Owner",
+      "name": "OWNER",
+      "default": "mi_mod"
+    }
+  ],
+  "target": "FrostGameplay/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

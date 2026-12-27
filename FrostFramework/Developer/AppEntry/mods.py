@@ -1,12 +1,13 @@
 """Descubrimiento, dependencias y carga de mods por carpeta. Detección al inicio con preferencias explícitas opcionales."""
 import os
+import unicodedata
 import re
 import subprocess
+import shutil
 import integration as api
 import frostmesh
 
-LIMIT = 16
-MAX_BINARY = 4 * 1024 * 1024
+MAX_BINARY = min(0xffffffff,api.ARCHIVE_BYTES)
 ID = re.compile(r'[A-Za-z][A-Za-z0-9_-]{0,47}')
 HASH = re.compile(r'[0-9a-f]{64}')
 
@@ -24,14 +25,14 @@ def enabled(root):
     path = api.safe_path(root, 'Enabled.json')
     if not os.path.lexists(path):
         return {}
-    config = api.parse_json(api.read_verified(path, max_bytes=16384)[0])
-    api.require(isinstance(config, dict) and len(config) <= LIMIT, 'INVALID_MOD_LIST')
+    config = api.parse_json(api.read_verified(path, max_bytes=api.MANIFEST_BYTES)[0])
+    api.require(isinstance(config, dict), 'INVALID_MOD_LIST')
     require(len({name.casefold() for name in config})==len(config),'DUPLICATE_MOD_ID')
     return config
 
 
 def manifest(folder, pin=None):
-    raw, record = api.read_verified(folder / 'mod.json', max_bytes=16384)
+    raw, record = api.read_verified(folder / 'mod.json', max_bytes=api.MANIFEST_BYTES)
     api.require(pin is None or pin == record['sha256'], 'MOD_MANIFEST_CHANGED')
     spec = api.parse_json(raw)
     api.require(isinstance(spec,dict), 'INVALID_MOD_MANIFEST')
@@ -56,6 +57,10 @@ def version(text):
 
 
 NATIVE = 'Native/mod.dylib'
+NATIVE_SOURCE = 'Native/Mod.m'
+
+
+EARLY_NATIVE = {('el_ultimo_otono_whatif','0.3.4'): '52b71bd7cc2d5b46702618939a034c6301310a1cd2942c13cbc23cb8b87c9497'}
 GAMEPLAY = 'Gameplay/Gameplay.json'
 BEHAVIOR = 'Behaviors/main.json'
 TYPES = 'Buildings/Types.json'
@@ -67,6 +72,9 @@ CITY = re.compile(r'Maps/[a-z][a-z0-9_]{0,45}\.frostscene')
 ENDLESS = re.compile(r'Maps/[A-Za-z0-9_-]{1,96}\.frostendless\.json')
 TERRAIN = re.compile(r'Maps/[A-Za-z0-9_-]{1,96}\.frostterrain')
 TREE = re.compile(r'(?:Laws|Events|Technologies|Campaigns)/[A-Za-z0-9_-]{1,96}\.frosttree\.json')
+CAMPAIGN = re.compile(r'Campaigns/[A-Za-z0-9_-]{1,96}\.frostcampaign\.json')
+CAMPAIGN_ASSET = re.compile(r'Campaigns/Assets/[A-Za-z0-9_-]{1,96}\.(?:bin|dds|texture)')
+CONFIG = re.compile(r'Config/[A-Za-z0-9_-]{1,96}\.frostconfig\.json')
 
 
 def read_archive(raw):
@@ -74,25 +82,30 @@ def read_archive(raw):
     import io, stat, zipfile
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         items=archive.infolist()
-        require(2<=len(items)<=49 and sum(i.file_size for i in items)<=64*1024**2,'ZIP_SIZE')
+        require(2<=len(items) and sum(i.file_size for i in items)<=api.ARCHIVE_BYTES,'ZIP_SIZE')
         names={i.filename for i in items}
         require(len({n.casefold() for n in names})==len(items),'ZIP_DUPLICATE')
         for i in items:
             require(i.orig_filename==i.filename and api.canonical(i.filename) and
-                    not set('\\:').intersection(i.filename) and 0<i.file_size<=48*1024**2 and
+                    not set('\\:').intersection(i.filename) and 0<i.file_size<=api.ARCHIVE_BYTES and
                     i.compress_type in (0,8) and not i.flag_bits&1 and
                     stat.S_IFMT(i.external_attr>>16) in (0,stat.S_IFREG),'ZIP_MEMBER')
             require(all(not re.fullmatch(r'(?i)(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?',part)
                         for part in i.filename.split('/')),'ZIP_DEVICE')
         manifests=[n for n in names if re.fullmatch('[A-Za-z][A-Za-z0-9_-]{0,63}/mod[.]json',n)]
-        require(len(manifests)==1 and archive.getinfo(manifests[0]).file_size<=16384,'ZIP_MANIFEST')
+        require(len(manifests)==1 and archive.getinfo(manifests[0]).file_size<=api.MANIFEST_BYTES,'ZIP_MANIFEST')
         folder=api.PackedFolder(manifests[0].split('/')[0])
         manifest=archive.read(manifests[0])
         folder.digest=api.sha(manifest)
         folder.spec=spec=api.parse_json(manifest)
         require(isinstance(spec,dict) and spec.get('type')=='bundle' and isinstance(spec.get('content'),dict)
-                and not any(k.startswith('Native/') for k in spec['content']),'ZIP_DATA_ONLY')
-        if any(CITY.fullmatch(k) for k in spec['content']):return CityArchive(raw)
+                and not any(k.startswith('Native/') or k.casefold().endswith('.dylib') for k in spec['content'])
+                and not any(n.casefold().startswith(folder.name.casefold()+'/native/') or n.casefold().endswith('.dylib')
+                            for n in names),'ZIP_DATA_ONLY')
+        city_key='Maps/'+folder.name+'.frostscene'
+        if (len(items)==2 and list(spec['content'])==[city_key] and CITY.fullmatch(city_key)
+                and spec.get('dependencies')==[] and re.fullmatch(r'[a-z][a-z0-9_]{0,45}',folder.name)):
+            return CityArchive(raw)
         declared=contents(folder,spec)
         require(names=={manifests[0]}|{folder.name+'/'+k for k in declared},'ZIP_FILES')
         for key,digest in declared.items():
@@ -119,7 +132,7 @@ class CityArchive:
             require(len(manifests)==1,'CITY_ZIP_MANIFEST')
             self.name=manifests[0].split('/')[0]
             require(not re.fullmatch('con|nul|aux|prn|(?:com|lpt)[1-9]',self.name),'CITY_ZIP_ID')
-            manifest=read(manifests[0],16384)
+            manifest=read(manifests[0],api.MANIFEST_BYTES)
             self.digest=api.sha(manifest)
             self.spec=api.parse_json(manifest)
             key='Maps/'+self.name+'.frostscene'
@@ -127,8 +140,25 @@ class CityArchive:
                     self.spec.get('dependencies')==[] and isinstance(self.spec.get('content'),dict)
                     and list(self.spec['content'])==[key],'CITY_ZIP_CONTENT')
             declared=contents(self,self.spec)
-            self.packed=read(self.name+'/'+key,48*1024**2)
+            self.packed=read(self.name+'/'+key,api.ARCHIVE_BYTES)
             require(api.sha(self.packed)==declared[key],'CITY_CHANGED')
+
+
+class NamedBundle(os.PathLike):
+    """El nombre legible se valida en disco. La identidad y las dependencias siguen siendo ASCII."""
+    def __init__(self, path, spec):
+        self.path = path
+        self.name = spec.get('id')
+        require(spec.get('type') == 'bundle' and isinstance(self.name, str) and ID.fullmatch(self.name)
+                and isinstance(spec.get('name'), str)
+                and unicodedata.normalize('NFC', path.name) == unicodedata.normalize('NFC', spec['name']),
+                'MOD_FOLDER_NAME ' + path.name)
+
+    def __fspath__(self):
+        return os.fspath(self.path)
+
+    def __truediv__(self, child):
+        return self.path / child
 
 
 def contents(folder,spec):
@@ -137,7 +167,7 @@ def contents(folder,spec):
     base={'id','name','version','type','gameVersion','framework','dependencies','content'}
     legacy=spec.get('type')=='gameplay'
     content=spec.get('content')
-    require(isinstance(content,dict) and content and len(content)<=48,'MOD_CONTENT '+name)
+    require(isinstance(content,dict) and content,'MOD_CONTENT '+name)
     stable=not legacy and spec.get('framework') in ('>=0.5','>=0.6')
     extra={'author'} if not legacy else set()
     if 'typesProfile' in spec or 'cityProfile' in spec:
@@ -165,7 +195,8 @@ def contents(folder,spec):
             and (int(spec['framework'][4:])<=34 or spec['framework'] in ('>=4.40','>=4.41','>=4.42','>=4.43','>=4.44','>=4.45','>=4.46','>=4.47','>=4.48','>=4.49','>=4.50','>=4.51')))),'MOD_MANIFEST '+name)
     version(spec['version'])
     packed=isinstance(folder,CityArchive) or isinstance(folder,getattr(api,'PackedFolder',()))
-    require(packed or not os.path.lexists(folder/'mod.dylib'),'MOD_UNDECLARED_NATIVE '+name)
+    require(packed or (not os.path.lexists(folder/'mod.dylib')
+            and (NATIVE in content or not os.path.lexists(folder/'Native'))),'MOD_UNDECLARED_NATIVE '+name)
     if legacy:
         require(set(content)=={'gameplay','sha256'} and content['gameplay']=='Gameplay.json',
                 'GAMEPLAY_CONTENT '+name)
@@ -179,17 +210,17 @@ def contents(folder,spec):
             require(sum(bool(MAP.fullmatch(k)) for k in content)==1 and
                     any(k.endswith('.frostdesign.json') for k in content),'MOD_ROLE_MAP '+name)
         menu=[k for k in content if MENU.fullmatch(k)]
-        require(len(menu)<=1 and (stable or roles or bool(menu)==(spec['framework'] in ('>=4.45','>=4.46'))),'MOD_MENU '+name)
+        require((stable or roles or bool(menu)==(spec['framework'] in ('>=4.45','>=4.46'))),'MOD_MENU '+name)
         terrain=[k for k in content if TERRAIN.fullmatch(k)]
         require(len(terrain)<=1 and (stable or roles or menu or bool(terrain)==(spec['framework'] in ('>=4.44','>=4.47'))) and
                 (not terrain or sum(bool(MAP.fullmatch(k)) for k in content)<=1),'MOD_TERRAIN '+name)
         city=[k for k in content if CITY.fullmatch(k)]
         require((stable or bool(city)==(spec['framework'] in ('>=4.48','>=4.49','>=4.50'))) and (not city or
-                (city==['Maps/'+name+'.frostscene'] and len(content)==1)),'MOD_CITY '+name)
+                (city==['Maps/'+name+'.frostscene'] and (stable or len(content)==1))),'MOD_CITY '+name)
         endless=[k for k in content if ENDLESS.fullmatch(k)]
         require(len(endless)<=1 and (stable or roles or bool(endless)==(spec['framework']=='>=4.47')),'MOD_ENDLESS '+name)
         if endless:
-            require(terrain and all(k in terrain+endless or MAP.fullmatch(k) for k in content),
+            require(terrain and (spec['framework']=='>=0.6' or all(k in terrain+endless or MAP.fullmatch(k) for k in content)),
                     'MOD_ENDLESS_CONTENT '+name)
         if TYPES in content:
             require(spec['framework']=='>=0.6' and not city and not endless
@@ -204,9 +235,16 @@ def contents(folder,spec):
                 expected='>=4.42'
             require((stable or roles or menu or terrain or spec['framework']==expected) and ('ff_static' not in pairs or len(pairs)==1) and
                     (TYPES in content or sum(bool(MAP.fullmatch(k)) for k in content)==1),'MOD_STATIC_PAIR '+name)
+        campaigns_decl=[k for k in content if CAMPAIGN.fullmatch(k)]
+        require((not campaigns_decl or spec['framework']=='>=0.6'),'MOD_CAMPAIGN '+name)
+        has_campaign_tree=bool(campaigns_decl) or any(k.startswith('Campaigns/') and TREE.fullmatch(k) for k in content)
         for key in content:
-            require((key==BEHAVIOR and spec['framework']=='>=0.6') or key in city or key in endless or key in menu or key in terrain or key in assets or key in (NATIVE,GAMEPLAY,TYPES) or MAP.fullmatch(key) or TREE.fullmatch(key),
+            require((key==BEHAVIOR and spec['framework']=='>=0.6') or (CONFIG.fullmatch(key) and spec['framework']=='>=0.6') or (key in campaigns_decl) or (CAMPAIGN_ASSET.fullmatch(key) and spec['framework']=='>=0.6' and has_campaign_tree) or key in city or key in endless or key in menu or key in terrain or key in assets or key in (NATIVE,NATIVE_SOURCE,GAMEPLAY,TYPES) or MAP.fullmatch(key) or TREE.fullmatch(key),
                     'MOD_CONTENT_PATH '+name+' '+key)
+    if NATIVE_SOURCE in content:
+        require(not packed and not api.platform_io and NATIVE in content and
+                (name,spec['version']) in EARLY_NATIVE and content[NATIVE_SOURCE]==EARLY_NATIVE[name,spec['version']],
+                'MOD_SOURCE_NOT_APPROVED '+name)
     for digest in content.values():
         require(isinstance(digest,str) and HASH.fullmatch(digest),'MOD_INVALID_HASH '+name)
     return content
@@ -216,12 +254,11 @@ def resolve(packages,native):
     """Orden estable para todos los tipos, incluidas las dependencias de módulos mixtos."""
     available = {item['id']:item['version'] for item in native}
     pending = {}
-    require(len(packages)<=64,'MOD_FOLDER_LIMIT')
     for folder,spec in packages:
         name=folder.name
         content=contents(folder,spec)
         deps = spec['dependencies']
-        require(isinstance(deps,list) and len(deps)<=32, 'MOD_DEPENDENCIES '+name)
+        require(isinstance(deps,list), 'MOD_DEPENDENCIES '+name)
         needs = {}
         for dep in deps:
             require(isinstance(dep,dict) and set(dep)=={'id','version'} and isinstance(dep['id'],str)
@@ -257,9 +294,30 @@ def check_session(packages,native_ids):
 
 
 def check_menus(menus):
-    require(len({m['prefix'] for m in menus})==len(menus) and
-            sum('cityHUD' in m for m in menus)<=6 and
-            sum('schema' in m for m in menus)<=6,'MENU_SLOT_CONFLICT')
+    require(len({m['prefix'] for m in menus})==len(menus),'MENU_SLOT_CONFLICT')
+
+
+def build_early_native(folder, content, output, slot):
+    """Compilar en el Mac con los encabezados verificados de la propia instalación."""
+    from pathlib import Path
+    raw,info=api.read_verified(api.safe_path(folder,NATIVE_SOURCE),max_bytes=256*1024)
+    require(info['sha256']==content[NATIVE_SOURCE],'MOD_SOURCE_CHANGED '+folder.name)
+    dest=output/('NativeBuild-%d.dylib' % slot)
+    require(not os.path.lexists(dest),'MOD_BUILD_EXISTS')
+    headers=Path(__file__).resolve().parent/'Native'
+    clang=shutil.which('clang',path=os.defpath)
+    sign=shutil.which('codesign',path=os.defpath)
+    if not clang or not sign:
+        raise OSError('MAC_TOOLCHAIN_UNAVAILABLE')
+    opts=dict(check=True,capture_output=True,timeout=25,cwd=output)
+    subprocess.run([clang,'-arch','x86_64','-dynamiclib','-fobjc-arc','-fblocks',
+                    '-mmacosx-version-min=10.13','-O2','-I',str(headers),
+                    '-framework','Cocoa','-framework','QuartzCore',
+                    '-install_name','@rpath/'+folder.name+'.dylib',
+                    '-x','objective-c','-','-o',str(dest)],input=raw,**opts)
+    subprocess.run([sign,'--sign','-','--timestamp=none',str(dest)],**opts)
+    subprocess.run([sign,'--verify','--strict',str(dest)],**opts)
+    return api.read_verified(dest,max_bytes=MAX_BINARY)
 
 
 def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, staged=(), isolated=False):
@@ -272,6 +330,7 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
         names = {name.casefold() for name in config}
         found = []
         archives = {}
+        named = {}
         packed_bytes = 0
         discovered = set()
         if root.exists():
@@ -282,6 +341,19 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
                 if path.is_symlink():
                     skipped.append(dict(id=name[:48],reason='INDIRECT_MOD_PATH'))
                 elif path.is_dir():
+                    if not ID.fullmatch(name) and not api.platform_io and (path/'mod.json').is_file():
+                        try:
+                            bundle = NamedBundle(api.safe_path(root, name), manifest(path)[0])
+                        except errors as error:
+                            skipped.append(dict(id=name[:48],reason=str(error)[:200]))
+                            continue
+                        name = bundle.name
+                        require(name.casefold() not in discovered, 'DUPLICATE_MOD_ID')
+                        named[name] = bundle
+                        if name in config:
+                            discovered.add(name.casefold())
+                            continue
+                        require(name.casefold() not in names, 'DUPLICATE_MOD_ID')
                     if name.casefold() in discovered:
                         raise ValueError('DUPLICATE_MOD_ID')
                     discovered.add(name.casefold())
@@ -291,7 +363,7 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
                         continue
                     import zipfile, zlib
                     try:
-                        city=read_archive(api.read_verified(path,max_bytes=64*1024**2)[0])
+                        city=read_archive(api.read_verified(path,max_bytes=api.ARCHIVE_BYTES)[0])
                     except (zipfile.BadZipFile,KeyError,zlib.error,EOFError,ValueError,RuntimeError,RecursionError,TypeError) as error:
                         skipped.append(dict(id=name[:48],reason='Extract the ZIP into Mods'+' · '+str(error)[:100]))
                         continue
@@ -306,7 +378,7 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
                     require(city.name.casefold() not in discovered,'DUPLICATE_MOD_ID')
                     discovered.add(city.name.casefold())
                     packed_bytes+=archive_size(city)
-                    require(packed_bytes<=128*1024**2 and len(archives)<64,'ZIP_SESSION_SIZE')
+                    require(packed_bytes<=api.ARCHIVE_BYTES,'ZIP_SESSION_SIZE')
                     require(not os.path.lexists(root/city.name),'DUPLICATE_MOD_ID')
                     archives[city.name]=city
     except errors as error:
@@ -315,7 +387,6 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
         return dict(run=output.name, load=[], skipped=[dict(id='Enabled.json',reason=str(error)[:200])])
     def activate(name,spec,binary,digest):
         slot = len(plan)
-        api.require(slot < LIMIT, 'MOD_LIMIT_REACHED')
         api.require(spec['id'] == name, 'MOD_ID_MISMATCH')
         contributions=[]
         if menus is not None and ('mainMenu' in spec or 'cityHUD' in spec):
@@ -358,7 +429,7 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
                         require(re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,63}',key),'INVALID_MOD_ID')
                         wanted.add(key)
                         if key not in config or config[key].get('enabled') is True:
-                            pending.append((None,manifest(api.safe_path(root,key))[0]))
+                            pending.append((None,manifest(named.get(key) or api.safe_path(root,key))[0]))
             candidates=[n for n in candidates if n in wanted]
         else:
             require(not {n.casefold() for n in candidates}.intersection(n.casefold() for n in names),
@@ -382,13 +453,14 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
                 require(gameplay is not None,'GAMEPLAY_NOT_SUPPORTED')
                 packages.append((city,city.spec))
                 continue
-            folder = api.safe_path(root, name)
+            folder = named.get(name) or api.safe_path(root, name)
             is_gameplay = os.path.lexists(folder/'Gameplay.json')
             spec, digest = manifest(folder,pin)
+            if name in named:
+                require(NamedBundle(folder.path, spec).name == name, 'MOD_MANIFEST_CHANGED')
             if is_gameplay or spec.get('type') in ('gameplay','bundle'):
                 is_gameplay = True
                 api.require(gameplay is not None, 'GAMEPLAY_NOT_SUPPORTED')
-                api.require(len(packages)<64, 'MOD_FOLDER_LIMIT')
                 packages.append((folder,spec))
                 continue
             spec, binary, _ = package(folder, game_uuid, checked=(spec,digest))
@@ -404,7 +476,22 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
             validate(dict(spec,type='native'),game_uuid)
             binary,info=api.read_verified(api.safe_path(folder,NATIVE),max_bytes=MAX_BINARY)
             require(info['sha256']==content[NATIVE],'MOD_BINARY_CHANGED '+folder.name)
-            activate(folder.name,spec,binary,content[NATIVE])
+            early=NATIVE_SOURCE in content
+            if early:
+                reserve=output/('Reserve-%d.dylib' % len(plan))
+                reader.write_bytes(reserve,binary)
+                subprocess.run([shutil.which('codesign',path=os.defpath),'--verify','--strict',str(reserve)],
+                               check=True,capture_output=True,timeout=5)
+                try:
+                    binary,info=build_early_native(folder,content,output,len(plan))
+                except (OSError,subprocess.SubprocessError) as error:
+
+                    detail=(getattr(error,'stderr',None) or b'')[:250].decode('utf-8','replace')
+                    print('Native selector fallback',folder.name,type(error).__name__,detail,flush=True)
+                    early=False
+            activate(folder.name,spec,binary,info['sha256'])
+            if early:
+                plan[-1].update(early=True,reserve=content[NATIVE])
         gameplay.append((folder,spec,content))
     check_session(gameplay or (),[p['id'] for p in plan])
     return {'run': output.name, 'load': plan, 'skipped': skipped}
@@ -438,8 +525,8 @@ def behavior_plan(packages):
                     and 'buildingProfile' not in spec,'BEHAVIOR_PROFILE')
             require(spec.get('typesProfile')==TYPES_PROFILE,'BEHAVIOR_TYPES_PROFILE')
             docs=obj['documents']
-            require(isinstance(docs,dict) and 1<=len(docs)<=16,'BEHAVIOR_COUNT')
-            data,record=api.read_verified(api.safe_path(folder,TYPES),max_bytes=65536)
+            require(isinstance(docs,dict) and bool(docs),'BEHAVIOR_COUNT')
+            data,record=api.read_verified(api.safe_path(folder,TYPES),max_bytes=api.DOCUMENT_BYTES)
             require(record['sha256']==content[TYPES],'TYPES_CHANGED')
             types={t['id']:t['base'] for t in api.parse_json(data)}
             import frostbuilding
@@ -469,7 +556,7 @@ def behavior_plan(packages):
                     and all(isinstance(t,str) and 0<len(t)<=96 for t in [doc['template'],*doc.get('templates',[])])
                     and type(doc.get('priority',0)) is int and abs(doc.get('priority',0))<=100000
                     and isinstance(doc.get('script',''),str) and len(doc.get('script','').encode())<=65536
-                    and isinstance(doc.get('nodes',[]),list) and len(doc.get('nodes',[]))<=256,
+                    and isinstance(doc.get('nodes',[]),list),
                     'INVALID_BEHAVIOR '+key)
             require(('building' in doc)==('buildingProfile' in spec),'BUILDING_DECLARATION '+key)
             if 'building' in doc:
@@ -477,7 +564,6 @@ def behavior_plan(packages):
                 require(isinstance(cfg,dict) and ('sheet' in cfg)==(spec['buildingProfile']=='MacHome/3'),
                         'BUILDING_SHEET_PROFILE '+key)
             selected[key]=doc
-    require(len(selected)<=16,'BEHAVIOR_LIMIT')
     ordered=[]
     while selected:
         ready=[k for k in selected if not requires[k].intersection(selected)]

@@ -5,7 +5,9 @@ extension Studio {
   var sceneStamp: String { active + "/" + city.id + "/" + mode }
   var allObjects: [Placed] { trial.active ? trialObjects : design.objects + extra.instances }
   func allowSceneChange(valley: Bool = false) -> Bool {
+    if extra.campaign != nil { inform(Problem("Crea otra campaña desde Guía para cambiar de base sin mezclar dos escenas.")); return false }
     var next = extra
+    next.mapOrigin = nil
     next.customGround = nil
     next.instances = []
     next.hidden = []
@@ -30,6 +32,7 @@ extension Studio {
       stamp = nil
     }
     mapSession = UUID()
+    binaries[MapOrigin.key] = nil
     extra = next
     painting = false
     outliner = false
@@ -64,6 +67,15 @@ extension Studio {
     return true
   }
   func resetContext() {
+    systemHistory = History(nil)
+    systemGroup = 0
+    systemID = ""
+    treeRequest = nil
+    ruleRequest = nil
+    lastTool = nil
+    creationSearch = ""
+    creationChoice = .buildings
+    guideStep = 0
     savedScene = nil
     mapSession = UUID()
     assetSelection = ""
@@ -78,7 +90,8 @@ extension Studio {
     workshopTab = 0
     query = ""
     category = "Todas las categorías"
-    recipes = false
+    focusedRecipe = nil
+    blockScope = BlockScope()
     picked = tentID
     invalidate()
   }
@@ -91,8 +104,8 @@ extension Studio {
       panel.canChooseFiles = false
       panel.canCreateDirectories = true
       panel.directoryURL = library.folder
-      panel.prompt = "Crear aquí"
-      panel.message = "Se creará " + active + ".frostmod en la carpeta elegida. Si ya existe, se añadirá un número."
+      panel.prompt = tr("Crear aquí")
+      panel.message = authorText("Se creará \(active).frostmod en la carpeta elegida. Si ya existe, se añadirá un número.","Create \(active).frostmod in this folder. If it exists, a number will be added.")
       guard panel.runModal() == .OK, let parent = panel.url else { return }
       url = ProjectLibrary.destination(in:parent, id:active)
     }
@@ -107,7 +120,7 @@ extension Studio {
       projectURL = nil
       mapURL = nil
       refreshProjects()
-      report = "Proyecto guardado · " + url.lastPathComponent + " · Pendiente de validar"
+      report = "Proyecto guardado · " + url.lastPathComponent + (validationStamp == revision ? "" : " · Pendiente de validar")
     } catch { inform(error) }
   }
   func openWorkspace() {
@@ -139,6 +152,8 @@ extension Studio {
       mode = w.mode
       maps = History(w.map)
       extra = w.extras
+      if let variant=extra.mapOrigin?.variant { sceneVariants[variantKey]=variant }
+      systemHistory = History(extra.systems)
       behaviorHistory = History(extra.behaviors)
       menuHistory = History(extra.menu)
       landHistory = History(extra.land)
@@ -158,6 +173,7 @@ extension Studio {
       report = url.map { "Proyecto abierto · " + $0.lastPathComponent } ?? "Guarda el nuevo mapa como .frostmod"
       if let type=extra.definitions.first(where:{$0.id==w.focusedBuilding}) ?? extra.definitions.first,
          section == .editor || w.focusedBuilding != nil { openType(type) }
+      if extra.campaign != nil { section = .guide; guideStep = 1 }
       if extra.customTitle != nil {
         section = .map
         showGrid = extra.customGround?.imported != true
@@ -175,7 +191,7 @@ extension Studio {
   }
   func placeImport(_ id: String, _ p: [Double]) -> Bool {
     guard let a = extra.assets.first(where: { $0.id == id && !$0.png }), let data = binaries[id],
-      extra.instances.count < 500, validPosition(p), extra.mask(at: p) != false
+      validPosition(p), extra.mask(at: p) != false
     else { return false }
     let o = Placed(asset: id, name: a.name, pos: p, footprint: AssetCodec.bounds(data))
     extra.instances.append(o)
@@ -198,7 +214,7 @@ struct Workshop: View {
         HStack(spacing: 9) {
           Label(s.workURL?.lastPathComponent ?? s.active + ".frostmod", systemImage: "folder")
             .font(.headline).lineLimit(1).truncationMode(.middle)
-          if s.dirty { Circle().fill(amber).frame(width: 7, height: 7).accessibilityLabel("Sin guardar") }
+          if s.dirty { Circle().fill(amber).frame(width: 7, height: 7).accessibilityLabel(tr("Sin guardar")) }
           Spacer()
           Menu {
             ForEach(s.shelf) { entry in
@@ -207,12 +223,13 @@ struct Workshop: View {
               }
             }
             Divider()
-            Button("Mostrar Proyectos en Finder") { NSWorkspace.shared.open(s.library.folder) }
-            Button("Actualizar lista") { s.refreshProjects() }
-          } label: { Image(systemName:"books.vertical") }.fixedSize().help("Mis proyectos")
-          Button("Abrir .frostmod…") { s.openWorkspace() }.keyboardShortcut("o")
-          Button("Guardar proyecto") { s.saveWorkspace() }.keyboardShortcut("s")
-          Button("Guardar copia…") { s.saveWorkspace(copy: true) }
+            Button(tr("Mostrar Proyectos en Finder")) { NSWorkspace.shared.open(s.library.folder) }
+            Button(tr("Actualizar lista")) { s.refreshProjects() }
+          } label: { Image(systemName:"books.vertical") }.fixedSize().help(tr("Mis proyectos"))
+          Button(authorText("Nuevo…","New…")) { s.newProjectSheet=true }.keyboardShortcut("n").help(tr("Nuevo proyecto…"))
+          Button(tr("Abrir")) { s.open() }.keyboardShortcut("o")
+          Button(tr("Guardar")) { s.saveWorkspace() }.keyboardShortcut("s").help(tr("Guardar proyecto"))
+          Button(tr("Guardar copia…")) { s.saveWorkspace(copy: true) }.fixedSize()
         }.buttonStyle(GameButton()).padding(.horizontal,22).frame(height:54).background(ink.opacity(0.65))
         Divider()
         VStack(alignment: .leading, spacing: 14) {
@@ -224,7 +241,7 @@ struct Workshop: View {
           }
           if s.busy { ProgressView().controlSize(.small) }
           if !s.report.isEmpty {
-            Text(s.report).foregroundStyle(ice).lineLimit(4).textSelection(.enabled)
+            Text(tr(s.report)).foregroundStyle(ice).lineLimit(4).textSelection(.enabled)
               .padding(.horizontal,20).padding(.bottom,12)
           }
         }.padding(s.workshopTab == 0 ? 0 : 22)
@@ -244,14 +261,14 @@ struct Workshop: View {
         }
         GameIcon(name:"shippingbox",size:36).foregroundStyle(amber)
       }.frame(height:100)
-      Text("FROSTEDITOR").font(.custom("Georgia-Bold",size:21)).tracking(2.1)
-      Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.39.0")
+      Text(tr("FROSTEDITOR")).font(.custom("Georgia-Bold",size:21)).tracking(2.1)
+      Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.40.0")
         .font(.custom("Georgia",size:12)).tracking(2).foregroundStyle(ice).padding(.top,3)
       GameRule().padding(.vertical,14)
       VStack(alignment:.leading,spacing:4) {
         ForEach(0..<4, id: \.self) { i in
           Entry(
-            title: ["Proyecto y exportación","Notas y guiones","Activos propios","Prueba y consola"][i],
+            title: ["Proyecto","Notas y guiones","Activos propios","Prueba y consola"][i],
             icon: ["shippingbox","list.bullet.rectangle","cube","play.circle"][i],
             active: s.workshopTab == i
           ) { s.workshopTab = i }
@@ -268,12 +285,12 @@ struct Workshop: View {
         }
       }.allowsHitTesting(false)
       VStack(spacing:7) {
-        Text("FROSTPUNK").captionStyle()
+        Text(tr("FROSTPUNK")).captionStyle()
         Text(s.engine.displayVersion).font(.custom("Georgia",size:16))
-        Text(s.extra.customTitle ?? s.city.name(s.mode)).foregroundStyle(ice).lineLimit(1)
-        Button("Ir al mapa") { s.section = .map }.buttonStyle(GameButton()).padding(.top,4)
+        Text(s.extra.customTitle ?? tr(s.city.name(s.mode))).foregroundStyle(ice).lineLimit(1)
+        Button(tr("Ir al mapa")) { s.section = .map }.buttonStyle(GameButton()).padding(.top,4)
         if !art.missing.isEmpty {
-          Text("Interfaz parcial").foregroundStyle(amber).help(art.status)
+          Text(tr("Interfaz parcial")).foregroundStyle(amber).help(tr(art.status))
         }
       }.padding(.bottom,9)
     }.padding(14).frame(width:250).background(GameSurface(texture:"ice",strength:0.73))
@@ -292,9 +309,9 @@ struct Workshop: View {
                             .init(color:.clear,location:0.73)],startPoint:.leading,endPoint:.trailing)
       LinearGradient(colors:[.clear,ink.opacity(0.6)],startPoint:.center,endPoint:.bottom)
       VStack(alignment:.leading,spacing:10) {
-        Text((s.extra.customTitle ?? s.city.name(s.mode)).uppercased()).captionStyle()
-        Text("Proyecto y exportación").font(.custom("Georgia",size:31))
-        Text("Mod principal   ·   \(s.active)   /   \(s.mod.version)").foregroundStyle(ice).lineLimit(1)
+        Text(tr((s.extra.customTitle ?? s.city.name(s.mode)).uppercased())).captionStyle()
+        Text(authorText("Mi proyecto","My project")).font(.custom("Georgia",size:31))
+        Text(tr("Mod principal   ·   \(s.active)   /   \(s.mod.version)")).foregroundStyle(ice).lineLimit(1)
       }.padding(.horizontal,30).shadow(color:.black,radius:4)
     }.frame(height:compact ? 110 : 150).overlay(alignment:.bottom) { GameRule().offset(y:5) }
   }
@@ -303,7 +320,7 @@ struct Workshop: View {
     GeometryReader { geo in
       projectContents(compact: geo.size.height < 500)
     }
-    exportButtons
+    Button { s.section = .review } label: { Label(authorText("Probar y exportar","Test and export"), systemImage:"shippingbox") }.buttonStyle(GameButton(primary:true)).padding(.horizontal,24).padding(.bottom,12)
   }
   func projectContents(compact:Bool) -> some View {
     ScrollView {
@@ -314,7 +331,15 @@ struct Workshop: View {
             projectField("Nombre público",prompt:s.active,text:$s.extra.name)
             projectField("Autor",prompt:"Nombre del autor",text:$s.extra.author)
           }
-          Text("ORDEN POR DEPENDENCIAS").captionStyle()
+          if let campaign=s.extra.campaign {
+            HStack {
+              Label(tr(campaign.site ? "Variante local de Site113" : "Campaña personalizada"),systemImage:"book.closed.fill").foregroundStyle(amber)
+              Spacer()
+              Button(tr("Continuar en Guía")){s.section = .guide}.buttonStyle(GameButton())
+            }
+          }
+          ProjectLaunchpad(s:s)
+          Text(tr("ORDEN POR DEPENDENCIAS")).captionStyle()
           ForEach(s.work.order, id: \.self) { id in
             let m = s.project.mods[id]!
             HStack {
@@ -323,68 +348,55 @@ struct Workshop: View {
               Text(m.dependencies.map { $0.id + " " + $0.version }.joined(separator: ", "))
                 .foregroundStyle(dim)
               Spacer()
-              Text("\(m.changes.count) de catálogo").foregroundStyle(ice)
-              Button("Editar") { s.active = id; s.section = .editor }.buttonStyle(GameButton())
+              Text(tr("\(m.changes.count) de catálogo")).foregroundStyle(ice)
+              Button(tr("Editar")) { s.active = id; s.section = .editor }.buttonStyle(GameButton())
             }.padding(.horizontal,14).padding(.vertical,6).background(GameSurface()).card()
           }
           Text(s.changeSummary).captionStyle()
           HStack(spacing:0) {
             tally(s.extra.treeCount,"Árboles y eventos","book")
             tally(s.total,"Valores","slider.horizontal.3")
-            tally(s.maps.now.moves.count,"Traslados","map")
+            tally(s.maps.now.relocationCount,"Traslados","map")
             tally(s.allObjects.count,"Objetos","house")
             tally(s.extra.assets.count,"Activos","cube")
             tally(s.extra.brushes.count,"Trazos","pencil")
           }
           if s.extra.includesTerrain {
-            Label(s.extra.independent == true ? Valley.warning : s.city.terrainScope, systemImage:"mountain.2").foregroundStyle(amber)
+            Label(tr(s.extra.independent == true ? Valley.warning : s.city.terrainScope), systemImage:"mountain.2").foregroundStyle(amber)
           }
-          if s.extra.customGround != nil {
-            Text(s.developmentNotice ?? (s.extra.behaviors == nil ? CustomGround.notice : "FrostCity con comportamiento · Extrae las dos carpetas del ZIP en Mods. La escena suelta no incluye el comportamiento.")).foregroundStyle(ice).fixedSize(horizontal:false,vertical:true)
+          if let c=s.extra.campaign {
+            Text(tr(c.site ? "La variante usa el ID de la beta. Expórtala fuera del juego en una carpeta nueva." : "Campaña para macOS y FrostFramework 0.6. Valida el proyecto antes de probarlo en partida.")).foregroundStyle(ice)
+          } else if s.extra.customGround != nil {
+            Text(tr(s.developmentNotice ?? (s.extra.behaviors == nil ? CustomGround.notice : "FrostCity con comportamiento · Extrae las dos carpetas del ZIP en Mods. La escena suelta no incluye el comportamiento."))).foregroundStyle(ice).fixedSize(horizontal:false,vertical:true)
             projectField("Descripción de la ficha",prompt:"Ciudad independiente de Infinito.",text:Binding(
               get:{s.extra.customGround?.summary ?? ""},set:{s.extra.customGround?.summary = $0}))
             projectField("Información",prompt:"Resistencia · FrostEditor",text:Binding(
               get:{s.extra.customGround?.info ?? ""},set:{s.extra.customGround?.info = $0}))
-            Text("Los recursos usan las plantillas de invierno. Las demás mallas de biblioteca son decorativas. Invernia usa la animación y los atlas de 0.2.3.").foregroundStyle(dim).fixedSize(horizontal:false,vertical:true)
+            Text(tr("Los recursos usan las plantillas de invierno. Las demás mallas de biblioteca son decorativas. Invernia usa la animación y los atlas de 0.2.3.")).foregroundStyle(dim).fixedSize(horizontal:false,vertical:true)
           } else {
-          Text(s.profileLabel)
+          Text(tr(s.profileLabel))
             .foregroundStyle(ice).font(.callout)
           if let notice=s.developmentNotice {
-            Text(notice).foregroundStyle(amber).fixedSize(horizontal:false,vertical:true)
+            Text(tr(notice)).foregroundStyle(amber).fixedSize(horizontal:false,vertical:true)
           } else {
-          DisclosureGroup("Instalación del ZIP y compatibilidad") {
-            Text("El mapa, las leyes, las investigaciones y los eventos se incluyen en \(s.active). El ZIP contiene una carpeta por mod con su mod.json. Cierra el juego y copia cada carpeta en FrostFramework/Mods. Puedes exportar hasta ocho modelos estáticos con materiales PBR y cubiertas de nieve.")
+          DisclosureGroup(tr("Instalación del ZIP y compatibilidad")) {
+            Text(tr("El mapa, las leyes, las investigaciones y los eventos se incluyen en \(s.active). El ZIP contiene una carpeta por mod con su mod.json. Cierra el juego y copia cada carpeta en FrostFramework/Mods. Puedes exportar hasta ocho modelos estáticos con materiales PBR y cubiertas de nieve."))
               .foregroundStyle(dim).fixedSize(horizontal:false,vertical:true).lineSpacing(2).padding(.top,6)
           }.foregroundStyle(ice).padding(.top,4)
           }
           }
           let local = s.work.excluded(s.engine)
           if !local.isEmpty {
-            Text("Solo en .frostmod · " + local.joined(separator: ", ")).foregroundStyle(amber)
+            Text(tr("Solo en .frostmod · " + local.joined(separator: ", "))).foregroundStyle(amber)
           }
         }.padding(.horizontal,28).padding(.vertical,compact ? 12 : 21)
       }
     }
   }
-  var exportButtons: some View {
-    HStack(spacing:12) {
-      Spacer()
-      if s.extra.customGround != nil {
-        Button("Validar ciudad") { s.cook(.check) }.buttonStyle(GameButton())
-        Button("Escena suelta…") { s.cook(.scene) }.buttonStyle(GameButton())
-          .help("Guarda el archivo .frostscene sin el manifiesto del mod.")
-        Button(s.usesLocalMotion ? "Exportar ZIP de prueba…" : s.extra.behaviors == nil ? "Exportar ZIP…" : "Exportar ambas carpetas…") { s.cook(.zip) }.buttonStyle(GameButton(primary:true))
-          .help(s.developmentNotice ?? "La misma ciudad para macOS con Frost162 y Windows 1.6.2. FrostFramework prepara los recursos locales.")
-      } else {
-      Button("Validar con FrostFramework") { s.cook(.check) }.buttonStyle(GameButton())
-      Button(s.extra.requiresDevelopmentProfile ? "Exportar ZIP de prueba…" : "Exportar ZIP compatible…") { s.cook(.zip) }.buttonStyle(GameButton(primary:true))
-      }
-    }.disabled(s.busy).padding(.horizontal,26).padding(.bottom,18)
-  }
   func projectField(_ title:String,prompt:String,text:Binding<String>) -> some View {
     VStack(alignment:.leading,spacing:7) {
-      Text(title).foregroundStyle(ice).font(.custom("Georgia",size:15))
-      TextField(title,text:text,prompt:Text(prompt)).textFieldStyle(.plain)
+      Text(tr(title)).foregroundStyle(ice).font(.custom("Georgia",size:15))
+      TextField(tr(title),text:text,prompt:Text(tr(prompt))).textFieldStyle(.plain)
         .padding(.horizontal,10).frame(height:31).background(ink.opacity(0.7))
         .overlay(alignment:.bottom) { Rectangle().fill(ice.opacity(0.38)).frame(height:1) }
     }
@@ -395,7 +407,7 @@ struct Workshop: View {
         GameIcon(name:symbol,size:19).foregroundStyle(count > 0 ? amber : ice)
         Text(String(count)).font(.custom("Georgia",size:20))
       }
-      Text(title).font(.callout).foregroundStyle(dim).lineLimit(1).minimumScaleFactor(0.85)
+      Text(tr(title)).font(.callout).foregroundStyle(dim).lineLimit(1).minimumScaleFactor(0.85)
     }.frame(maxWidth:.infinity)
   }
 }
@@ -407,19 +419,19 @@ struct DataTables: View {
   @State private var language = "es"
   var body: some View {
     VStack(alignment: .leading) {
-      Text("Notas y guiones").font(.title.bold())
+      Text(tr("Notas y guiones")).font(.title.bold())
       HStack {
-        Button("Edificios y recetas") { s.section = .editor }
-        Button("Inicio y tecnologías") {
+        Button(tr("Edificios")) { s.section = .editor }
+        Button(tr("Inicio y tecnologías")) {
           s.section = .map
           s.tool = .start
           s.painting = false
           s.outliner = false
         }
         Spacer()
-        Menu("Añadir fila") {
+        Menu(tr("Añadir fila")) {
           ForEach(TableRow.Kind.allCases.filter { ![.law,.tech,.event,.choice].contains($0) }, id: \.self) { k in
-            Button(k.rawValue) {
+            Button(tr(k.rawValue)) {
               var r = TableRow(kind: k)
               r.key = "fila_" + r.id.prefix(8)
               s.extra.rows.append(r)
@@ -430,8 +442,8 @@ struct DataTables: View {
         }.fixedSize()
       }
       Text(
-        "Estas notas se guardan solo en .frostmod. Para cambiar el juego usa las pestañas Leyes, Eventos e Investigaciones."
-      ).foregroundStyle(amber)
+        tr("Estas notas se guardan solo en .frostmod. Para cambiar el juego usa las pestañas Leyes, Eventos e Investigaciones."
+      )).foregroundStyle(amber)
       HStack(alignment: .top) {
         VStack {
           Search(text: $query, prompt: "Clave o tipo")
@@ -455,7 +467,7 @@ struct DataTables: View {
           RowEditor(row: $s.extra.rows[i], s: s, selection: $selected, language: $language).id(
             selected)
         } else {
-          Text("Elige una fila o crea la primera.").foregroundStyle(dim).padding()
+          Text(tr("Elige una fila o crea la primera.")).foregroundStyle(dim).padding()
         }
       }
     }
@@ -469,37 +481,37 @@ private struct RowEditor: View {
   @Binding var language: String
   func link(_ title: String, _ value: Binding<String>) -> some View {
     HStack {
-      Picker(title, selection: value) {
-        Text("Fin").tag("")
+      Picker(tr(title), selection: value) {
+        Text(tr("Fin")).tag("")
         ForEach(s.extra.rows) { r in Text(r.key).tag(r.id) }
       }
-      Button("Seguir") { selection = value.wrappedValue }.disabled(value.wrappedValue.isEmpty)
+      Button(tr("Seguir")) { selection = value.wrappedValue }.disabled(value.wrappedValue.isEmpty)
     }
   }
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 12) {
-        Text(row.kind.rawValue).font(.title2.bold())
-        TextField("Clave única", text: $row.key)
+        Text(tr(row.kind.rawValue)).font(.title2.bold())
+        TextField(tr("Clave única"), text: $row.key)
         if row.kind != .text {
           if row.kind == .script {
             TextEditor(text: $row.field).font(.system(.body, design: .monospaced)).frame(height: 95)
-            Text("Lua · 4096 bytes. Solo se ejecuta desde la consola con confirmación.").font(
+            Text(tr("Lua · 4096 bytes. Solo se ejecuta desde la consola con confirmación.")).font(
               .caption
             ).foregroundStyle(dim)
           } else {
-            TextField("Campo, condición o requisito", text: $row.field)
+            TextField(tr("Campo, condición o requisito"), text: $row.field)
           }
           HStack {
-            Text("Valor")
-            TextField("Valor", value: $row.value, format: .number)
-            Text("Hora desde el inicio")
-            TextField("Hora", value: $row.hour, format: .number)
+            Text(tr("Valor"))
+            TextField(tr("Valor"), value: $row.value, format: .number)
+            Text(tr("Hora desde el inicio"))
+            TextField(tr("Hora"), value: $row.hour, format: .number)
           }
           link("Siguiente", $row.next)
           link("Alternativa", $row.alternative)
         }
-        Picker("Idioma", selection: $language) {
+        Picker(tr("Idioma"), selection: $language) {
           ForEach(["es", "en", "fr", "de", "it", "pl", "ru", "pt", "zh", "ja", "ko"], id: \.self) {
             Text($0.uppercased()).tag($0)
           }
@@ -507,7 +519,7 @@ private struct RowEditor: View {
         TextEditor(
           text: Binding(get: { row.text[language] ?? "" }, set: { row.text[language] = $0 })
         ).frame(height: 110)
-        Button("Eliminar fila", role: .destructive) {
+        Button(tr("Eliminar fila"), role: .destructive) {
           let id = row.id
           selection = nil
           for i in s.extra.rows.indices {

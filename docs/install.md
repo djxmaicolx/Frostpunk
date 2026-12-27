@@ -1,4 +1,4 @@
-# Install FrostFramework 0.6 b12
+# Install FrostFramework 0.6
 
 Use [the ZIP for your platform](../README.md#source-and-downloads). Back up your saves and start with a disposable city. To verify a download, run `shasum -a 256 <filename>` on macOS or `Get-FileHash <filename>` in PowerShell, then compare the result with [SHA256SUMS](../downloads/SHA256SUMS).
 
@@ -7,9 +7,20 @@ Use [the ZIP for your platform](../README.md#source-and-downloads). Back up your
 1. Use an APFS game volume, Apple Command Line Tools with Clang and system Python 3.9 or later. Apple silicon also needs Rosetta for the x86_64 game.
 2. Launch the unmodified game once, reach the main menu and quit. Extract the framework ZIP beside `Frostpunk.app` and open `FrostFramework/Install.command`.
 3. Keep Steam running and open Frostpunk normally. Look for **FROST FRAMEWORK · READY**. Type `:help` in FrostShell for commands.
-4. To update a compatible installation, quit Frostpunk and FrostShell first. Run `Update.command` from the newly extracted ZIP. For earlier public builds, use their `Uninstall.command` and wait for restoration before installing b12.
 
 The installer reads startup resources from the local Steam installation and preserves the original application in its transaction directory. It generates a supplementary startup archive and configures the game's external repository. [How the macOS entry point works](research/engine.md#how-the-macos-entry-point-works)
+
+### Update an existing Mac installation
+
+The previous public macOS b12 package can update directly. Close Frostpunk and FrostShell. Keep the existing installation and its original backup in place.
+
+1. Extract the [macOS 0.6 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-macOS.zip) into a separate folder outside Steam. Never merge its contents into the installed folder.
+2. Run `Update.command` from the extracted copy. Wait for **Updated and verified** or **Already up to date**. The updater preserves `Mods` and `updates`. If interrupted, retain both folders and rerun the same command.
+3. Start the intended `Frostpunk.app` with Steam running. Check the readiness indicator and your mod list before loading a city. If the updater rejects a modified installation, keep the backup and follow [recovery and removal](#recovery-and-removal).
+
+### FrostEditor on macOS
+
+Use an Apple silicon Mac with macOS 14 or later, Apple Command Line Tools, Python 3.9 or later and FFmpeg. Allow at least 5 GiB for local data. Extract the [Apple silicon application](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.40.0-macOS.zip) separately from the framework. Give the editor access to your local Steam installation to build the library. Keep editable projects and backups outside `Mods`. Only the exported mod goes into the game. Follow the [editor guide](../FrostEditor/) for prerequisites and build inputs.
 
 ### Frost162 · Unofficial 1.6.2 update for macOS
 
@@ -17,7 +28,7 @@ For the optional community update, download **Frostpunk V1.6.2 macOS** 1.0.0 fro
 
 ### FrostMapEditor for macOS
 
-After installing Frost162, use the [map editor installer](../FrostFramework/Mods/FrostMapEditor/). It builds the native module and generates scene and texture resources from your local Steam game. Open **Editor de mapas** from the main menu after installation.
+The current installer requires the matching macOS 0.6 package and Frost162 as the only update. Close Frostpunk and FrostShell. Temporarily move gameplay mods, `Mods/Gameplay.json` and active `Maps/*.frostmap.json` or `Maps/*.frostdesign.json` files out of the framework. The editor needs an empty gameplay layer. An active design or preset can cause `EDITOR_GAMEPLAY_CONFLICT` even if it targets another map. After updating the framework and installing Frost162, use the [map editor installer](../FrostFramework/Mods/FrostMapEditor/). It builds the native module and generates scene and texture resources from your local Steam game. Open **Editor de mapas** from the main menu after installation.
 
 ## Windows x64 · Steam Frostpunk 1.6.2
 
@@ -34,13 +45,15 @@ For FrostMapEditor and FrostTrainer, extract each mod folder into `FrostFramewor
 
 ## Add a mod
 
-Close the game and FrostShell first. b12 accepts a supported single-mod data ZIP directly in `FrostFramework/Mods`. Put extracted native mods in their own directory, with `mod.json` alongside `mod.dylib` on macOS or `mod.dll` on Windows. Extract multi-mod bundles and retain one copy of each mod ID. A compatible data ZIP can be copied to both systems without repackaging. The [platform tests](research/tools.md#framework-and-platform-scope) describe the configurations checked.
+Close the game and FrostShell first. FrostFramework 0.6 accepts a supported single-mod data ZIP directly in `FrostFramework/Mods`. Put extracted native mods in their own directory, with `mod.json` alongside `mod.dylib` on macOS or `mod.dll` on Windows. Extract multi-mod bundles and retain one copy of each mod ID. Only use data ZIPs on both systems when both readers support their contents. Keep editor-only profiles and development exports out of the game. The [platform tests](research/tools.md#framework-and-platform-scope) describe the configurations checked.
 
 - [Tent preset](gameplay.md). Check that People → Tent costs five wood.
 - [FrostTrainer for macOS](../FrostFramework/Mods/FrostTrainer/). Use the hammer below Settings. Set research and gathering back to ×1 before saving if you want their normal rates.
 - [FrostMultiplayer](multiplayer.md). Check the lobby in an isolated test with the framework version indicated there.
 
 ## Recovery and removal
+
+If `MOD_CONFLICT` reports two mods, close the game and move one of them out of `Mods`. Recheck with a fresh city. Removing a mod can leave saved changes behind. Retain the original mod for cities that depend on it.
 
 Move an unwanted mod or preset out of `Mods` with the game closed. For complete removal on macOS, run `Uninstall.command` and wait for restoration before verifying files through Steam. On Windows use `Retirar.cmd` and follow the package guide to remove the loader. Retain the framework directory and backups if restoration reports an error.
 

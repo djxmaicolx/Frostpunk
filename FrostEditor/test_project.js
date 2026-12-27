@@ -2,21 +2,19 @@
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
 const path=require('node:path');
-const example=require('../examples/Gameplay.json');
+const example=require('../SDK/Gameplay.json');
 const catalog=JSON.parse(execFileSync('python3',['-B',path.resolve(__dirname,
   'Readers/catalog_export.py')]));
 const model=require('./project.js')(catalog);
 const text=JSON.stringify(example);
 const mods=model.read(text);
-const expected=structuredClone(example);
-expected.mods.tent_test.enabled=false;
-assert.deepEqual(JSON.parse(model.write(mods,true)),expected);
+assert.deepEqual(JSON.parse(model.write(mods,true)),example);
 assert.equal(model.fields.size,418);
 assert.equal(Object.keys(catalog.objects).length,151);
 assert.deepEqual(model.read(model.write(mods)),mods);
 const base=model.read(text);
 const key=Object.keys(example.mods.tent_test.changes)[0];
-for(const n of [0,-5,1.25,16777216,10,true,'2',null,Infinity,NaN])
+for(const n of [0,-5,1.25,2147483648,10,true,'2',null,Infinity,NaN])
   assert.throws(()=>model.write(new Map([['a',new Map([[key,n]])]]),true));
 for(const id of ['','_id','n-1','012','A','ñ','a'.repeat(65),'mod\n'])assert.throws(()=>model.owner(id));
 for(const bad of ['','1,0,0','0xff','NaN','1.2f'])assert.throws(()=>model.decimal(bad));
@@ -33,7 +31,7 @@ assert.throws(()=>model.read(text.replace(':5}',':false}')));
 assert.throws(()=>model.read(model.write(mods).replace('"before": 10','"before": 7')),/original/);
 assert.throws(()=>model.read(' '.repeat(131073)+text));
 assert.throws(()=>model.write(new Map([['a',new Map()]]),true));
-assert.throws(()=>model.write(new Map(Array.from({length:65},(_,i)=>['a'+i,new Map()]))));
+assert.doesNotThrow(()=>model.write(new Map(Array.from({length:65},(_,i)=>['a'+i,new Map()]))));
 const second=JSON.parse(text.replace('tent_test','otro').replace(key,key.replace('wood','hours')).replace(':5}',':0.75}'));
 second.mods.otro.enabled=true;
 const combined=model.read(JSON.stringify(second),mods);

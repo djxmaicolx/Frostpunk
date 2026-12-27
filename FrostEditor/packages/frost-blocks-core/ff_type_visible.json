@@ -1,0 +1,17 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_type_visible",
+  "operation": "type_visible",
+  "category": "Mi edificio",
+  "messageEs": "En el menú de obra %1",
+  "inputs": [
+    {
+      "name": "STATE",
+      "type": "Choice",
+      "default": "off"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

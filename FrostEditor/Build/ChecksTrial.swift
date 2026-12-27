@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 struct TrialFrames:PreferenceKey {
     static var defaultValue=[String:CGRect]()
@@ -13,7 +14,7 @@ struct TrialFrames:PreferenceKey {
     }
     static func exercise() throws {
         setbuf(stdout,nil)
-        let metal = !CommandLine.arguments.contains("--plano")
+        let threeD = !CommandLine.arguments.contains("--plano")
         NSApplication.shared.appearance=NSAppearance(named:.darkAqua)
         let out=URL(fileURLWithPath:CommandLine.arguments[1])
         let s=Studio(try Engine(EditorRuntime.cache))
@@ -29,7 +30,7 @@ struct TrialFrames:PreferenceKey {
         let size=NSSize(width:1290,height:890)
         let window=NSWindow(contentRect:NSRect(origin:.zero,size:size),styleMask:.borderless,backing:.buffered,defer:false)
         var frames=[String:CGRect]()
-        let host=NSHostingView(rootView:MapScreen(s:s,preferred:metal ? .metal:.plan).environment(\.gameArt,GameInterface(folder:EditorRuntime.cache)).background(ink).preferredColorScheme(.dark).onPreferenceChange(TrialFrames.self){frames=$0})
+        let host=NSHostingView(rootView:MapScreen(s:s,preferred:threeD ? .three:.plan).environment(\.gameArt,GameInterface(folder:EditorRuntime.cache)).background(ink).preferredColorScheme(.dark).onPreferenceChange(TrialFrames.self){frames=$0})
         window.contentView=host
         window.setContentSize(size)
         window.setFrameOrigin(NSPoint(x:-3000,y:-3000))
@@ -63,19 +64,32 @@ struct TrialFrames:PreferenceKey {
                 window.sendEvent(event);spin(0.06)
             }
         }
-        func surface(_ node:NSView)->MetalInputView? {
-            if let input=node as? MetalInputView {return input}
+        func surface(_ node:NSView)->WKWebView? {
+            if let input=node as? WKWebView {return input}
             for child in node.subviews {if let found=surface(child){return found}}
             return nil
         }
-        func terrain(_ ready:(MetalFrame,CGSize)->Bool = {_,_ in true}) throws -> MetalInputView {
-            let deadline=Date().addingTimeInterval(35)
+        func terrain(_ test:String) throws {
+            let deadline=Date().addingTimeInterval(32)
             repeat {
                 spin(0.1)
-                if let input=surface(host),let frame=input.frameData,ready(frame,input.bounds.size) {return input}
+                guard let input=surface(host) else{continue}
+                var result:Bool?
+                input.evaluateJavaScript("typeof state==='object'&&state.trial!==undefined&&gpu.ready()&&("+test+")"){value,_ in result=value as? Bool ?? false}
+                while result==nil && Date()<deadline {spin(0.04)}
+                if result==true{return}
             } while Date()<deadline
             try picture("Bloqueo-terreno")
-            throw Problem("No se obtuvo una imagen Metal válida")
+            throw Problem("Falta la imagen 3D de la prueba")
+        }
+        func tap(_ pos:[Double],when condition:String) throws {
+            try terrain("""
+            (()=>{if(!(\(condition)))return false;
+              draw();const q=screen([\(pos[0]),\(pos[1])]),r=layer.getBoundingClientRect();
+              if(!q||absent(...q))return false;
+              const e={clientX:r.left+(q[0]+(zoomWidth-1512)/2)*r.width/zoomWidth,clientY:r.top+q[1]*r.width/zoomWidth,button:0};
+              start(e);finish(e);return true})()
+            """)
         }
         spin(0.6)
         if CommandLine.arguments.contains("--muelles") {
@@ -104,9 +118,8 @@ struct TrialFrames:PreferenceKey {
             return
         }
         try press("Iniciar prueba")
-        if metal {
-            let input=try terrain()
-            try check(input.frameData?.ground.profile.id==home.id,"Metal · terreno de Nuevo hogar")
+        if threeD {
+            try terrain("map.id==='13c36b98'&&!gpu.error()")
         }
         try check(s.trial.active && s.trial.paused,"Inicio en pausa")
         let start=s.trial.minutes
@@ -117,14 +130,12 @@ struct TrialFrames:PreferenceKey {
         print("Inicial",wood,food,rations,workers)
         s.trialChoice=key
         try press("Construir en hueco libre")
-        if metal {
+        if threeD {
             guard let first=s.activeObject else {throw Problem("Sin sector de referencia")}
             try press("Cancelar obra")
             try check(s.trial.stock["wood"]==wood && s.allObjects.isEmpty,"Cancelación completa antes de colocar en 3D")
             s.trialChoice=key
-            let input=try terrain()
-            guard let p=input.frameData?.screen(first.pos,input.bounds.size) else {throw Problem("Sector fuera de cámara")}
-            click(input.convert(p,to:nil))
+            try tap(first.pos,when:"state.trial.length>0&&state.added.length===0")
             spin()
             try check(s.activeObject != nil && s.allObjects.count==1,"Clic sobre el terreno 3D · sector de obra")
         }
@@ -134,19 +145,12 @@ struct TrialFrames:PreferenceKey {
         try press("+15 min")
         try check(abs(current().progress-1/6.0)<1e-6,"15/90 minutos")
         try picture("Obra")
-        if metal {
+        if threeD {
             s.selected=nil
             let object=s.allObjects.first{$0.id==id}!
-            let input=try terrain { frame,size in
-                for h in 0...5 {
-                    if let p=frame.screen(object.pos,size,Float(h)),frame.selection.hit(p,size:size)==id {return true}
-                }
-                return false
-            }
-            guard let frame=input.frameData,
-                  let point=(0...5).compactMap({frame.screen(object.pos,input.bounds.size,Float($0))}).first(where:{frame.selection.hit($0,size:input.bounds.size)==id}) else {throw Problem("Selección Metal")}
-            click(input.convert(point,to:nil))
-            try check(s.selected==id && current().progress==1/6.0,"Metal · selección de la malla en obras sin repetir órdenes")
+            try tap(object.pos,when:"state.added.length===1&&state.selected===''")
+            spin()
+            try check(s.selected==id && current().progress==1/6.0,"3D · selección de la malla en obras sin repetir órdenes")
         }
         try press("Pausar")
         try press("+15 min")
@@ -213,7 +217,7 @@ struct TrialFrames:PreferenceKey {
         let beacon=try expeditions(s,press,picture)
         try custody(s,press,picture)
         let (office,quantities)=try telegraph(s,press,picture)
-        let row="GUID\tvariante\tefecto\tevidencia\n"+key+"\tPlantilla base\tVALIDATED\tChecksTrial · \(metal ? "Metal":"Plano") · 90 min, calle, 5 trabajadores, 20 → 40, pausa y reposición\n"
+        let row="GUID\tvariante\tefecto\tevidencia\n"+key+"\tPlantilla base\tVALIDATED\tChecksTrial · \(threeD ? "3D":"Plano") · 90 min, calle, 5 trabajadores, 20 → 40, pausa y reposición\n"
         let rules=try TestCityRules.load()
         let farm=rules.plans.first{$0.value.template=="FoodPlantation" && !$0.key.contains("@")}!.key
         let generator=NativeRoute.byName["Generator"]!
@@ -243,7 +247,7 @@ struct TrialFrames:PreferenceKey {
             ("MORGUE","REMOVE_BODIES_BUTTON","OnRemoveBodiesButtonClicked","Retirada del primero por cinco de madera"),
             ("TELEGRAPH_STATION","BUTTON_ADD_SLOT","OnOrderTransportClicked","Seis puntos, un obrero y un ingeniero al minuto 1453")
         ] {
-            if !metal && name=="BUTTON_CANCEL" {continue}
+            if !threeD && name=="BUTTON_CANCEL" {continue}
             guard NativeRoute.all[panel]?.handles(name,method)==true else {throw Problem("Sin receptor · "+name)}
             controls.append([panel,name,method,result,"",""].joined(separator:"\t"))
         }

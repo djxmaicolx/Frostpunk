@@ -84,7 +84,6 @@ local function prepare(mod)
         end
     end
     local nodes=list(b.nodes or {})
-    assert(#nodes<=256,'node count')
     for _,n in ipairs(nodes) do
         local id=text(n.id)
         assert(not m.byID[id],'duplicate node '..id)

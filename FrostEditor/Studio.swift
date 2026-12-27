@@ -3,13 +3,13 @@ import AppKit
 import UniformTypeIdentifiers
 
 enum SectionID:String,CaseIterable {
-    case workshop = "Proyecto", menu = "Menú", laws = "Leyes", events = "Eventos", land = "Tierrahelada", research = "Investigaciones", editor = "Edificios y recetas", map = "Mapa", library = "Biblioteca"
-    var icon:String { switch self {case .land:return "location.north.circle";case .menu:return "menubar.rectangle";case .laws:return "book";case .research:return "gearshape.2";case .events:return "bubble.left.and.bubble.right";case .workshop:return "shippingbox";case .editor:return "slider.horizontal.3";case .map:return "map";case .library:return "books.vertical"} }
+    case workshop = "Proyecto", guide = "Guía", blocks = "Bloques", editor = "Edificios", systems = "Sistemas", map = "Mapa", events = "Eventos", research = "Investigaciones", laws = "Leyes", menu = "Menú", land = "Tierrahelada", library = "Biblioteca", create = "Crear", review = "Probar y exportar"
+    var icon:String { switch self {case .create:return "pencil";case .review:return "play.fill";case .systems:return "dial.medium";case .guide:return "book.closed.fill";case .blocks:return "puzzlepiece.extension";case .land:return "location.north.circle";case .menu:return "menubar.rectangle";case .laws:return "book";case .research:return "gearshape.2";case .events:return "bubble.left.and.bubble.right";case .workshop:return "shippingbox";case .editor:return "slider.horizontal.3";case .map:return "map";case .library:return "books.vertical"} }
 }
 func dialog(_ title:String,_ message:String,_ action:String? = nil)->Bool {
     let a = NSAlert()
-    a.messageText = title; a.informativeText = message
-    if let action { a.addButton(withTitle:action); a.addButton(withTitle:"Cancelar").keyEquivalent = "\u{1b}" }
+    a.messageText = tr(title); a.informativeText = tr(message)
+    if let action { a.addButton(withTitle:tr(action)); a.addButton(withTitle:tr("Cancelar")).keyEquivalent = "\u{1b}" }
     return a.runModal() == .alertFirstButtonReturn
 }
 func inform(_ e:Error){ _ = dialog("No se pudo completar la operación",e.localizedDescription) }
@@ -17,6 +17,20 @@ let tentID = "6373a47b5aae7aad2d40767fbe2a88e2"
 let campaignOrder = ["Nuevo hogar","Las arcas","Refugiados","La caída de Invernia","El último otoño","Al límite"]
 let modes = ["Endurance":"Resistencia","Serenity":"Apacible","Builders":"Constructores"]
 final class Studio:ObservableObject {
+    weak var blockView: BlockSession?
+    var libraryStart = ""
+    @Published var ruleRequest: Bool?
+    var libraryBookmark: LibraryBookmark?
+    @Published var creationChoice = CreationTask.buildings
+    @Published var creationSearch = ""
+    @Published var newProjectSheet = false
+    @Published var systemGroup = 0
+    @Published var systemID = ""
+    var treeRequest:String?
+    @Published var lastTool:SectionID?
+    @Published var validationStamp:UUID?
+    @Published var validationSummary = ""
+    @Published var validationFailed = false
     var library: ProjectLibrary { ProjectLibrary(resources:engine.folder) }
     @Published var shelf = [ProjectLibrary.Entry]()
     var mapShelf: [ProjectLibrary.Entry] { shelf.filter(\.hasMap) }
@@ -46,10 +60,12 @@ final class Studio:ObservableObject {
         let instances: [Placed]
         let assets: [LocalAsset]
         let logic: [String:String]?
+        let blocks: [String:BlockDraft]?
         let types: [BuildingType]?
         let files: [String:Data]
         let selected: String?
         let asset: String
+        let hidden, aligned: [String]
     }
     var scenePast = [SceneEdit](), sceneFuture = [SceneEdit]()
     var restoringScene = false
@@ -58,14 +74,17 @@ final class Studio:ObservableObject {
     var revision = UUID()
     func invalidate() {
         revision = UUID()
+        validationStamp = nil
+        validationSummary = ""
+        validationFailed = false
         verified = nil
         report = "Pendiente de validar"
     }
     func snapshot(_ file:MapFile, _ data:Extras) -> SceneEdit {
         let ids = Set(data.assets.map(\.id))
-        return SceneEdit(map:file,instances:data.instances,assets:data.assets,logic:data.typeLogic,types:data.types,
+        return SceneEdit(map:file,instances:data.instances,assets:data.assets,logic:data.typeLogic,blocks:data.typeBlocks,types:data.types,
                          files:binaries.filter { ids.contains($0.key) },
-                         selected:selected,asset:assetSelection)
+                         selected:selected,asset:assetSelection,hidden:data.hidden,aligned:data.aligned)
     }
     func remember(_ file:MapFile, _ data:Extras) {
         guard !restoringScene else { return }
@@ -76,8 +95,9 @@ final class Studio:ObservableObject {
     func undoScene(_ redo:Bool) {
         guard let next = redo ? sceneFuture.last : scenePast.last else { return }
         let removed = Set(extra.assets.map(\.id)).subtracting(next.assets.map(\.id))
-        if removed.contains(where: { extra.textures.values.contains($0) || extra.menu?.contains($0) == true }) {
-            report = "Retira primero la referencia del terreno o menú al activo."
+        let keys=Set((next.types ?? []).map(\.id))
+        if removed.contains(where: { extra.textures.values.contains($0) || extra.menu?.contains($0) == true || draftUsesAsset($0,owners:keys) }) {
+            report = authorText("Desvincula el recurso del terreno, menú o bloques.","Unlink the asset from terrain, menu or blocks.")
             return
         }
         let current = snapshot(maps.now,extra)
@@ -90,10 +110,29 @@ final class Studio:ObservableObject {
         binaries.merge(next.files) { _, restored in restored }
         maps.now = next.map
         var restored = extra
-        let keys=Set((next.types ?? []).map(\.id))
+        // Restore attributes only for instances entering or leaving the scene.
+        let oldIDs=Set((current.map.layout.objects+current.instances).map(\.id))
+        let newIDs=Set((next.map.layout.objects+next.instances).map(\.id))
+        if oldIDs != newIDs {
+            let removedIDs=oldIDs.subtracting(newIDs)
+            let addedIDs=newIDs.subtracting(oldIDs)
+            func reconcile(_ now:[String],_ target:[String]) -> [String] {
+                var result=now.filter{ !removedIDs.contains($0) }
+                for (i,key) in target.enumerated() where addedIDs.contains(key) && !result.contains(key) {
+                    result.insert(key,at:min(i,result.count))
+                }
+                return result
+            }
+            restored.hidden=reconcile(extra.hidden,next.hidden)
+            restored.aligned=reconcile(extra.aligned,next.aligned)
+            restored.locked.removeAll{removedIDs.contains($0)}
+        }
         var logic=(extra.typeLogic ?? [:]).filter{keys.contains($0.key)}
         for (key,value) in next.logic ?? [:] where !extra.definitions.contains(where:{$0.id==key}) && keys.contains(key) { logic[key]=value }
         restored.typeLogic=logic.isEmpty ? nil : logic
+        var blocks = (extra.typeBlocks ?? [:]).filter { keys.contains($0.key) }
+        for (key,value) in next.blocks ?? [:] where !extra.definitions.contains(where:{$0.id==key}) && keys.contains(key) { blocks[key] = value }
+        restored.typeBlocks = blocks.isEmpty ? nil : blocks
         restored.types = next.types
         restored.assets = next.assets
         restored.instances = next.instances
@@ -120,6 +159,7 @@ final class Studio:ObservableObject {
         }
     }
     @Published var redoBrush=[BrushStroke]()
+    @Published var guideStep=0
     @Published var workshopTab=0
     @Published var workURL:URL?
     @Published var brush=BrushStroke(tool:.block,radius:5,strength:1,material:0,path:[])
@@ -139,9 +179,11 @@ final class Studio:ObservableObject {
     var logicFocus=""
     @Published var editingLogic = false
     @Published var section = SectionID.workshop { didSet {
+        if section.isTool { lastTool = section }
         if section != .editor { editingLogic=false }
-        if section != oldValue {treeSelection="";landSelection=""}
+        if section != oldValue {treeSelection="";landSelection="";treeRequest=nil}
     } }
+    var systemHistory = History<[String:Double]?>(nil)
     var behaviorHistory = History<String?>(nil)
     var landHistory = History<String?>(nil)
     var menuHistory = History<String?>(nil)
@@ -163,7 +205,9 @@ final class Studio:ObservableObject {
     @Published var picked = tentID { didSet { if oldValue != picked { originalScenario="" } } }
     @Published var query = ""
     @Published var category = "Todas las categorías"
-    @Published var recipes = false
+    @Published var focusedRecipe: String?
+    @Published var blockScope = BlockScope()
+    var blockRoute: BlockRoute { BlockRoute(session:mapSession,scope:blockScope) }
     @Published var mode = "Endurance" { didSet { if oldValue != mode { invalidate() } } }
     @Published var selected:String? {
         didSet {
@@ -183,17 +227,30 @@ final class Studio:ObservableObject {
             options.contains("resources") ? "resources":options.first ?? "")
     }
     var activePoints:[Marker] {
+        if extra.mapOrigin?.blank == true {return []}
         let points = city.activePoints(sceneVariant)
         guard let custom = extra.customGround else { return points }
         let visible = Set(custom.roots)
         return points.filter { visible.contains($0.id) }
     }
+    // FrostCity plans use full donors. Original maps expose extraction sites in place of donor pivots.
+    var mapMarkers:[Marker] {
+        guard extra.customGround==nil, let sites=city.sites else {return activePoints}
+        return activePoints.flatMap { sites[$0.id] ?? [$0] }
+    }
+    func hiddenMarker(_ p:Marker)->Bool {extra.hidden.contains(p.id) || extra.hidden.contains(p.owner)}
+    func lockedMarker(_ p:Marker)->Bool {extra.locked.contains(p.id) || extra.locked.contains(p.owner)}
+    func marker(_ id:String?)->Marker? {
+        guard let id else {return nil}
+        return mapMarkers.first{$0.id==id} ?? activePoints.first{$0.id==id}
+    }
     @Published var showGrid=true
     @Published var trialGridVisible=false
     var drawGrid:Bool {
-        trial.active ? trialGridVisible || tool == .streets || (!trialChoice.isEmpty && choiceAreas==nil):showGrid
+        trial.active ? trialGridVisible || tool == .streets || (!trialChoice.isEmpty && choiceAreas==nil):showGrid || tool == .streets
     }
     @Published var streetArc=false
+    @Published var streetWarning=""
     @Published var tool=MapTool.maps
     @Published var objectQuery=""
     @Published var compatibleOnly=false
@@ -221,29 +278,42 @@ final class Studio:ObservableObject {
         maps = History(MapFile(scene:c.id,sha:c.sha))
     }
     func selectItem(_ id:String){
-        if activeObject?.buildingID != id { selected = nil }
+        let owner = recipeOwner(id)
+        let target = owner ?? id
+        if owner != nil || activeObject?.buildingID != target { selected = nil }
         typeSelection = nil
         removedType = nil
         editingLogic = false
-        section = .editor; recipes = items[id]?.category=="Recetas"
-        query = "";category = "Todas las categorías";picked = id
+        section = .editor
+        query = "";category = "Todas las categorías";picked = target
+        focusedRecipe = owner == nil ? nil : id
     }
     func resolveActive() {
         if project.mods[active]==nil {active = project.mods.keys.sorted().first!}
         if let key = mod.changes.keys.sorted().first {selectItem(String(key.prefix(32)))}
     }
     var editingScene:Bool {
-        mapTab || (section == .workshop && workshopTab == 2) ||
-            (section == .editor && (typeSelection != nil || cardObject != nil || removedType != nil))
+        mapTab || section == .review || (section == .workshop && workshopTab == 2) ||
+            (section == .editor && (typeSelection != nil || cardObject != nil || removedType != nil || removedInstance))
     }
-    @Published var removedType:String?
+    @Published var removedInstance=false
+    @Published var removedType:String? { didSet {removedInstance=false} }
     func undoBehavior(_ redo:Bool) {
         if redo { behaviorHistory.redo() } else { behaviorHistory.undo() }
         activeLogic = behaviorHistory.now
         invalidate()
     }
     func undo(_ redo:Bool=false){
-        if mapTab && trial.active {trialMessage="El historial pertenece al proyecto. Termina la prueba para deshacer cambios de diseño.";return}
+        if section == .blocks {
+            blockView?.undo(redo)
+            return
+        }
+        if editingScene && trial.active {trialMessage="El historial pertenece al proyecto. Termina la prueba para deshacer cambios de diseño.";return}
+        if section == .systems {
+            if redo {systemHistory.redo()} else {systemHistory.undo()}
+            extra.systems = systemHistory.now
+            return
+        }
         if editingLogic { undoBehavior(redo) }
         else if section == .land {
             if redo { landHistory.redo() } else { landHistory.undo() }
@@ -289,8 +359,10 @@ final class Studio:ObservableObject {
             panel.message = "Selecciona un proyecto .frostmod o un catálogo .frostproject.json."
             panel.allowedContentTypes = [.folder, .json]
         }
+        if let type=UTType(filenameExtension:"frostproject") {panel.allowedContentTypes.append(type)}
         guard panel.runModal() == .OK,let url = panel.url else {return}
         do {
+            if url.pathExtension.lowercased()=="frostproject" { try importMap(url); return }
             if url.pathExtension.lowercased()=="frostmod" {
                 try loadWorkspace(url)
                 return
@@ -319,13 +391,13 @@ final class Studio:ObservableObject {
     }
     func save(copy:Bool=false,export:Bool=false,movesOnly:Bool=false,looseMap:Bool=false){
         if export && (workURL != nil || extra != Extras() || maps.now.hasContent) {cook(.zip);return}
-        if !export && !movesOnly && !looseMap && (workURL != nil || extra != Extras() || (mapTab && mapURL == nil) || (!mapTab && maps.now.hasContent)) {saveWorkspace(copy:copy);return}
+        if !export && !movesOnly && !looseMap && (copy || workURL != nil || extra != Extras() || (mapTab ? mapURL == nil : projectURL == nil || maps.now.hasContent)) {saveWorkspace(copy:copy);return}
         let map = mapTab
         do {
             let bytes:Data
             let file=movesOnly ? maps.now.compatible:maps.now.withStreetMode(city,mode)
             if map {
-                if movesOnly { try city.checkFramework(file) }
+                if movesOnly { try city.checkFramework(maps.now) }
                 if movesOnly && maps.now.design != nil && !dialog("Exportar solo traslados","Este archivo incluye solo los recursos movidos. Las calles, los objetos nuevos, las zonas y las condiciones se conservan en el diseño. Guarda también el diseño con ⌘S.","Exportar traslados") {return}
                 if !movesOnly {
                     let layout=grid
@@ -399,12 +471,20 @@ final class Studio:ObservableObject {
         for id in Array(p.mods.keys){p.mods[id]?.dependencies.removeAll{$0.id==active}}
         projects.push(p);resolveActive()
     }
-    func move(_ marker:Marker,to target:[Double]){
+    func move(_ marker:Marker,to target:[Double],together:Bool=false){
         guard !trial.active else {return}
-        guard !extra.locked.contains(marker.id) else{return}
+        guard !lockedMarker(marker) else{return}
         do {
             var f = maps.now
-            try f.move(marker,to:target)
+            if let sites=city.sites?[marker.owner],(together || marker.site==nil),
+               sites.contains(where:lockedMarker) {
+                throw Problem(authorText("Desbloquea primero las parcelas del yacimiento en Jerarquía.","Unlock the deposit sites in Hierarchy first."))
+            }
+            if marker.site != nil {
+                try f.moveSite(marker,to:target,in:city,together:together)
+            } else {
+                try f.move(marker,to:target)
+            }
             try Polar(extra.construction(engine,city),city,f,mode,imported:extra.instances).validateStreets()
             guard try encode(f).count<=1048576 else {throw Problem("El diseño supera 1 MB.")}
             maps.now = f
@@ -425,6 +505,7 @@ final class Studio:ObservableObject {
         verifying = true
         DispatchQueue.global(qos:.userInitiated).async {
             let result=Result { ()throws->String in
+                try file.checkSites()
                 if design {try layout.validateStreets()}
                 let check=try checkScene(design ? file:file.compatible)
                 guard let geometry=check.geometry,let d=file.design else{return ""}

@@ -1,7 +1,7 @@
 Frost162 1.0.0 for macOS
 
 Unofficial community update for the Steam macOS edition of Frostpunk 1.6.1.
-Requires FrostFramework 0.6 b12 in AUTO mode. Obtain the game separately.
+Requires FrostFramework 0.6 in AUTO mode. Obtain the game separately.
 
 1. Quit Frostpunk and FrostShell.
 2. Extract the archive and place the complete v1.6.2 folder under

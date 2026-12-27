@@ -1,0 +1,18 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_map_temperature",
+  "operation": "map_temperature",
+  "category": "Mapa",
+  "messageEs": "Temperatura inicial %1 °C",
+  "inputs": [
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": -30
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

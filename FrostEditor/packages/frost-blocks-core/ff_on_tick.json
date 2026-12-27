@@ -1,0 +1,23 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_on_tick",
+  "operation": "on_tick",
+  "category": "Eventos",
+  "tier": "basic",
+  "verificationStatus": "offline_verified",
+  "messageEs": "Cada %1 minutos %2",
+  "target": "BehaviorLab",
+  "inputs": [
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 60
+    },
+    {
+      "type": "Statements",
+      "name": "BODY",
+      "default": ""
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_type_asset",
+  "operation": "type_asset",
+  "category": "Mi edificio",
+  "messageEs": "Usar modelo %1",
+  "inputs": [
+    {
+      "name": "ASSET",
+      "type": "Choice",
+      "default": ""
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

@@ -11,7 +11,14 @@ import manage
 import frostinstall as vfs
 
 PACKAGE='Tools/Package.json'
+
+LOCAL_B13={
+    '12b5aba35b0bc85f2da958f839eed9f18251f2da30d47927c54c7cc1404854e8',
+    'ad0f6c420c0441c686360d2d08a833c7ca2dde10fa9f441cc440ce5bd3e1ed55',
+}
 BASES={
+    '0.6-b13':'f338f3a7eb9b4c63f566b18366796d2cbd860b19345bd39bb6bd6d859e0aa051',
+    '0.6-b12':'5e2ed74635fc633cca4a78341c3db068f44b2a954c725f4afce4a715c8a7786d',
     '0.6-b11':'458bde55cdef4ed66c713856a59692b7988bf1fb836a1883ab140304f4b3d9bd',
     '0.6-b10':'7b07ac7cde68e13da8c063a19823a3bef5fea552e0ab5e2445ac07d9d0ad9316',
     '0.6-b9':'6bc62e3260eaaa371307d9705571941dd585ea88de3674348d958db6761eb208',
@@ -78,10 +85,14 @@ NEW.update('Developer/AppEntry/'+n for n in ('frostcity.py','frostendless.py','E
 NEW.update('Developer/AppEntry/tree_'+n+'.py' for n in
            'tables society scenarios difficulty economy modifiers agent_statistics abilities effects dilemmas gameevents'.split())
 NEW.add('Developer/AppEntry/frostbuilding.py')
+NEW.add('Developer/AppEntry/frostconfig.py')
+NEW.update('Developer/AppEntry/'+n for n in (
+    'session_composer.py','frostcampaign.py','tree_buildings.py','tree_messages.py',
+    'tree_quests.py','Native/ScenarioGroupSelector.h'))
 NEW.add('Developer/AppEntry/BuildingTypes.json')
 NEW.update('Developer/AppEntry/Native/'+n for n in ('BuildingSheet.h','CityHUD.h','BehaviorHost.m','Behaviors.a','Behaviors.h','TrainerGate.h','LICENSE-Lua.txt'))
 NEW.update('Developer/AppEntry/'+n for n in ('editor_menu.py','editor_resources.py','MapDocuments.zip'))
-ALLOWED={'Developer/AppEntry/Native/ModLoader.m'}|NEW | {'Core/Content.lua','Developer/AppEntry/entry_host.py'} | {'Developer/AutoDevConsole/'+n for n in ('activation.py','developer.py','Manifest.json')} | {
+ALLOWED={'Developer/AppEntry/Native/ModLoader.m','Developer/AppEntry/Native/AutoMenu.m'}|NEW | {'Core/Content.lua','Developer/AppEntry/entry_host.py'} | {'Developer/AutoDevConsole/'+n for n in ('activation.py','developer.py','Manifest.json')} | {
     'Developer/AppEntry/DeveloperR2.json','Developer/AppEntry/auto_start.py','Console/Manifest.json','Console/Support/L3b/Bundle.json','loader.lua',
     'README.txt','Tools/setup.py','Tools/frostinstall.py'} | {
     'Developer/AppEntry/'+n for n in ('Manifest.json','Native/RegisterApp.c','RegisterApp',
@@ -144,7 +155,7 @@ def apply(source,paths,support,version):
                 'Incompatible AppEntry version.')
     build=new.get('build',1)
     api.require(type(build) is int and 1<=build<=9999,'Invalid build number.')
-    label=version+('-b'+str(build) if build>1 else '')
+    label=version if version=='0.6' and build==14 else version+('-b'+str(build) if build>1 else '')
     before,after=old['files'],new['files']
 
     vfs.verify_overlay(fw/'Repository')
@@ -160,13 +171,21 @@ def apply(source,paths,support,version):
         print('Already up to date · '+label)
         return
     revision=old['release']+('-b'+str(old['build']) if old.get('build',1)>1 else '')
-    api.require(BASES.get(revision)==old_record['sha256'] and
-                set(after)==set(before)|NEW,'Unsupported installed package. Nothing changed.')
+    trusted=BASES.get(revision)==old_record['sha256']
+    if revision=='0.6-b14':
+        trusted=version=='0.6' and build==14 and new.get('previous')==old_record['sha256']
+    if revision=='0.6-b13':
+        trusted=build>=14 and version=='0.6' and (trusted or old_record['sha256'] in LOCAL_B13)
+    api.require(trusted and set(after)==set(before)|NEW,'Unsupported installed package. Nothing changed.')
     additions=NEW-set(before)
     changes=sorted(name for name,item in after.items() if before.get(name)!=item)
     api.require(set(changes)<=ALLOWED and set(changes)>=additions,'Update requires a different installer.')
-    journal=paths.runtime/('Update-'+label+'.json')
+    journal=paths.runtime/('Update-current.json' if version=='0.6' and build==14 else 'Update-'+label+'.json')
     saved=api.read_json(journal,0o600) if os.path.lexists(journal) else None
+
+
+    if saved is not None and saved.get('to')==old_record:
+        saved=None
     if saved is not None:
         api.require(saved['from']==old_record and saved['to']==new_record,
                     'A different update is pending. Keep the existing files.')

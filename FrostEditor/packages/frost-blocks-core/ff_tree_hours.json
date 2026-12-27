@@ -1,0 +1,23 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_tree_hours",
+  "operation": "tree_hours",
+  "category": "Investigaciones",
+  "messageEs": "Investigar %1 en %2 h",
+  "inputs": [
+    {
+      "name": "TECH",
+      "type": "Choice",
+      "default": "b2a6e82ee3c091bde745fdafe81388a6"
+    },
+    {
+      "name": "VALUE",
+      "type": "Number",
+      "default": 4,
+      "shadowBlock": "ff_number"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

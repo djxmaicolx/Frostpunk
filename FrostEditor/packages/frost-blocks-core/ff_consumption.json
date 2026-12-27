@@ -1,0 +1,29 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_consumption",
+  "operation": "consumption",
+  "category": "Economía",
+  "messageEs": "Consumir %1 con %2 = %3",
+  "inputs": [
+    {
+      "type": "Building",
+      "name": "BUILDING",
+      "default": "recipe/Augmentation_parts"
+    },
+    {
+      "type": "Resource",
+      "name": "RESOURCE",
+      "dependsOn": "BUILDING",
+      "default": "steel"
+    },
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 10
+    }
+  ],
+  "target": "FrostGameplay/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

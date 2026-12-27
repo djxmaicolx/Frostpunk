@@ -1,25 +1,43 @@
 # Frostpunk research coverage
 
-**December 2026 · Steam Frostpunk 1.6.1 for macOS**
+**27 December 2026 · Steam Frostpunk 1.6.1 for macOS**
 
-FrostLibrary tracks **200 game systems**. The latest review records **87.35% technical coverage**, with **99.50% tool support** and **56.25% on the play-evidence measure**. The research panel indexes 71 recorded sessions and tracks 41 historical sessions separately. The latest inventory retains the same scoring criteria. See the [200-system catalog](research/systems.md) and [research library](research/README.md).
+FrostLibrary tracks [200 engine systems](research/systems.md). The latest review found a specific result in play for **83 systems** and documented mod changes in **20 systems**. Recent tests include [a saved city with persistent building materials](research/play-tests.md#building-materials-after-a-reload) and [a custom House with ten residents](research/city.md#building-authoring-and-instance-tests).
 
 ## How coverage is measured
 
-The technical score averages four equally weighted measures using unrounded values. Tool support includes scripts and lab experiments. Play evidence records runtime behavior and comparisons at the level of individual systems.
+The technical score rose from **87.35% to 88.79%**. It averages four measures with equal weights, using the unrounded values. Each check records evidence for a specific build and task. The score does not predict whether a given mod will work.
 
 | Measure | Score | Evidence |
 | --- | ---: | --- |
-| Discovery | 99.92% | 200 system declarations and 954 of 955 expected entry points located. |
-| Structural understanding | 93.75% | 750 of 800 checks across registration, initialization, direct relationships, and receiver or timing evidence. |
-| Tool support | 99.50% | 597 of 600 checks for queries, targeted reads and editing experiments. |
-| Evidence from play | 56.25% | 450 of 800 checks across attributed signals, repetition, observed results and comparisons. |
+| Discovery | 100% | 200 system declarations and all 955 expected entry points located. |
+| Structural understanding | 97.13% | 777 of 800 checks. All 200 registrations and 200 initialization paths, 196 relationships between systems and 181 receiver or timing checks. |
+| Tool support | 99.67% | 598 of 600 checks for queries, targeted reads and editing experiments. |
+| Evidence from play | 58.38% | 467 of 800 checks. 197 attributed signals, 150 repetitions, 83 specific results and 37 comparisons. |
 
-The play measure counts up to four checks per system. An attributed signal counts for 195 systems, repeated evidence for 147, a specific result for 76 and a comparison for 32. Categories can overlap. Two additional systems have reported use without a specific measured result. The public catalog classifies each system by its strongest play evidence, internal evidence and modification evidence.
+The scored review used 92 sessions. The index now holds **101 sessions**, including 95 with at least one recording limitation. Only the captured portions contribute evidence. Another 41 historical sessions are tracked separately. A session can cover many systems, and repeated observations can support the same check.
 
-- **Internal behavior.** All 200 classes are located. A method was observed in 62 systems, relationships were traced in another 132, and six have class-level identification.
-- **Modification.** Changes have been observed in play in 13 areas. Another 184 have offline or in-memory trials, and three are documented at read-only scope. An observed change concerns a specific action or field and its tested scenario.
-- **Historical figures.** The 25.4% figure came from the original play-evidence method using a 14-session snapshot. The current method counts repeated state and diagnostic evidence and records more measured results. Its 56.25% uses the latest reviewed set of checks.
+- **Play.** The earlier review counted 450 checks. The extra 17 include two signals, three repetitions, seven specific results and five comparisons. A statue unlock and six diagnostic results account for the seven new results. Two further systems have reported use without a measured result.
+- **Structure.** The last missing entry point belonged to the snow system. A review of branch targets resolved it. At least one method was observed for 62 systems, relationships were traced for 136 others and two have class identification only.
+- **Modification.** Changes were observed in a game session for 20 systems, including seven additions across scenarios, scenes, unlocks, housing, selection, the world map and heat. Another 178 have offline or in-memory trials. Two remain read-only. One mod can affect several systems.
+
+## Capability inventory
+
+FrostLibrary 2.0 organizes [52 topics](research/milestones.md#research-coverage-by-subject) into eight areas. The 58 capabilities below describe particular operations, such as composing a campaign or reloading a resource counter. These counts are separate from the system scores above.
+
+| Research area | In game | Offline | Partial | Blocked or rejected |
+| --- | ---: | ---: | ---: | ---: |
+| Buildings and economy | 2 | 2 | 2 | 0 |
+| Campaigns and events | 2 | 4 | 2 | 0 |
+| Recordings and telemetry | 1 | 3 | 0 | 0 |
+| Engine and Lua | 1 | 3 | 1 | 0 |
+| Framework and tools | 3 | 5 | 2 | 0 |
+| Maps and rendering | 3 | 6 | 1 | 1 |
+| Menus and interface | 4 | 3 | 2 | 1 |
+| Research and laws | 0 | 4 | 0 | 0 |
+| **Total** | **16** | **30** | **10** | **2** |
+
+A capability can have narrower limits than its title suggests. The campaign selector and day-one counters worked in play. The day-45 transition still needs a game test. The [campaign notes](research/campaigns.md#campaign-authoring) and [map tests](research/maps.md#streets-and-extraction-sites) give examples of these boundaries.
 
 ## What the mod examples establish
 
@@ -30,8 +48,8 @@ The play measure counts up to four checks per system. An attributed signal count
 | Gathering Post and generator coal | The 30 → 60 post radius was confirmed in a 0.2.0 playthrough. The 0.3.0 playthrough confirmed lower generator consumption. A saved level-4 generator with two upgrades showed nominal upkeep of 19.2 coal per game hour. | [Range and fuel evidence](research/play-tests.md#gathering-post-range-and-coal-use). |
 | Workshop and resource changes | Resource balances and selected city actions were matched to recorded changes. | [FrostTrainer](../FrostFramework/Mods/FrostTrainer/), with close attention to simultaneous income and spend. |
 | Custom maps and models | A development session confirmed that the game loaded a map with modified terrain and scenery. | The [macOS FrostMapEditor installer](../FrostFramework/Mods/FrostMapEditor/) was verified separately through local generation and AUTO in an isolated game copy. |
-| Shared Windows and macOS data | Nine unchanged ZIPs passed both b12 readers. An earlier Windows build loaded two custom cities in Endurance on a ROG Ally. | The two FrostCity ZIPs also passed macOS composition checks. Current b12 in-game tests and native Windows utility tests remain open. [Platform evidence](research/tools.md#framework-and-platform-scope) |
-| Laws, technology, events and scenarios | The editors read, compose and export supported data changes. | Compatibility depends on the selected game build, scenario and field. |
+| Shared Windows and macOS data | Nine unchanged ZIPs passed both b12 readers. An earlier Windows build loaded two custom cities in Endurance on a ROG Ally. | The two FrostCity ZIPs also passed macOS composition checks. Windows b12 and the Windows utilities still need native play tests. [Platform evidence](research/tools.md#framework-and-platform-scope) |
+| Laws, technology, events and scenarios | The macOS editor exported five campaign bases and checked branching decisions offline. | Compatibility depends on the selected game build, scenario and field. |
 
 ## Why the first cost test failed
 

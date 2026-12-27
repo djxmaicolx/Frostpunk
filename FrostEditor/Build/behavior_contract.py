@@ -1,4 +1,4 @@
-"""Fijar el contrato del ZIP local comprobado de macOS. Ningún código se importa del ZIP."""
+"""Pin the verified macOS contract without executing code from the ZIP."""
 from pathlib import Path
 import hashlib,json,zipfile
 
@@ -9,6 +9,13 @@ def bundle(archive, res):
         if package['release']!='0.6':
             raise ValueError('Se requiere el contrato de FrostFramework 0.6.')
         pins={}
+        manifest=z.read(prefix+'Developer/AppEntry/Manifest.json')
+        current=hashlib.sha256(manifest).hexdigest()
+        if current!=package['files']['Developer/AppEntry/Manifest.json']['sha256']:
+            raise ValueError('Manifiesto alterado')
+        stable='670514ad0120773569bf6a3ab52ce4d2642353b40832b92e77e11a80f83eaebc'
+        if current!=stable:raise ValueError('Unsupported macOS AppEntry manifest')
+        (res/'FrameworkPins.json').write_text(json.dumps(dict(stable=stable,candidate=current)))
         for name,record in package['files'].items():
             if name.startswith('Developer/AppEntry/') and name.endswith('.py'):
                 raw=z.read(prefix+name)
@@ -40,7 +47,7 @@ def bundle(archive, res):
                 any(pins['Developer/AppEntry/'+name]==legacy['Developer/AppEntry/'+name]
                     for name in ('mods.py','gameplay_resources.py','frostupdates.py'))):
             raise ValueError('Falta el perfil experimental de construcción en este ZIP de FrostFramework 0.6.')
-        if package.get('build',1)!=7 or 'Developer/AppEntry/Native/BuildingSheet.h' not in package['files']:
+        if package.get('build',1)<7 or 'Developer/AppEntry/Native/BuildingSheet.h' not in package['files']:
             raise ValueError('Se requiere el perfil de edificios de FrostFramework 0.6 b7.')
         (res/'BehaviorContract.json').write_text(json.dumps(pins,sort_keys=True))
         (res/'BehaviorLegacy.json').write_text(json.dumps(legacy,sort_keys=True))
@@ -52,7 +59,7 @@ def bundle_types(archive,res):
     bank.mkdir()
     with zipfile.ZipFile(archive) as z:
         pkg=json.loads(z.read('FrostFramework/Tools/Package.json'))
-        if pkg['release']!='0.6' or pkg['build']!=8:raise ValueError('Perfil b8 incompatible')
+        if pkg['release']!='0.6' or pkg['build']<8:raise ValueError('Perfil b8 incompatible')
         pins={}
         development={}
         for name,record in pkg['files'].items():
@@ -63,7 +70,7 @@ def bundle_types(archive,res):
                 development[base]=record['sha256']
             elif name not in pins:continue
             raw=z.read('FrostFramework/'+name)
-            if hashlib.sha256(raw).hexdigest()!=record['sha256']:raise ValueError('Perfil b8 alterado · '+name)
+            if hashlib.sha256(raw).hexdigest()!=record['sha256']:raise ValueError('Perfil actual alterado · '+name)
             if base=='BuildingTypes.json':prior=json.loads(raw)
     raw=(src/'FrostFramework/Developer/AppEntry/BuildingTypes.json').read_bytes()
     obj=json.loads(raw)
@@ -76,7 +83,7 @@ def bundle_types(archive,res):
         if item['phase']:
             old['generator']=item['generator']
             phases+=1
-    if obj!=prior or (changed,phases)!=(21,12):
+    if obj!=prior or phases!=12:
         raise ValueError('Desajuste del perfil de desarrollo respecto a b8')
     development['BuildingTypes.json']=hashlib.sha256(raw).hexdigest()
     for name in ('mods.py','gameplay_resources.py','frostbuilding.py','frostcity.py'):

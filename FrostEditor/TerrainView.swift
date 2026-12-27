@@ -75,6 +75,7 @@ enum TrialLighting {
   }
 }
 
+#if !FROST_EDITOR_APP
 private actor TerrainSession {
   var renderer: TerrainRenderer?
   var variant = ""
@@ -264,53 +265,53 @@ struct TerrainView: View {
   }
   @ViewBuilder private var cameras: some View {
     if s.trial.active {
-      Button("Centro de la ciudad") { focus(s.grid.center,y:s.grid.autumn ? 0:nil) }
+      Button(tr("Centro de la ciudad")) { focus(s.grid.center,y:s.grid.autumn ? 0:nil) }
       if let id = s.selected, let pos = s.trial.units[id]?.position ?? s.trial.heaps[id]?.position {
-        Button("Acercar a la selección") { focus(pos,y:selectionHeight(id)) }
+        Button(tr("Acercar a la selección")) { focus(pos,y:selectionHeight(id)) }
       }
       Divider()
     } else if s.extra.customGround == nil {
-    Menu("Comparar") {
-      Toggle("Ver original sin ediciones", isOn: $original)
+    Menu(tr("Comparar")) {
+      Toggle(tr("Ver original sin ediciones"), isOn: $original)
       if s.city.preset != nil {
         Divider()
         ForEach(referenceLabels.indices, id: \.self) { i in
-          Button(referenceLabels[i]) { compare(i) }
+          Button(tr(referenceLabels[i])) { compare(i) }
         }
       }
     }
     Divider()
     }
-    Button("Inicio") { reset() }
+    Button(tr("Inicio")) { reset() }
     if let target = s.extra.customGround?.focus {
-      Button("Acorazado") {
+      Button(tr("Acorazado")) {
         guard let p = rendered?.ground.profile.camera else { return }
         camera(TerrainViewpoint(turn:42,zoom:1.28,x:Float(target[0])-p[5],z:Float(target[1])-p[6],height:5,pitch:0.52))
       }
     }
     if autumn {
-      Button("Valle") { camera(.valley) }
-      Button("Bosque") { camera(.forest) }
-      Button("Costa") { camera(.shore) }
-      Button("Gaviotas") { camera(.gulls) }
-      Button("Bahía") { camera(.coast) }
-      Button("Mapa completo") { camera(.overview) }
+      Button(tr("Valle")) { camera(.valley) }
+      Button(tr("Bosque")) { camera(.forest) }
+      Button(tr("Costa")) { camera(.shore) }
+      Button(tr("Gaviotas")) { camera(.gulls) }
+      Button(tr("Bahía")) { camera(.coast) }
+      Button(tr("Mapa completo")) { camera(.overview) }
     } else {
-      Button("Zona jugable") { frameMap(false) }
-      Button("Mapa completo") { frameMap(true) }
+      Button(tr("Zona jugable")) { frameMap(false) }
+      Button(tr("Mapa completo")) { frameMap(true) }
       if let frame = rendered {
         ForEach(Set(s.activePoints.map(\.kind)).sorted(), id: \.self)
         { kind in
           if let item = s.activePoints.first(where: {
             $0.kind == kind && !frame.inactive.contains($0.id) && !changes.hidden.contains($0.id)
           }) {
-            Button(kind) { s.filter = kind; s.selected = item.id; focus(s.maps.now.moves[item.id]?.after ?? item.pos) }
+            Button(tr(kind)) { s.filter = kind; s.selected = item.id; focus(s.maps.now.moves[item.id]?.after ?? item.pos) }
           }
         }
         if !s.trial.active && s.extra.customGround == nil && frame.variants.count > 1 {
-          Menu("Variante de la escena") {
+          Menu(tr("Variante de la escena")) {
             ForEach(frame.variants, id: \.self) { name in
-              Button((frame.active == name ? "✓ " : "") + name) {
+              Button(tr((frame.active == name ? "✓ " : "") + name)) {
                 edit.cancel()
                 s.sceneVariants[s.variantKey] = name
               }
@@ -325,34 +326,34 @@ struct TerrainView: View {
     HStack(spacing: 6) {
       if photo != nil {
         Text(
-          referenceLabels.indices.contains(referenceIndex)
-            ? referenceLabels[referenceIndex] : "Referencia")
+          tr(referenceLabels.indices.contains(referenceIndex)
+            ? referenceLabels[referenceIndex] : "Referencia"))
         Slider(value: $opacity, in: 0...1).frame(width: 135)
-        Button("Salir de comparación") { photo = nil }
+        Button(tr("Salir de comparación")) { photo = nil }
       } else {
-        Picker("Canal", selection: $view.channel) {
-          Text("Iluminado").tag(0)
-          Text("Color").tag(1)
-          Text("Normales").tag(2)
-          Text("PBR").tag(3)
+        Picker(tr("Canal"), selection: $view.channel) {
+          Text(tr("Iluminado")).tag(0)
+          Text(tr("Color")).tag(1)
+          Text(tr("Normales")).tag(2)
+          Text(tr("PBR")).tag(3)
         }.labelsHidden().frame(width: 113)
         if s.trial.active {
-          Label("Auto",systemImage:"sun.max").frame(width:78)
-            .help("Luz según el reloj · Precipitación aproximada según el clima de la prueba")
+          Label(tr("Auto"),systemImage:"sun.max").frame(width:78)
+            .help(tr("Luz según el reloj · Precipitación aproximada según el clima de la prueba"))
         } else {
-          Picker("Luz", selection: $view.hour) {
+          Picker(tr("Luz"), selection: $view.hour) {
             ForEach(["00", "04", "07", "12", "18"], id: \.self) { Text($0 + ":00").tag($0) }
-          }.labelsHidden().frame(width: 78).help("Luz de la vista")
+          }.labelsHidden().frame(width: 78).help(tr("Luz de la vista"))
         }
-        Menu("Capas") {
-          Toggle(s.trial.active ? "Todos los recursos" : "Puntos editables", isOn: $edit.pins)
-          Toggle("Resaltar calles originales", isOn: $network)
+        Menu(tr("Capas")) {
+          Toggle(tr(s.trial.active ? "Todos los recursos" : "Puntos editables"), isOn: $edit.pins)
+          Toggle(tr("Resaltar calles originales"), isOn: $network)
           Divider()
           ForEach(
             BuildersLayer.allCases.filter { autumn || ($0 != .sea && $0 != .birds) }, id: \.self
           ) { layer in
             Toggle(
-              !autumn && layer == .vegetation ? "Nieve y materiales superiores" : layer == .effects ? "Partículas, lluvia, nieve y humo" : layer.title,
+              tr(!autumn && layer == .vegetation ? "Nieve y materiales superiores" : layer == .effects ? "Partículas, lluvia, nieve y humo" : layer.title),
               isOn: Binding(
                 get: { view.layers.contains(layer) },
                 set: { enabled in
@@ -360,11 +361,11 @@ struct TerrainView: View {
                 })).disabled(s.trial.active && layer == .site)
           }
           Divider()
-          Toggle(autumn ? "Animar lluvia, nieve y gaviotas" : "Animar partículas", isOn: $animateFX)
-          if autumn { Toggle("Animar oleaje", isOn: $waves).disabled(!view.layers.contains(.sea)) }
+          Toggle(tr(autumn ? "Animar lluvia, nieve y gaviotas" : "Animar partículas"), isOn: $animateFX)
+          if autumn { Toggle(tr("Animar oleaje"), isOn: $waves).disabled(!view.layers.contains(.sea)) }
           Divider()
-          Button("Escena completa") { view.layers = Set(BuildersLayer.allCases) }
-          if !s.trial.active { Button("Solo Terrain original") { view.layers = [] } }
+          Button(tr("Escena completa")) { view.layers = Set(BuildersLayer.allCases) }
+          if !s.trial.active { Button(tr("Solo Terrain original")) { view.layers = [] } }
         }.fixedSize()
         Button("−") { view.magnify(1 / 1.3) }
         Button("+") { view.magnify(1.3) }
@@ -378,31 +379,31 @@ struct TerrainView: View {
         } label: {
           Image(systemName: "rotate.right")
         }
-        Menu("Cámara") {
-          Picker("Velocidad WASD", selection: $speed) {
-            ForEach([1, 2, 3, 5], id: \.self) { n in Text("\(n)×").tag(Double(n)) }
+        Menu(tr("Cámara")) {
+          Picker(tr("Velocidad WASD"), selection: $speed) {
+            ForEach([1, 2, 3, 5], id: \.self) { n in Text(tr("\(n)×")).tag(Double(n)) }
           }
           cameras
           Divider()
           Toggle(
-            "Cenital", isOn: Binding(get: { view.pitch == 1 }, set: { view.pitch = $0 ? 1 : nil }))
+            tr("Cenital"), isOn: Binding(get: { view.pitch == 1 }, set: { view.pitch = $0 ? 1 : nil }))
         }.fixedSize()
-        Button("Inicio") { reset() }
+        Button(tr("Inicio")) { reset() }
       }
     }.padding(9).background(panel, in: RoundedRectangle(cornerRadius: 10)).padding(10)
   }
   @ViewBuilder private func inspector(_ info: MetalInteraction.Inspection) -> some View {
     VStack(alignment: .leading, spacing: 9) {
-      Text(info.title).font(.headline)
-      Text(info.detail).foregroundStyle(dim)
-      Text(info.id).font(.caption.monospaced()).textSelection(.enabled)
+      Text(tr(info.title)).font(.headline)
+      Text(tr(info.detail)).foregroundStyle(dim)
+      Text(tr(info.id)).font(.caption.monospaced()).textSelection(.enabled)
       if let o = s.allObjects.first(where: { $0.id == info.id }) {
         Text(
-          "X " + number(o.pos[0]) + "   Z " + number(o.pos[1]) + "   Altura " + number(o.elevation))
-        Text("Giro " + number(o.rotation) + "°   Escala " + number(o.scale))
-        if o.isResource(s.engine) { Text("Cantidad " + String(o.amount)) }
-        ForEach(s.grid.warnings(o), id: \.self) { Text($0).foregroundStyle(amber) }
-        Button("Propiedades") {
+          tr("X " + number(o.pos[0]) + "   Z " + number(o.pos[1]) + "   Altura " + number(o.elevation)))
+        Text(tr("Giro " + number(o.rotation) + "°   Escala " + number(o.scale)))
+        if o.isResource(s.engine) { Text(tr("Cantidad " + String(o.amount))) }
+        ForEach(s.grid.warnings(o), id: \.self) { Text(tr($0)).foregroundStyle(amber) }
+        Button(tr("Propiedades")) {
           edit.inspection = nil
           s.painting = false
           s.tool = .assets
@@ -411,21 +412,21 @@ struct TerrainView: View {
         }
       } else if let m = s.city.points.first(where: { $0.id == info.id }) {
         let pos = s.maps.now.moves[m.id]?.after ?? m.pos
-        Text("X " + number(pos[0]) + "   Z " + number(pos[1]))
-        Button("Editar coordenadas") {
+        Text(tr("X " + number(pos[0]) + "   Z " + number(pos[1])))
+        Button(tr("Editar coordenadas")) {
           edit.inspection = nil
           s.painting = false
           s.tool = .maps
           s.selected = m.id
         }
         if pos != s.originalPoint(m) {
-          Button("Restaurar posición") {
+          Button(tr("Restaurar posición")) {
             edit.inspection = nil
             s.move(m, to: s.originalPoint(m))
           }.disabled(s.extra.locked.contains(m.id))
         }
       } else if let a = s.landmarks.first(where: { $0.id == info.id }) {
-        Button("Editar posición de inicio") {
+        Button(tr("Editar posición de inicio")) {
           edit.inspection = nil
           s.painting = false
           s.tool = .start
@@ -494,7 +495,7 @@ struct TerrainView: View {
     if let (_, pos) = edit.markerMove {
       return "X " + number(pos[0]) + "   Z " + number(pos[1]) + " · Esc cancela"
     }
-    return "WASD mover · Q/E girar · Espacio/C subir/bajar · ⇧ rápido · Arrastre derecho para mirar · rueda zoom"
+    return "WASD mover · Q izquierda · E derecha · Espacio/C subir/bajar · ⇧ rápido · Arrastre derecho para mirar · rueda zoom"
   }
   var body: some View {
     GeometryReader { geo in
@@ -524,17 +525,17 @@ struct TerrainView: View {
       if let rendered, rendered.ground.profile.id == s.city.id {
         surface(rendered)
       } else if error.isEmpty {
-        ProgressView("Cargando " + (s.extra.customTitle ?? s.city.name(s.mode)) + "…")
+        ProgressView(tr("Cargando " + (s.extra.customTitle ?? s.city.name(s.mode)) + "…"))
       }
       VStack {
         controls
-        if original { Button("Volver al diseño") { original = false } }
+        if original { Button(tr("Volver al diseño")) { original = false } }
         Spacer()
         if !error.isEmpty {
-          Text(error).foregroundStyle(amber).padding()
+          Text(tr(error)).foregroundStyle(amber).padding()
           Spacer()
         }
-        Text(status).font(.caption.monospaced())
+        Text(tr(status)).font(.caption.monospaced())
           .foregroundStyle(edit.drag?.invalid == true ? amber : .white)
           .padding(8).background(ink.opacity(0.9), in: Capsule()).padding(8).allowsHitTesting(false)
       }
@@ -614,3 +615,4 @@ struct TerrainView: View {
     }
   }
 }
+#endif

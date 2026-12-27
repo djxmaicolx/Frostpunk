@@ -1,0 +1,13 @@
+{
+  "id": "tier1_building_balance",
+  "name": "Tier 1 - Building Balance",
+  "version": "1.0.0",
+  "author": "FrostSDK Tier1",
+  "type": "bundle",
+  "gameVersion": "1.6.1",
+  "framework": ">=0.6",
+  "dependencies": [],
+  "content": {
+    "Gameplay/Gameplay.json": "cdefaea3f252da56883b4d7eb25541921e3631e38be72014e912a62797a062b8"
+  }
+}

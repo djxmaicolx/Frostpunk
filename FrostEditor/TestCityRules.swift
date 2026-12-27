@@ -121,7 +121,7 @@ struct TestCityRules: Decodable {
             let key=parts[0],group=parts[1],resource=parts[2],amount=delta.after
             // Los precios y horas de construcción se resuelven al emplazar el tipo y su variante.
             if group=="construction" {continue}
-            guard amount.isFinite,amount>=Double(Float.leastNormalMagnitude),amount<=16777215,
+            guard amount.isFinite,amount>=Double(Float.leastNormalMagnitude),amount <= (group=="gathering" || group=="upkeep" ? Double(Float.greatestFiniteMagnitude) : Double(Int32.max)),
                   group=="gathering" || group=="upkeep" || amount.rounded()==amount else {
                 throw Problem("Valor de balance inválido · "+field)
             }

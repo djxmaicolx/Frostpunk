@@ -1,0 +1,17 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_on_create",
+  "operation": "on_create",
+  "category": "Eventos",
+  "tier": "basic",
+  "verificationStatus": "offline_verified",
+  "messageEs": "Al iniciar %1",
+  "target": "BehaviorLab",
+  "inputs": [
+    {
+      "type": "Statements",
+      "name": "BODY",
+      "default": ""
+    }
+  ]
+}

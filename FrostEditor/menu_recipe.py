@@ -43,7 +43,7 @@ def compose(raw,plan):
     items=[dict(i,id=i.get('target') or i['id']) for i in items if i['id'] not in taken]
     source={n['name']:n for n in box['children']}
     keys=set(source)-{'DOTS_UNDERLINE'}
-    require(len(keys)==10 and 10<=len(items)<=20)
+    require(len(keys)==10 and 10<=len(items))
     ids=[item['id'] for item in items]
     require(keys<=set(ids) and len(ids)==len(set(ids)))
     def number(key,lo,hi):

@@ -8,7 +8,6 @@ SIDE=512
 LENGTH=SIDE*SIDE*4
 TEXTURE_INDEX='95c51889f3791c514b03158e158fb72aad6b6ad1d07c98014da7cd17c23fac86'
 TEXTURE_HEADER=struct.pack('<4I2HI',SIDE,SIDE,21,1,SIDE,SIDE,LENGTH)+bytes(120)
-MAX_IMAGES=12
 
 
 class BoundMenu(dict):
@@ -154,39 +153,84 @@ def hud_texture(name):
     return bytes(pixels)
 
 
-def compile_textures(repo,menus,row,header):
+def compile_textures(repo,menus,row,header,*,composer=None,owner=None,pack=True):
 
-    from frost_ids import murmur2
+    if composer is None:
+        from frost_ids import murmur2
     index=(repo/'textures-s3.idx').read_bytes()
     require(hashlib.sha256(index).hexdigest()==TEXTURE_INDEX,'UNSUPPORTED_TEXTURE_BASE')
     occupied={r[0] for r in row.iter_unpack(index[11:])}
     blocks={}
+    keys=set()
     shared_hud=False
     cards=False
     for menu in menus:
         images={}
+        shared_keys=set()
+        mod_owner=owner or menu.get('owner') or menu.get('prefix') or menu.get('cityHUD',{}).get('prefix') or 'frostui'
         if menu.get('cityHUD',{}).get('version')==2 and not cards:
             cards=True
-            images={path('_card',key):hud_texture(key) for key in CARD_SIZES}
+            for key in CARD_SIZES:
+                p=path('_card',key)
+                images[p]=hud_texture(key)
+                shared_keys.add(p)
         elif 'frostUI' in menu:
             require(isinstance(menu,BoundMenu),'UNBOUND_FROSTUI')
             images={path(menu['prefix'],key):value for key,value in menu.pixels.items()}
         if menu.get('frostUI',{}).get('city') and menu['frostUI']['version']==3 and not shared_hud:
             shared_hud=True
             for name in ('pointer','badge'):
-                images[path('_hud',name)]=hud_texture(name)
+                p=path('_hud',name)
+                images[p]=hud_texture(name)
+                shared_keys.add(p)
         for key,pixels in images.items():
-            ident=murmur2((key.lower()+'.texture').encode('ascii'))
-            require(ident not in occupied and ident not in blocks,'FROSTUI_ID_CONFLICT')
-            require(len(blocks)<MAX_IMAGES+2+len(CARD_SIZES),'FROSTUI_LIMIT')
+            virtual=key.lower()+'.texture'
+            raw=TEXTURE_HEADER+pixels
+            if composer is not None:
+                img_owner='frostui' if key in shared_keys else mod_owner
+                ident=composer.add_ui_texture(virtual,raw,img_owner,occupied)
+            else:
+                ident=murmur2(virtual.encode('ascii'))
+                require(ident not in occupied and ident not in keys,'FROSTUI_ID_CONFLICT')
+            keys.add(ident)
+            if not pack or ident in blocks:
+                continue
             codec=zlib.compressobj(6,zlib.DEFLATED,31)
-            blocks[ident]=codec.compress(TEXTURE_HEADER+pixels)+codec.flush()
+            blocks[ident]=codec.compress(raw)+codec.flush()
+    if not pack:
+        return
     data=bytearray()
     idx=bytearray(header+struct.pack('<Q',len(blocks)))
     for ident,block in sorted(blocks.items()):
         idx.extend(row.pack(ident,len(block),len(TEXTURE_HEADER)+LENGTH,len(data),1))
         data.extend(block)
     return bytes(data),bytes(idx)
+
+
+def compose_textures(repo,menus,composer,*,row=None,header=b'\x00\x02\x01',owner=None):
+    """Encadenar texturas FrostUI directamente sobre SessionComposer sin escribir *_001 en disco."""
+    if row is None:
+        row=struct.Struct('<IQQQB')
+    return compile_textures(repo,menus,row,header,composer=composer,owner=owner,pack=False)
+
+
+def claim_hud_nodes(composer,menus,*,owner=None):
+    """Reclamar propiedad atómica de ranuras HUD y nodos UI en templates/4172fc94."""
+    for menu in menus:
+        if 'cityHUD' in menu:
+            spec=menu['cityHUD']
+            validate_hud(spec)
+            prefix=spec['prefix']
+            mod_owner=owner or menu.get('owner') or prefix
+            composer.claim('menu:hud_slot',prefix,mod_owner)
+            composer.claim('ui:node',f'4172fc94:FRAME/HUD/{prefix}_TOOLS',mod_owner)
+            composer.claim('ui:node',f'4172fc94:FRAME/HUD/{prefix}_CARD',mod_owner)
+        elif menu.get('frostUI',{}).get('city'):
+            prefix=menu['prefix']
+            mod_owner=owner or menu.get('owner') or prefix
+            composer.claim('menu:hud_slot',prefix,mod_owner)
+            for suffix in ('TOOLS','PLAN','CITY'):
+                composer.claim('ui:node',f'4172fc94:FRAME/HUD/{prefix}_{suffix}',mod_owner)
 
 
 INPUT=(0x403d5415,'6b6654998c5f9fd579b8160cc25e1598dcab7703ade7248dafbebd8280cfe93c')

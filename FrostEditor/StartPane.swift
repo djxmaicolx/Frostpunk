@@ -23,10 +23,10 @@ struct StartPane: View {
   {
     ForEach(names.keys.sorted(), id: \.self) { k in
       HStack {
-        Text(names[k]!)
+        Text(tr(names[k]!))
         Spacer()
         TextField(
-          names[k]!,
+          tr(names[k]!),
           value: Binding(
             get: { s.rules[keyPath: path][k] ?? 0 },
             set: { v in adjust { $0[keyPath: path][k] = v } }), format: .number.grouping(.never)
@@ -36,7 +36,7 @@ struct StartPane: View {
   }
   var positions: some View {
     VStack(alignment: .leading, spacing: 9) {
-      Text("POSICIONES").captionStyle()
+      Text(tr("POSICIONES")).captionStyle()
       ForEach(s.city.anchors) { a in
         let pos = s.design.anchors[a.id] ?? a.pos
         Button {
@@ -45,37 +45,37 @@ struct StartPane: View {
           HStack {
             Image(systemName: s.anchor == a.id ? "scope" : "mappin")
             Text(
-              a.name
+              tr(a.name
                 + (s.city.landmarks.filter { $0.name == a.name }.count > 1
-                  ? " · " + a.id.prefix(4) : ""))
+                  ? " · " + a.id.prefix(4) : "")))
             Spacer()
             if a.id.hasPrefix("new-") && s.design.anchors[a.id] == nil {
-              Text("Definir")
+              Text(tr("Definir"))
             } else {
-              Text(String(format: "%.1f / %.1f", pos[0], pos[1])).monospacedDigit()
+              Text(tr(String(format: "%.1f / %.1f", pos[0], pos[1]))).monospacedDigit()
             }
           }.contentShape(Rectangle())
         }.buttonStyle(.plain).foregroundStyle(s.anchor == a.id ? amber : ice)
         if s.anchor == a.id {
-          Text("Pulsa en el mapa o escribe X y Z.").font(.caption).foregroundStyle(dim)
+          Text(tr("Pulsa en el mapa o escribe X y Z.")).font(.caption).foregroundStyle(dim)
           HStack {
-            Text("X")
-            TextField("X", text: $x)
-            Text("Z")
-            TextField("Z", text: $z)
+            Text(tr("X"))
+            TextField(tr("X"), text: $x)
+            Text(tr("Z"))
+            TextField(tr("Z"), text: $z)
           }
           .onChange(of: pos, initial: true) { _, v in
             x = number(v[0])
             z = number(v[1])
           }
           HStack {
-            Button("Aplicar") {
+            Button(tr("Aplicar")) {
               do {
                 let p = try [decimal(x), decimal(z)]
                 s.updateDesign { $0.anchors[a.id] = p }
               } catch { inform(error) }
             }
-            Button("Restaurar") {
+            Button(tr("Restaurar")) {
               s.updateDesign { $0.anchors[a.id] = nil }
               s.anchor = nil
             }
@@ -87,13 +87,13 @@ struct StartPane: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 12) {
-        Text("Condiciones iniciales").font(.title3.bold())
+        Text(tr("Condiciones iniciales")).font(.title3.bold())
         positions
         Divider()
-        Text("REGLAS DE PARTIDA").captionStyle()
-        Text("Escenario base").foregroundStyle(dim)
+        Text(tr("REGLAS DE PARTIDA")).captionStyle()
+        Text(tr("Escenario base")).foregroundStyle(dim)
         Picker(
-          "Escenario",
+          tr("Escenario"),
           selection: Binding(
             get: { s.rules.scenario },
             set: { key in
@@ -105,49 +105,49 @@ struct StartPane: View {
               }
             })
         ) {
-          Text("Personalizado").tag("custom")
+          Text(tr("Personalizado")).tag("custom")
           ForEach(s.engine.maps.filter { $0.preset != nil }) { c in
-            Text(c.name(s.mode)).tag(c.preset!.scenario)
+            Text(tr(c.name(s.mode))).tag(c.preset!.scenario)
           }
         }.labelsHidden().frame(maxWidth: .infinity)
-        Text("Elegir otra campaña carga sus reglas y conserva la geografía.").font(.caption)
+        Text(tr("Elegir otra campaña carga sus reglas y conserva la geografía.")).font(.caption)
           .foregroundStyle(dim)
-        Picker("Modo", selection: value(\.mode)) {
-          Text("Escenario").tag("campaign")
-          ForEach(modes.keys.sorted(), id: \.self) { k in Text(modes[k]!).tag(k) }
+        Picker(tr("Modo"), selection: value(\.mode)) {
+          Text(tr("Escenario")).tag("campaign")
+          ForEach(modes.keys.sorted(), id: \.self) { k in Text(tr(modes[k]!)).tag(k) }
         }
         HStack {
-          Text("Hora")
+          Text(tr("Hora"))
           Spacer()
-          TextField("hh", value: value(\.hour), format: .number).frame(width: 44)
+          TextField(tr("hh"), value: value(\.hour), format: .number).frame(width: 44)
           Text(":")
-          TextField("mm", value: value(\.minute), format: .number).frame(width: 44)
+          TextField(tr("mm"), value: value(\.minute), format: .number).frame(width: 44)
         }
         HStack {
-          Text("Temperatura")
+          Text(tr("Temperatura"))
           Spacer()
-          TextField("°C", value: value(\.temperature), format: .number).frame(width: 64)
-          Text("°C")
+          TextField(tr("°C"), value: value(\.temperature), format: .number).frame(width: 64)
+          Text(tr("°C"))
         }
         Divider()
-        Text("POBLACIÓN").captionStyle()
+        Text(tr("POBLACIÓN")).captionStyle()
         values(people, \.population)
-        Text("RECURSOS").captionStyle()
+        Text(tr("RECURSOS")).captionStyle()
         values(stock, \.supplies)
         Divider()
-        Button("Tecnologías · \(s.rules.available.count) disponibles") { list = "tech" }
-        Button("Edificios iniciales · \(s.rules.buildings.values.reduce(0,+))") {
+        Button(tr("Tecnologías · \(s.rules.available.count) disponibles")) { list = "tech" }
+        Button(tr("Edificios iniciales · \(s.rules.buildings.values.reduce(0,+))")) {
           list = "building"
         }
         Text(
-          "Los edificios de esta lista son adicionales a la escena. Elige sus cantidades o coloca mallas desde Objetos."
-        ).font(.caption).foregroundStyle(dim)
-        Button("Restaurar reglas") { s.updateDesign { $0.rules = nil } }.disabled(
+          tr("Los edificios de esta lista son adicionales a la escena. Elige sus cantidades o coloca mallas desde Objetos."
+        )).font(.caption).foregroundStyle(dim)
+        Button(tr("Restaurar reglas")) { s.updateDesign { $0.rules = nil } }.disabled(
           s.design.rules == nil)
         if s.city.preset == nil && s.design.rules == nil {
           Text(
-            "Plantilla de diseño para Infinito. Los valores son editables y no se han leído de una partida."
-          ).foregroundStyle(amber).font(.caption)
+            tr("Plantilla de diseño para Infinito. Los valores son editables y no se han leído de una partida."
+          )).foregroundStyle(amber).font(.caption)
         }
       }.padding(14)
     }.sheet(isPresented: Binding(get: { list != nil }, set: { if !$0 { list = nil } })) {
@@ -185,26 +185,26 @@ struct InitialList: View {
         ? $0 < $1 : table[$0]!.localizedStandardCompare(table[$1]!) == .orderedAscending
     }
     VStack(alignment: .leading, spacing: 14) {
-      Text(tech ? "Tecnologías" : "Edificios iniciales").font(.title2.bold())
+      Text(tr(tech ? "Tecnologías" : "Edificios iniciales")).font(.title2.bold())
       Search(text: $query, prompt: "Nombre o identificador")
       Text(
-        tech
+        tr(tech
           ? "Disponibilidad e investigación inicial se guardan por separado."
           : "Introduce la cantidad adicional de cada edificio."
-      ).foregroundStyle(dim)
+      )).foregroundStyle(dim)
       List(ids, id: \.self) { key in
         HStack {
           VStack(alignment: .leading) {
-            Text(table[key]!)
+            Text(tr(table[key]!))
             Text(key.prefix(8)).font(.caption.monospaced()).foregroundStyle(dim)
           }
           Spacer()
           if tech {
-            Toggle("Disponible", isOn: toggle(key, \.available))
-            Toggle("Investigada", isOn: toggle(key, \.researched))
+            Toggle(tr("Disponible"), isOn: toggle(key, \.available))
+            Toggle(tr("Investigada"), isOn: toggle(key, \.researched))
           } else {
             Stepper(
-              "\(s.rules.buildings[key] ?? 0)",
+              tr("\(s.rules.buildings[key] ?? 0)"),
               value: Binding(
                 get: { s.rules.buildings[key] ?? 0 },
                 set: { v in
@@ -217,7 +217,7 @@ struct InitialList: View {
       }
       HStack {
         Spacer()
-        Button("Listo") { dismiss() }.keyboardShortcut(.defaultAction)
+        Button(tr("Listo")) { dismiss() }.keyboardShortcut(.defaultAction)
       }
     }.padding(22).frame(width: 590, height: 500)
   }

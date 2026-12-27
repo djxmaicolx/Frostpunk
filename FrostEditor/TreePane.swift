@@ -12,36 +12,39 @@ struct TreePane: View {
                 Text(s.extra.name.isEmpty ? s.active : s.extra.name).bold().lineLimit(1)
                 if s.dirty { Circle().fill(amber).frame(width: 7, height: 7) }
                 if s.section == .menu {
-                    Toggle("Incluir en ZIP y prueba", isOn: Binding(get:{ s.extra.exportMenu == true },set:{ s.extra.exportMenu = $0 }))
-                        .toggleStyle(.checkbox).help("0.5 · Botones y textos compatibles. Los ajustes y las portadas son locales.")
+                    Toggle(tr("Incluir en ZIP y prueba"), isOn: Binding(get:{ s.extra.exportMenu == true },set:{ s.extra.exportMenu = $0 }))
+                        .toggleStyle(.checkbox).help(tr("0.5 · Botones y textos compatibles. Los ajustes y las portadas son locales."))
                 } else {
-                Text(s.section == .land ? "Diseño local" : "\(s.extra.treeCount) entradas editadas").foregroundStyle(dim)
+                Text(tr(s.section == .land ? "Diseño local" : "\(s.extra.treeCount) entradas editadas")).foregroundStyle(dim)
                 }
                 Button { s.undo() } label: { Image(systemName: "arrow.uturn.backward") }
-                    .buttonStyle(.borderless).disabled(history.past.isEmpty).help("Deshacer")
+                    .buttonStyle(.borderless).disabled(history.past.isEmpty).help(tr("Deshacer"))
                 Button { s.undo(true) } label: { Image(systemName: "arrow.uturn.forward") }
-                    .buttonStyle(.borderless).disabled(history.future.isEmpty).help("Rehacer")
+                    .buttonStyle(.borderless).disabled(history.future.isEmpty).help(tr("Rehacer"))
                 Spacer()
-                Button("Comportamiento original") {s.originalSheet=s.currentOriginal ?? OriginalRequest(id:"")}
-                    .help("Consultar la plantilla vinculada o buscar en el inventario")
-                Button("Guardar proyecto") { s.saveWorkspace() }.keyboardShortcut("s")
+                if [.laws,.research,.events].contains(s.section) {
+                    Button { s.programSelection() } label: { Label(tr("Bloques"),systemImage:"puzzlepiece.extension") }
+                }
+                Button(tr("Comportamiento original")) {s.originalSheet=s.currentOriginal ?? OriginalRequest(id:"")}
+                    .help(tr("Consultar la plantilla vinculada o buscar en el inventario"))
+                Button(tr("Guardar proyecto")) { s.saveWorkspace() }.keyboardShortcut("s")
                 if s.section == .menu {
-                    Menu("Diseño") {
-                        Button("Diseño JSON…") { s.exportDesign() }
-                        Button("Plantilla principal…") { s.exportMenu() }
+                    Menu(tr("Diseño")) {
+                        Button(tr("Diseño JSON…")) { s.exportDesign() }
+                        Button(tr("Plantilla principal…")) { s.exportMenu() }
                     }.fixedSize().disabled(s.extra.menu == nil)
-                    Button("Validar") { s.cook(.check) }.disabled(!s.extra.includesMenu)
-                    Button("Exportar ZIP…") { s.cook(.zip) }.buttonStyle(GameButton(primary:true)).disabled(!s.extra.includesMenu)
+                    Button(tr("Validar")) { s.cook(.check) }.disabled(!s.extra.includesMenu)
+                    Button(tr("Exportar ZIP…")) { s.cook(.zip) }.buttonStyle(GameButton(primary:true)).disabled(!s.extra.includesMenu)
                 } else if s.section == .land {
-                    Button("Exportar diseño JSON…") { s.exportDesign() }.disabled(s.extra.land == nil)
+                    Button(tr("Exportar diseño JSON…")) { s.exportDesign() }.disabled(s.extra.land == nil)
                 } else {
-                    Button("Validar con FrostFramework") { s.cook(.check) }
-                    Button("Exportar ZIP…") { s.cook(.zip) }.buttonStyle(GameButton(primary:true))
+                    Button(tr("Validar con FrostFramework")) { s.cook(.check) }
+                    Button(tr("Exportar ZIP…")) { s.cook(.zip) }.buttonStyle(GameButton(primary:true))
                 }
             }.buttonStyle(GameButton()).padding(.horizontal, 15).frame(height: 44).background(GameSurface())
-            TreeWeb(s: s)
+            TreeWeb(s: s).id(EditorLanguage.shared.english)
             if !s.report.isEmpty {
-                Text(s.report).lineLimit(3).foregroundStyle(ice).textSelection(.enabled)
+                Text(tr(s.report)).lineLimit(3).foregroundStyle(ice).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(8)
             }
         }.background(ink)
@@ -165,10 +168,13 @@ struct TreeWeb: NSViewRepresentable {
                     hint = (text, ...args) =>
                         showHint(typeof text === 'string' ? text.replace(/^Frostland supera /, landName + ' supera ') : text, ...args);
                 }
-                treeLoad(section, raw, city, covers)
+                treeLoad(section, raw, city, covers);
+                if (requestedID && row(requestedID)) focusRow(requestedID);
                 """
+            let target = studio.treeRequest ?? ""
+            studio.treeRequest=nil
             view.callAsyncJavaScript(load, arguments: ["section":mode,"raw":last ?? "","city":studio.city.id,
-                "covers":covers,"firstLoad":firstLoad,"landName":SectionID.land.rawValue],
+                "covers":covers,"requestedID":target,"firstLoad":firstLoad,"landName":SectionID.land.rawValue],
                 in: nil, in: .page) { [weak self] result in
                 if case .failure(let e) = result { self?.studio.report = e.localizedDescription }
             }
@@ -194,6 +200,7 @@ struct TreeWeb: NSViewRepresentable {
         let bridge = context.coordinator
         config.userContentController.add(bridge, name: "menu")
         config.userContentController.add(bridge, name: "trees")
+        EditorLanguage.localizePanel(config,game:true)
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = bridge
         view.loadFileURL(bridge.folder.appendingPathComponent("index.html"), allowingReadAccessTo: bridge.folder)

@@ -54,7 +54,7 @@ enum SelectorArt {
         }
     }
     static func caption(_ text:String,_ size:CGFloat=10)->some View {
-        Text(text).font(.custom("Georgia",size:size).weight(.medium)).foregroundStyle(.white)
+        Text(tr(text)).font(.custom("Georgia",size:size).weight(.medium)).foregroundStyle(.white)
             .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
             .shadow(color:.black,radius:1,y:1)
     }
@@ -78,7 +78,7 @@ extension PlayerCard {
             if session.closed {
                 VStack(spacing:16) {
                     Art.caption(title,16)
-                    Button("Volver a abrir ficha"){session.closed=false}.trialTarget("Volver a abrir ficha")
+                    Button(tr("Volver a abrir ficha")){session.closed=false}.trialTarget("Volver a abrir ficha")
                 }.frame(width:348,height:560)
             } else if routeName=="EXPEDITION_SITE" {
                 expedition.overlay(alignment:.topTrailing) {
@@ -151,7 +151,7 @@ extension PlayerCard {
     }
     var buildingHead:some View {
         ZStack(alignment:.topLeading) {
-            Text(title.uppercased()).font(.custom("Georgia",size:15)).lineLimit(2).minimumScaleFactor(0.65)
+            Text(tr(title.uppercased())).font(.custom("Georgia",size:15)).lineLimit(2).minimumScaleFactor(0.65)
                 .foregroundStyle(.white).shadow(color:.black,radius:2,y:1).multilineTextAlignment(.center)
                 .frame(width:228,height:32).offset(x:60,y:6)
             if header.contains(where:{$0.name=="TEMPERATURE_PANEL" && !$0.hidden}) &&
@@ -164,7 +164,7 @@ extension PlayerCard {
                         Art.sprite("varioushudpanelsatlas",[16,15,24,24],48,48,running ? .teal:.gray)
                         Art.sprite("varioushudpanelsatlas",[15,15,24,24],48,48,.white)
                     }.contentShape(Rectangle())
-                }.help("Aislamiento y temperatura").offset(x:4,y:2)
+                }.help(tr("Aislamiento y temperatura")).offset(x:4,y:2)
             }
             if canSwitchOff && (live==nil || !hasWork) {
                 Button {turnPower()} label:{
@@ -178,7 +178,7 @@ extension PlayerCard {
                             Art.caption("OFF",6).opacity(running ? 0.4:1)
                         }.offset(x:5)
                     }.contentShape(Rectangle())
-                }.trialTarget("Encendido").accessibilityLabel(running ? "Apagar":"Encender").offset(x:295,y:2)
+                }.trialTarget("Encendido").accessibilityLabel(tr(running ? "Apagar":"Encender")).offset(x:295,y:2)
             }
             if !inspection && (movesByType || plan != nil) {
               ForEach([-1,1],id:\.self){ sign in
@@ -190,7 +190,7 @@ extension PlayerCard {
                         Art.sprite("beacon_map",[0,2,11,11],36,29,Art.edge).rotationEffect(.degrees(90))
                         Art.sprite("beacon_map",[0,1,22,22],20,20,.white).rotationEffect(.degrees(Double(sign)*90))
                     }.contentShape(Rectangle())
-                }.accessibilityLabel(sign==1 ? "Siguiente":"Anterior").help(navigationHelp(sign))
+                }.accessibilityLabel(tr(sign==1 ? "Siguiente":"Anterior")).help(tr(navigationHelp(sign)))
                     .offset(x:sign==1 ? 321 : -9,y:63)
                 }
               }
@@ -198,9 +198,9 @@ extension PlayerCard {
             if let (left,right)=upkeepNotices {
                 HStack(spacing:4) {
                     Art.caption(left.label).frame(width:124,height:39).background(Art.bar(128,43))
-                        .contentShape(Rectangle()).help(left.help).trialTarget("Consumo individual · "+left.help)
+                        .contentShape(Rectangle()).help(tr(left.help)).trialTarget("Consumo individual · "+left.help)
                     Art.caption(right.label).frame(width:124,height:39).background(Art.bar(128,43))
-                        .contentShape(Rectangle()).help(right.help).trialTarget("Consumo del tipo · "+right.help)
+                        .contentShape(Rectangle()).help(tr(right.help)).trialTarget("Consumo del tipo · "+right.help)
                 }.offset(x:48,y:98)
             }
             if owner?.trialSites[unit]==nil && !hasWork && route?.handles("DECONSTRUCT_BUTTON","OnDeconstructButtonClicked")==true && rules.contains(where:{$0[1]=="Desmontaje" && $0[2].hasPrefix("Permitido · sí")}) {
@@ -217,7 +217,7 @@ extension PlayerCard {
                 HStack(spacing:8) {
                     if let shift=shiftNotice {
                         Art.caption(shift.label,11).frame(width:114,height:36).contentShape(Rectangle())
-                            .help(shift.help).trialTarget("Horario · "+shift.help)
+                            .help(tr(shift.help)).trialTarget("Horario · "+shift.help)
                     }
                     if let icon=Art.icons[key] { Art.sprite("buldings_dds",icon+[16,8],53,53) }
                     Art.caption(state).frame(width:114)
@@ -379,7 +379,7 @@ extension PlayerCard {
                                             .overlay(Art.sprite("economy_panel_atlas",[12,12,16,16],20,20,session.heat==i ? amber:.white))
                                         Art.caption(String(i+1))
                                     }.contentShape(Rectangle())
-                                }.help(levels[i])
+                                }.help(tr(levels[i]))
                             }
                         }
                         Art.caption(levels[min(session.heat,levels.count-1)])
@@ -388,7 +388,7 @@ extension PlayerCard {
                 if session.page==0 && routeName != "CITIZEN" && !session.dismantling {
                     if !description.isEmpty {
                         if has("EXT_BUILDING_DETAILS") {strip("Información clave")}
-                        Text(description).font(.custom("Georgia",size:11)).fixedSize(horizontal:false,vertical:true)
+                        Text(tr(description)).font(.custom("Georgia",size:11)).fixedSize(horizontal:false,vertical:true)
                             .multilineTextAlignment(.center).padding(.horizontal,15)
                     }
                     if source.panel=="RESOURCE_NOT_GATHERABLE",let hint=widgets.last(where:{!$0.text.isEmpty}) {
@@ -421,10 +421,10 @@ struct RecipeBrowser:View {
         let keys=route.widgets.keys.sorted()
         let key=keys.contains(selected) ? selected:keys.first ?? ""
         VStack {
-            Picker("Subreceta",selection:Binding(get:{key},set:{selected=$0})) {
+            Picker(tr("Subreceta"),selection:Binding(get:{key},set:{selected=$0})) {
                 ForEach(keys,id:\.self) { Text($0).tag($0) }
             }
-            Text("Inspección de receta · sin instancia").foregroundStyle(amber)
+            Text(tr("Inspección de receta · sin instancia")).foregroundStyle(amber)
             RecipeSurface(route:name)
             RecipeControls(nodes:route.widgets[key] ?? [])
         }
@@ -454,7 +454,7 @@ extension PlayerCard {
                 if !subtitle.isEmpty { Art.caption(subtitle) }
                 Art.bar(292,24).overlay(Art.caption(session.visited ? "EXPLORADO":"SIN EXPLORAR"))
                 ScrollView {
-                    Text(session.visited || intro.isEmpty ? description:intro)
+                    Text(tr(session.visited || intro.isEmpty ? description:intro))
                         .font(.custom("Georgia",size:13)).multilineTextAlignment(.center)
                         .frame(maxWidth:.infinity).padding(12)
                 }

@@ -1,7 +1,45 @@
 import SwiftUI
 import SceneKit
 
+enum LibraryBuildingAction { case inspect, edit, derive, place }
+
 extension Studio {
+    // A part may serve several buildings. Select by GUID and retain the complete template model.
+    func buildingsForModel(_ model:String) -> [String] {
+        engine.buildings.keys.filter { key in
+            engine.buildings[key]?.models.contains(where:{$0.key==model}) == true
+        }.sorted { lhs,rhs in
+            let a=items[lhs]?.name ?? lhs, b=items[rhs]?.name ?? rhs
+            return a == b ? lhs < rhs : a.localizedStandardCompare(b) == .orderedAscending
+        }
+    }
+    func libraryBuildingKeys(_ row:ResourceIndex.Item)->[String] {
+        if let model=row.buildingModelID {return buildingsForModel(model)}
+        guard let member=row.entityMember else {return []}
+        return engine.buildings.keys.filter {engine.buildings[$0]?.member==member}.sorted()
+    }
+    func useBuildingFromLibrary(_ key:String, action:LibraryBuildingAction, scenario:String? = nil) throws {
+        guard let source=engine.buildings[key],let variant=source.variant(scenario),
+              let model=source.models.first?.key,items[key] != nil else {
+            throw Problem(EditorLanguage.shared.english ? "The selected building or variant is unavailable." : "El edificio o la variante elegida no está disponible.")
+        }
+        let base=variant.scenario.isEmpty ? nil : variant.scenario
+        switch action {
+        case .inspect:
+            originalSheet=OriginalRequest(id:OriginalRecord.identity(key,variant.scenario))
+        case .edit,.derive:
+            selected=nil
+            selectItem(key)
+            originalScenario=variant.scenario
+            if action == .derive {createType(scenario:base)}
+        case .place:
+            guard !trial.active,engine.assets[model] != nil else {
+                throw Problem(EditorLanguage.shared.english ? "Finish the simulation and check the base model." : "Termina la simulación y comprueba el modelo base.")
+            }
+            try placeBuilding(key,model:model,scenario:base)
+        }
+    }
+
     var currentType:BuildingType? { extra.definitions.first { $0.id == typeSelection && $0.base == picked } }
     var cardObject:Placed? { currentType == nil && activeObject?.buildingID == picked ? activeObject : nil }
     var usesLocalMotion:Bool {
@@ -21,20 +59,27 @@ extension Studio {
         if usesLocalMotion { return "Mac · Frost162 · MacCity/dev1 · solo banco" }
         if extra.requiresDevelopmentProfile { return "Mac · Frost162 · Desarrollo dev1 · solo banco" }
         if extra.definitions.contains(where: { $0.base == "63fb8ae8eb540cbff341e6ec8bf6b404" }) { return "Monumento · solo Mac con Frost162" }
-        if !extra.definitions.isEmpty { return "Mac + Frost162 / Windows 1.6.2 · FrostFramework 0.6 b12 · experimental" }
+        if extra.systems != nil {return "FrostFramework 0.6 · macOS · sistemas experimentales"}
+        if !extra.definitions.isEmpty { return "Mac + Frost162 / Windows 1.6.2 · FrostFramework 0.6 · experimental" }
         if let raw=extra.behaviors, let doc=try? JSONSerialization.jsonObject(with:Data(raw.utf8)) as? [String:Any], doc["building"] != nil {
             return "Mac · Frost162 · FrostFramework 0.6 · "+BuildingProfile.profile(doc)
         }
         return extra.behaviors == nil ? "FrostFramework ≥ 0.5" : "FrostFramework ≥ 0.6"
     }
     var changeSummary:String {
-        var count = total + design.objects.count + extra.instances.count + maps.now.moves.count + extra.assets.count + extra.definitions.count
+        var count = total + design.objects.count + extra.instances.count + maps.now.relocationCount + extra.assets.count + extra.definitions.count
+        count += extra.systems?.count ?? 0
         count += extra.typeLogic?.count ?? 0
         count += extra.treeCount + extra.brushes.count + extra.rows.count
         count += [extra.behaviors,extra.menu,extra.land].compactMap{$0}.count
         if let d = maps.now.design, d.rules != nil || d.zones != nil || d.streets != nil || !d.anchors.isEmpty { count += 1 }
+        if let c=extra.campaign {count += 1 + c.stories.count + c.chapters.count}
         if extra.customGround != nil { count += 1 }
-        return "\(count) elementos · \(total) cambios de catálogo · \(extra.definitions.count) tipos nuevos"
+        let types=extra.definitions.count
+        let itemsLabel=authorText(count==1 ? "elemento":"elementos",count==1 ? "item":"items")
+        let editsLabel=authorText(total==1 ? "cambio de catálogo":"cambios de catálogo",total==1 ? "catalog change":"catalog changes")
+        let typesLabel=authorText(types==1 ? "tipo nuevo":"tipos nuevos",types==1 ? "new type":"new types")
+        return "\(count) \(itemsLabel) · \(total) \(editsLabel) · \(types) \(typesLabel)"
     }
     func returnToBuilding() {
         if let key=activeObject?.previewType,let owner=extra.definitions.first(where:{$0.id==key}) {openType(owner);return}
@@ -59,7 +104,7 @@ extension Studio {
         assetSelection = type.asset
     }
     func createEmitter(from object:Placed) {
-        guard extra.definitions.count < 16, activeObject == object,
+        guard activeObject == object,
               let item=items[BuildingType.hub], allowed(object) else { return }
         var type=BuildingType(BuildingType.hub,item)
         var next=extra
@@ -100,13 +145,12 @@ extension Studio {
         openType(type)
     }
     func createBuilding() {
-        guard extra.definitions.count < 16 else { return }
         let draft=BuildingType()
         extra.types=extra.definitions+[draft]
         openType(draft)
     }
     func createType(scenario:String? = nil) {
-        guard extra.definitions.count < 16, engine.buildings[picked]?.variant(scenario) != nil, let item = items[picked] else { return }
+        guard engine.buildings[picked]?.variant(scenario) != nil, let item = items[picked] else { return }
         var type = BuildingType(picked,item)
         applyBase(picked,scenario:scenario,to:&type)
         if let asset = cardObject?.asset, binaries[asset] != nil { type.asset = asset }
@@ -151,8 +195,8 @@ struct OriginalPreview: View {
     var body: some View {
         Group {
             if let scene { OriginalViewport(scene:scene) }
-            else if let failure { Text(failure).foregroundStyle(amber) }
-            else { ProgressView("Cargando modelo…") }
+            else if let failure { Text(tr(failure)).foregroundStyle(amber) }
+            else { ProgressView(tr("Cargando modelo…")) }
         }.task(id:model.id) {
             let item = model, root = folder
             do {
@@ -223,6 +267,7 @@ struct OriginalPreview: View {
 struct BuildingCard: View {
     @ObservedObject var s:Studio
     var item:Item { s.items[s.picked]! }
+    private var en:Bool {EditorLanguage.shared.english}
     @State private var framing=0
     @State private var materials=false
     var source:BuildingSource { s.engine.buildings[s.picked]! }
@@ -247,76 +292,99 @@ struct BuildingCard: View {
     var body: some View {
         VStack(alignment:.leading,spacing:14) {
             if let t=type, t.base.isEmpty {
-                Text("Crear edificio").font(.custom("Georgia",size:27))
+                Text(tr("Crear edificio")).font(.custom("Georgia",size:27))
                 identity(t)
                 HStack(alignment:.top,spacing:22) {
                     viewer.frame(width:280)
                     VStack(alignment:.leading,spacing:10) {
-                        Text("El modelo define el aspecto. Busca un edificio que haga lo que necesitas y sigue sus conexiones antes de elegirlo.").fixedSize(horizontal:false,vertical:true)
-                        Text("Al aplicar el comportamiento, el editor enlaza las reglas y la ficha. Después puedes ajustar la construcción o añadir lógica propia.").foregroundStyle(dim).fixedSize(horizontal:false,vertical:true)
+                        Text(tr("El modelo define el aspecto. Busca un edificio que haga lo que necesitas y sigue sus conexiones antes de elegirlo.")).fixedSize(horizontal:false,vertical:true)
+                        Text(tr("Al aplicar el comportamiento, el editor enlaza las reglas y la ficha. Después puedes ajustar la construcción o añadir lógica propia.")).foregroundStyle(dim).fixedSize(horizontal:false,vertical:true)
                     }
                 }.padding(14).card()
                 behavior
             } else {
-            HStack {
-                Button("Editar original") { s.typeSelection=nil; s.removedType=nil; s.selected=nil }
-                Button(s.trial.active ? "Construir en la prueba":"Colocar instancia") {
-                    do { try s.placeBuilding(s.picked,model:asset,type:type,scenario:variant.scenario.isEmpty ? nil : variant.scenario) } catch { inform(error) }
-                }.disabled(s.engine.assets[asset] == nil && s.binaries[asset] == nil)
-                if type == nil {
-                    Button("Derivar de este original") { s.createType(scenario:s.originalScenario.isEmpty ? nil : s.originalScenario) }
-                        .disabled(s.extra.definitions.count >= 16)
-                }
-                Spacer()
-                Button("Validar mod") { s.cook(.check) }.disabled(s.busy)
-            }
+            buildingActions
             if s.picked == BuildingType.hub && type == nil {
-                Text("La instancia en mapa es solo de diseño. Para exportar un emisor construible, crea un tipo nuevo.").foregroundStyle(amber)
+                Text(tr("La instancia en mapa es solo de diseño. Para exportar un emisor construible, crea un tipo nuevo.")).foregroundStyle(amber)
             }
             if let t=type { identity(t) }
             else if let o=instance {
-                Text("Instancia · \(o.name) · \(s.city.name(s.mode)) · \(o.id.prefix(8))").bold()
-                if !o.enabled { Text("Desactivada · fuera del ZIP").foregroundStyle(dim) }
+                Text(tr("Instancia · \(o.name) · \(s.city.name(s.mode)) · \(o.id.prefix(8))")).bold()
+                if !o.enabled { Text(tr("Desactivada · fuera del ZIP")).foregroundStyle(dim) }
                 else if o.role == nil && !s.engine.exportableAssets.contains(o.asset) && s.engine.assets[o.asset] != nil {
-                    Text("Solo en el diseño. Asigna una función compatible para exportar.").foregroundStyle(amber)
+                    Text(tr("Solo en el diseño. Asigna una función compatible para exportar.")).foregroundStyle(amber)
                 } else {
-                    Text(o.polar == nil ? "Sin sector ajustado." : s.grid.warnings(o).first ?? "Sector ajustado · verifica el acceso por calle").foregroundStyle(amber)
+                    Text(tr(o.polar == nil ? "Sin sector ajustado." : s.grid.warnings(o).first ?? "Sector ajustado · verifica el acceso por calle")).foregroundStyle(amber)
                 }
-                Text("El nombre de instancia identifica el ejemplar en el proyecto. El juego conserva la ficha de "+item.name+".").font(.caption).foregroundStyle(dim)
-                Button("Editar posición y función en el mapa") { s.showInstance(o) }
+                Text(tr("El nombre de instancia identifica el ejemplar en el proyecto. El juego conserva la ficha de "+item.name+".")).font(.caption).foregroundStyle(dim)
+                HStack {
+                    Button(tr("Editar posición y función en el mapa")) { s.showInstance(o) }
+                    ErasePlacedButton(s:s,id:o.id,name:o.name)
+                }
+                if let issue=s.placedRemovalIssue(o.id) { Text(issue).foregroundStyle(treeGold) }
             } else {
-                Text("Los cambios afectan al tipo original. Para crear uno independiente, deriva de este original.").foregroundStyle(dim).help(s.picked)
+                Text(en ? "Edits here affect the original. Create a separate building to keep both in the construction menu." : "Los cambios aquí afectan al original. Crea un edificio independiente para conservar ambos en el menú de construcción.").foregroundStyle(dim).help(s.picked)
             }
             if source.variants.count > 1 {
-                Picker("Variante de escenario",selection:Binding(get:{variant.scenario},set:{ value in
+                Picker(tr("Variante de escenario"),selection:Binding(get:{variant.scenario},set:{ value in
                     if type == nil { s.originalScenario=value }
                     else { s.changeBase(s.picked,scenario:value.isEmpty ? nil : value) }
                 })) {
-                    ForEach(source.variants,id:\.scenario) { Text($0.label).tag($0.scenario) }
+                    ForEach(source.variants,id:\.scenario) { Text(tr($0.label)).tag($0.scenario) }
                 }
             }
-            inherited
             ViewThatFits(in:.horizontal) {
-              HStack(alignment:.top,spacing:12) {
-                viewer.frame(width:210).padding(.top,6)
-                s.player(s.picked,variant.scenario,type,instance)
-                    .id(s.picked+variant.scenario)
-              }
-              VStack {
-                  s.player(s.picked,variant.scenario,type,instance).id(s.picked+variant.scenario)
-                  viewer
-              }
-            }.frame(maxWidth:.infinity,alignment:.center).padding(8)
-            if type != nil { Text("Las instancias de ensayo permanecen en el proyecto. El ZIP registra el tipo construible.").font(.caption).foregroundStyle(dim) }
-            construction
+                HStack(alignment:.top,spacing:14) {
+                    viewer.frame(width:215)
+                    settings.frame(minWidth:440)
+                }
+                VStack(spacing:12) {viewer;settings}
+            }
+            if type != nil {
+                Text(tr("Las instancias de ensayo permanecen en el proyecto. El ZIP registra el tipo construible.")).font(.caption).foregroundStyle(dim)
+            }
+            s.player(s.picked,variant.scenario,type,instance)
+                .id(s.picked+variant.scenario).frame(maxWidth:.infinity)
+            inherited
             if type == nil {
                 ForEach(s.allObjects.filter{$0.buildingID==s.picked}) { o in
-                    Button("Mapa · \(o.name) · \(o.id.prefix(8))" + (o.enabled ? "" : " · inactiva")) { s.showInstance(o) }
+                    Button(tr("Mapa · \(o.name) · \(o.id.prefix(8))" + (o.enabled ? "" : " · inactiva"))) { s.showInstance(o) }
                 }
             }
             behavior
             }
         }.fixedSize(horizontal:false,vertical:true)
+    }
+    private var settings:some View {
+        VStack(alignment:.leading,spacing:10) {
+            if type == nil && instance == nil && variant.scenario.isEmpty {
+                CatalogFields(s:s,target:s.picked,item:item)
+            }
+            construction
+            if type == nil && instance == nil && !variant.scenario.isEmpty {
+                CatalogFields(s:s,target:s.picked,item:item)
+            }
+        }
+    }
+    private var buildingActions:some View {
+        HStack(spacing:10) {
+            if type == nil {
+                Button(en ? "Create a separate building" : "Crear edificio independiente") {
+                    s.createType(scenario:variant.scenario.isEmpty ? nil : variant.scenario)
+                }.buttonStyle(GameButton(primary:true))
+            }
+            if type != nil || instance != nil {
+                Button(en ? "Back to original":"Volver al original") {
+                    s.typeSelection=nil; s.removedType=nil; s.selected=nil
+                }
+            }
+            Button(s.trial.active ? tr("Construir en la prueba") : (en ? "Place on map":"Colocar en el mapa")) {
+                do {try s.placeBuilding(s.picked,model:asset,type:type,scenario:variant.scenario.isEmpty ? nil : variant.scenario)}
+                catch {inform(error)}
+            }.disabled(s.engine.assets[asset] == nil && s.binaries[asset] == nil)
+            Spacer()
+            Button(tr("Validar mod")) {s.cook(.check)}.disabled(s.busy)
+        }
     }
     var viewer:some View {
         VStack(spacing:8) {
@@ -324,43 +392,43 @@ struct BuildingCard: View {
                 if let a=s.extra.assets.first(where:{$0.id==asset}),let bytes=s.binaries[asset] {
                     MeshInspector(bytes:bytes,asset:a,files:s.binaries,box:false).id(a.previewKey)
                 } else if s.picked.isEmpty {
-                    Label("Sin modelo",systemImage:"cube").foregroundStyle(dim)
+                    Label(tr("Sin modelo"),systemImage:"cube").foregroundStyle(dim)
                 } else if let a=instance == nil ? original : s.engine.assets[asset] {
                     OriginalPreview(model:a,folder:s.engine.folder).id(s.picked+asset)
-                } else { Text("Modelo ausente").foregroundStyle(amber) }
+                } else { Text(tr("Modelo ausente")).foregroundStyle(amber) }
             }.frame(height:202).id(framing).background(ink).clipped()
             HStack {
-                Text("Rueda · zoom\nArrastrar · girar").font(.caption).foregroundStyle(dim)
+                Text(tr("Rueda · zoom\nArrastrar · girar")).font(.caption).foregroundStyle(dim)
                 Spacer()
-                Button("Reencuadrar") { framing += 1 }
+                Button(tr("Reencuadrar")) { framing += 1 }
             }
             if let t=type {
-                Picker("Modelo",selection:binding(t,\.asset)) {
-                    Text(t.base.isEmpty ? "Sin modelo" : "Original · "+item.name).tag("")
-                    ForEach(s.extra.assets.filter{!$0.png}) { a in Text(a.name).tag(a.id) }
+                Picker(tr("Modelo"),selection:binding(t,\.asset)) {
+                    Text(tr(t.base.isEmpty ? "Sin modelo" : "Original · "+item.name)).tag("")
+                    ForEach(s.extra.assets.filter{!$0.png}) { a in Text(tr(a.name)).tag(a.id) }
                 }.labelsHidden().frame(maxWidth:.infinity)
-                Button("Importar y asignar modelo…") { s.importAsset(forType:t.id) }.disabled(s.busy)
+                Button(tr("Importar y asignar modelo…")) { s.importAsset(forType:t.id) }.disabled(s.busy)
                 if let a=s.extra.assets.first(where:{$0.id==t.asset}) {
-                    Picker("Albedo",selection:Binding(get:{a.albedo},set:{ value in
+                    Picker(tr("Albedo"),selection:Binding(get:{a.albedo},set:{ value in
                         if let i=s.extra.assets.firstIndex(where:{$0.id==a.id}) { s.extra.assets[i].albedo=value }
                     })) {
-                        Text("Sin PNG").tag("")
+                        Text(tr("Sin PNG")).tag("")
                         ForEach(s.extra.assets.filter(\.png)) { Text($0.name).tag($0.id) }
                     }
-                    Button("Asignar PNG…") { s.importAsset(forType:t.id,albedoOf:a.id) }.disabled(s.busy)
-                    Button("Texturas PBR…") { materials=true }
+                    Button(tr("Asignar PNG…")) { s.importAsset(forType:t.id,albedoOf:a.id) }.disabled(s.busy)
+                    Button(tr("Texturas PBR…")) { materials=true }
                         .popover(isPresented:$materials) {
                             VStack(alignment:.leading,spacing:10) {
-                                Text(a.name).bold()
+                                Text(tr(a.name)).bold()
                                 MaterialControls(s:s,mesh:a.id,owner:t.id)
                             }.frame(width:420).padding(14)
                         }
-                    Button("Materiales y nieve") {
+                    Button(tr("Materiales y nieve")) {
                         s.assetSelection=a.id; s.workshopTab=2; s.section = .workshop
                     }
                 }
             } else {
-                Text(source.template+" · "+asset).font(.caption).textSelection(.enabled)
+                Text(tr(source.template+" · "+asset)).font(.caption).textSelection(.enabled)
             }
         }
     }
@@ -375,105 +443,105 @@ struct BuildingCard: View {
     func identity(_ t:BuildingType) -> some View {
         VStack(alignment:.leading,spacing:8) {
             HStack {
-                Button(t.base.isEmpty ? "Elegir comportamiento…":"Cambiar comportamiento…") {
+                Button(tr(t.base.isEmpty ? "Elegir comportamiento…":"Cambiar comportamiento…")) {
                     let id=OriginalRecord.identity(t.base,t.scenario ?? "")
                     s.originalSheet=OriginalRequest(id:id,recipient:.type(t.id))
                 }.disabled(s.busy)
-                if !t.base.isEmpty {Text(functionName(t.base)).lineLimit(2)}
+                if !t.base.isEmpty {Text(tr(functionName(t.base))).lineLimit(2)}
                 Spacer()
-                Button("Retirar tipo",role:.destructive) {
-                    var next=s.extra
-                    next.types=next.definitions.count==1 ? nil : next.definitions.filter{$0.id != t.id}
-                    next.typeLogic?[t.id]=nil
-                    if next.typeLogic?.isEmpty==true { next.typeLogic=nil }
-                    s.extra=next
-                    s.typeSelection=nil
-                    if s.picked.isEmpty { s.picked=tentID }
-                    s.removedType=t.id
-                }
+                Button { s.openTypeBlocks(t) } label: { Label(tr("Programar con bloques"),systemImage:"puzzlepiece.extension.fill") }
+                    .buttonStyle(.borderedProminent).tint(.orange)
+                EraseTypeButton(s:s,type:t)
             }
-            DisclosureGroup("Identificadores") {
-                Text("Tipo propio · "+t.id).textSelection(.enabled)
-                if !t.base.isEmpty {Text("Función · "+t.base).textSelection(.enabled)}
+            if let issue=s.typeRemovalIssue(t.id) {
+                Text(issue).font(.callout).foregroundStyle(treeGold)
+            }
+            DisclosureGroup(tr("Identificadores")) {
+                Text(tr("Tipo propio · "+t.id)).textSelection(.enabled)
+                if !t.base.isEmpty {Text(tr("Función · "+t.base)).textSelection(.enabled)}
             }
             HStack {
-                Text("Nombre").frame(width:84,alignment:.leading)
-                TextField("Nombre",text:binding(t,\.title))
+                Text(tr("Nombre")).frame(width:84,alignment:.leading)
+                TextField(tr("Nombre"),text:binding(t,\.title))
             }
             HStack(alignment:.top) {
-                Text("Descripción").frame(width:84,alignment:.leading)
-                TextField("Descripción",text:binding(t,\.description),axis:.vertical).lineLimit(2...5)
+                Text(tr("Descripción")).frame(width:84,alignment:.leading)
+                TextField(tr("Descripción"),text:binding(t,\.description),axis:.vertical).lineLimit(2...5)
             }
             if t.title.unicodeScalars.count > 64 || t.description.unicodeScalars.count > 160 {
-                Text("Antes de exportar, acorta los campos que superen el límite. Nombre \(t.title.unicodeScalars.count)/64 · Descripción \(t.description.unicodeScalars.count)/160").foregroundStyle(amber)
+                Text(tr("Antes de exportar, acorta los campos que superen el límite. Nombre \(t.title.unicodeScalars.count)/64 · Descripción \(t.description.unicodeScalars.count)/160")).foregroundStyle(amber)
             }
             if !t.base.isEmpty {
-                Text(t.costs["hours"] == 0 ? "Fase del generador · duración y conversión heredadas. Solo se valida en el banco dev1." :
-                    "Registro experimental · "+s.profileLabel)
+                Text(tr(t.costs["hours"] == 0 ? "Fase del generador · duración y conversión heredadas. Solo se valida en el banco dev1." :
+                    "Registro experimental · "+s.profileLabel))
                     .foregroundStyle(t.costs["hours"] == 0 ? amber : ice).font(.callout)
             }
         }.textFieldStyle(.roundedBorder)
     }
     var construction:some View {
         VStack(alignment:.leading,spacing:9) {
-            Text("CONSTRUCCIÓN · "+(type?.categoryOverride ?? item.category).uppercased()).captionStyle()
-            Text(type?.accessOverride ?? variant.access)
+            Text(tr("CONSTRUCCIÓN · "+(type?.categoryOverride ?? item.category).uppercased())).captionStyle()
+            Text(tr(type?.accessOverride ?? variant.access))
             if let step=s.engine.generatorSteps[s.picked] {
-                Text(step.scenario+" · "+number(step.hours)+" h base por pieza · "+String(step.count)+" por paso")
-                Text("Paso "+step.step+" · Al completar "+step.finished)
+                Text(tr(step.scenario+" · "+number(step.hours)+" h base por pieza · "+String(step.count)+" por paso"))
+                Text(tr("Paso "+step.step+" · Al completar "+step.finished))
                     .font(.caption).textSelection(.enabled).foregroundStyle(dim)
                 if step.last != String(repeating:"0",count:32) {
-                    Text("Última pieza · "+step.last).font(.caption).textSelection(.enabled)
+                    Text(tr("Última pieza · "+step.last)).font(.caption).textSelection(.enabled)
                 }
             }
-            ForEach(variant.requirements.indices,id:\.self) { Text(variant.requirements[$0]) }
+            ForEach(variant.requirements.indices,id:\.self) { Text(tr(variant.requirements[$0])) }
             if !source.locked.isEmpty {
-                Text("Bloqueos de grupo · "+source.locked.joined(separator:", ")).foregroundStyle(dim)
+                Text(tr("Bloqueos de grupo · "+source.locked.joined(separator:", "))).foregroundStyle(dim)
             }
             if let t=type {
-                Text((t.menuEnabled==false ? "Sin entrada · FF" : "Entrada propia · FF")+t.id).font(.caption).textSelection(.enabled)
+                Text(t.menuEnabled == false ? (en ? "Hidden from the construction menu" : "Oculto en el menú de construcción") : (en ? "Own entry in the construction menu" : "Entrada propia en el menú de construcción")).font(.callout).foregroundStyle(ice)
                 ForEach(variant.costs.keys.sorted(),id:\.self) { key in
                     let base=variant.costs[key]!
                     HStack {
-                        Text(resources[key] ?? key); Spacer()
-                        if key=="hours" && base==0 { Text("Heredado de la fase") }
+                        Text(tr(resources[key] ?? key)); Spacer()
+                        if key=="hours" && base==0 { Text(tr("Heredado de la fase")) }
                         else {
-                            Text("Original · "+number(base)).foregroundStyle(dim)
-                            TextField(key,value:Binding(get:{t.costs[key] ?? base},set:{
+                            Text(tr("Original · "+number(base))).foregroundStyle(dim)
+                            TextField(tr(key),value:Binding(get:{t.costs[key] ?? base},set:{
                                 binding(t,\.costs[key]).wrappedValue=$0
-                            }),format:.number).frame(width:96).textFieldStyle(.roundedBorder)
+                            }),format:.number).frame(width:86).textFieldStyle(.roundedBorder)
+                                .accessibilityLabel(tr(resources[key] ?? key))
+                            Button {binding(t,\.costs[key]).wrappedValue=base} label:{Image(systemName:"arrow.counterclockwise")}
+                                .disabled((t.costs[key] ?? base)==base)
+                                .accessibilityLabel(tr("Restaurar")+" · "+tr(resources[key] ?? key)).help(tr("Restaurar"))
                         }
                     }
                 }
-                DisclosureGroup("Reglas de construcción") {
+                DisclosureGroup(tr("Reglas de construcción")) {
                     VStack(alignment:.leading,spacing:8) {
-                        Text("La investigación adicional se suma a las condiciones originales. La categoría determina la pestaña del menú.").foregroundStyle(dim)
-                        Picker("Categoría",selection:Binding(get:{t.categoryOverride ?? item.category},set:{
+                        Text(tr("La investigación adicional se suma a las condiciones originales. La categoría determina la pestaña del menú.")).foregroundStyle(dim)
+                        Picker(tr("Categoría"),selection:Binding(get:{t.categoryOverride ?? item.category},set:{
                             binding(t,\.categoryOverride).wrappedValue = $0 == item.category ? nil : $0
-                        })) { ForEach(categories,id:\.self) { Text($0).tag($0) } }
-                        Toggle("Entrada en construcción",isOn:Binding(get:{t.menuEnabled ?? true},set:{
+                        })) { ForEach(categories,id:\.self) { Text(tr($0)).tag($0) } }
+                        Toggle(tr("Entrada en construcción"),isOn:Binding(get:{t.menuEnabled ?? true},set:{
                             binding(t,\.menuEnabled).wrappedValue=$0 ? nil : false
                         }))
-                        Picker("Acceso",selection:Binding(get:{t.accessOverride ?? ""},set:{
+                        Picker(tr("Acceso"),selection:Binding(get:{t.accessOverride ?? ""},set:{
                             binding(t,\.accessOverride).wrappedValue=$0.isEmpty ? nil : $0
                         })) {
-                            Text("Heredado · "+variant.access).tag("")
-                            if variant.access=="Conexión a calle" { Text("Sin calle").tag("Sin calle") }
-                            if let a=t.accessOverride, a != "Sin calle" || variant.access != "Conexión a calle" { Text(a+" · revisar").tag(a) }
+                            Text(tr("Heredado · "+variant.access)).tag("")
+                            if variant.access=="Conexión a calle" { Text(tr("Sin calle")).tag("Sin calle") }
+                            if let a=t.accessOverride, a != "Sin calle" || variant.access != "Conexión a calle" { Text(tr(a+" · revisar")).tag(a) }
                         }
-                        Picker("Investigación adicional",selection:Binding(get:{t.requirementOverride ?? ""},set:{
+                        Picker(tr("Investigación adicional"),selection:Binding(get:{t.requirementOverride ?? ""},set:{
                             binding(t,\.requirementOverride).wrappedValue=$0.isEmpty ? nil : $0
                         })) {
-                            Text("Ninguna").tag("")
+                            Text(tr("Ninguna")).tag("")
                             ForEach(s.engine.technologies.keys.sorted{ s.engine.technologies[$0]! < s.engine.technologies[$1]! },id:\.self) { id in
-                                Text(s.engine.technologies[id]!+" · "+id.prefix(6)).tag(id)
+                                Text(tr(s.engine.technologies[id]!+" · "+id.prefix(6))).tag(id)
                             }
                         }
                     }.padding(.top,6)
                 }
             } else if !variant.scenario.isEmpty || item.fields.isEmpty {
-                Text(variant.costs.keys.sorted().map{(resources[$0] ?? $0)+" "+number(variant.costs[$0]!)}.joined(separator:" · "))
-                Text(item.fields.isEmpty ? "Frost162 · original de solo lectura" : "Los campos del catálogo inferior editan la plantilla base.").foregroundStyle(amber)
+                Text(tr(variant.costs.keys.sorted().map{(resources[$0] ?? $0)+" "+number(variant.costs[$0]!)}.joined(separator:" · ")))
+                Text(tr(item.fields.isEmpty ? "Frost162 · original de solo lectura" : "Los campos del catálogo inferior editan la plantilla base.")).foregroundStyle(amber)
             }
         }.padding(12).card()
     }
@@ -485,23 +553,23 @@ struct BuildingCard: View {
         VStack(alignment:.leading,spacing:8) {
             let graph=OriginalRecord.identity(s.picked,variant.scenario)
             OriginalGraph(root:graph,engine:s.engine).id(graph)
-            DisclosureGroup("Propiedades originales y componentes") {
+            DisclosureGroup(tr("Propiedades originales y componentes")) {
                 VStack(alignment:.leading,spacing:6) {
-                    Text(source.entry+" · "+source.template+" · "+source.member).font(.callout)
+                    Text(tr(source.entry+" · "+source.template+" · "+source.member)).font(.callout)
                     ForEach(item.fields.indices,id:\.self) { i in
                         let field=item.fields[i]
                         if field.group != "construction" {
-                            Text((groups[field.group] ?? field.group)+" · "+field.title+" "+number(field.base))
+                            Text(tr((groups[field.group] ?? field.group)+" · "+field.title+" "+number(field.base)))
                         }
                     }
-                    ForEach(variant.facts.indices,id:\.self) { Text(variant.facts[$0]) }
-                    if !variant.changes.isEmpty { Text("Sustituciones de "+variant.label+" · "+variant.changes.joined(separator:", ")).foregroundStyle(amber) }
-                    Text(source.components.joined(separator:" · "))
-                    Text("Conjuntos referenciados · "+source.sets.joined(separator:", "))
-                    Text(source.selector == -2 ? "Sin Selection directo · ruta por componentes · "+source.panel :
-                        "Selection · "+source.group+" · selector "+String(source.selector))
-                    Text("Plantilla · "+s.picked)
-                    Text("Pestañas de la receta · "+source.tabs.joined(separator:", "))
+                    ForEach(variant.facts.indices,id:\.self) { Text(tr(variant.facts[$0])) }
+                    if !variant.changes.isEmpty { Text(tr("Sustituciones de "+variant.label+" · "+variant.changes.joined(separator:", "))).foregroundStyle(amber) }
+                    Text(tr(source.components.joined(separator:" · ")))
+                    Text(tr("Conjuntos referenciados · "+source.sets.joined(separator:", ")))
+                    Text(tr(source.selector == -2 ? "Sin Selection directo · ruta por componentes · "+source.panel :
+                        "Selection · "+source.group+" · selector "+String(source.selector)))
+                    Text(tr("Plantilla · "+s.picked))
+                    Text(tr("Pestañas de la receta · "+source.tabs.joined(separator:", ")))
                 }.textSelection(.enabled).padding(.top,6)
             }
         }
@@ -513,17 +581,17 @@ struct BuildingCard: View {
             let linked = (doc["template"] as? String)==key || (doc["templates"] as? [String] ?? []).contains(key)
             if linked, let panel=doc["panel"] as? [String:Any] {
                 let sheet=doc["sheet"] as? String ?? (doc["building"] as? [String:Any])?["sheet"] as? String
-                Text((panel["title"] as? String ?? "Componente") + " · " + (sheet ?? "Panel de comportamiento")).bold()
+                Text(tr((panel["title"] as? String ?? "Componente") + " · " + (sheet ?? "Panel de comportamiento"))).bold()
                 let values=doc["defaults"] as? [String:Any] ?? [:]
                 ForEach(panel["lines"] as? [String] ?? [],id:\.self) { line in
-                    Text(values.reduce(line){$0.replacingOccurrences(of:"{"+$1.key+"}",with:String(describing:$1.value))})
+                    Text(tr(values.reduce(line){$0.replacingOccurrences(of:"{"+$1.key+"}",with:String(describing:$1.value))}))
                 }
-                ForEach(panel["buttons"] as? [[String:String]] ?? [],id:\.self) { b in Text((b["label"] ?? "")+" → "+(b["event"] ?? "")) }
-            } else { Text("El componente actual tiene otro destino.").foregroundStyle(dim) }
+                ForEach(panel["buttons"] as? [[String:String]] ?? [],id:\.self) { b in Text(tr((b["label"] ?? "")+" → "+(b["event"] ?? ""))) }
+            } else { Text(tr("El componente actual tiene otro destino.")).foregroundStyle(dim) }
             let warning=BuildingProfile.capabilityWarning(raw)
-            if !warning.isEmpty { Text(warning).foregroundStyle(amber) }
+            if !warning.isEmpty { Text(tr(warning)).foregroundStyle(amber) }
         }
-        Button("Editar comportamiento adicional…") { s.beginLogic() }
-            .help("Grafo del mod, Lua, variables, panel y simulación · "+key)
+        Button(tr("Editor avanzado de comportamiento…")) { s.beginLogic() }
+            .help(tr("Grafo del mod, Lua, variables, panel y simulación · "+key))
     }
 }

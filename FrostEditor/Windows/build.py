@@ -1,4 +1,4 @@
-"""Construye la edición Windows de datos desde la entrega x64 y el SDK local."""
+"""Build the Windows data editor from the x64 package and the local SDK."""
 import hashlib,json,shutil,subprocess,sys,tempfile,zipfile
 from pathlib import Path
 
@@ -6,6 +6,31 @@ HERE=Path(__file__).resolve().parent
 SRC=HERE.parents[1]
 sys.path.insert(0,str(SRC/'FrostFramework'))
 from package import pack
+
+
+# Keep the published Windows editor aligned with its b12 host and BehaviorLab.
+WINDOWS_LIMITS = {
+    "editor.js": (
+        ("if(!Array.isArray(nodes))throw Error('Se esperaba una lista de nodos.');",
+         "if(!Array.isArray(nodes)||nodes.length>256)throw Error('Máximo de 256 nodos.');"),
+    ),
+    "project.js": (
+        ("if(typeof n!=='number'||!(n>0&&n<=(field.type==='int32'?2147483647:3.4028234663852886e38)))fail('Valor positivo fuera de rango para el campo.');",
+         "if(typeof n!=='number'||!(n>0&&n<=16777215))fail('El valor debe ser positivo y como máximo 16.777.215.');"),
+        ("if(seen.has(id))fail('Dependencias repetidas.');",
+         "if(seen.has(id)||seen.size>=32)fail('Dependencias repetidas o más de 32.');"),
+        ("if(!mods.size)fail('El proyecto necesita al menos un mod.');",
+         "if(!mods.size||mods.size>64)fail('El proyecto admite entre 1 y 64 mods.');"),
+    ),
+}
+
+
+def windows_script(name, source):
+    for shared, windows in WINDOWS_LIMITS[name]:
+        if source.count(shared) != 1:
+            raise ValueError(f"Unexpected validation code in {name}")
+        source = source.replace(shared, windows)
+    return source
 
 
 def assemble(framework,catalog,folder):
@@ -43,10 +68,11 @@ def assemble(framework,catalog,folder):
     for name in ('editor.js','editor.css'):
         source=(HERE.parent/'Behaviors'/name).read_text()
         if name=='editor.js':
+            source=windows_script(name,source)
             assert source.count('window.webkit.messageHandlers')==1
             source=source.replace('window.webkit.messageHandlers','window.frostWindows.messageHandlers')
         (web/name).write_text(source.replace('⌘S','Ctrl+S').replace('Leer captura local · Mac','Leer captura local · Windows'))
-    shutil.copyfile(HERE.parent/'project.js',web/'project.js')
+    (web/'project.js').write_text(windows_script('project.js', (HERE.parent/'project.js').read_text()))
     shutil.copyfile(HERE/'editor.py',runtime/'editor.py')
     shutil.copyfile(HERE/'LEEME.txt',app/'LEEME.txt')
     subprocess.run([sys.executable,'-IB',SRC/'sdk/Behaviors/build.py','windows',runtime/'BehaviorLab.exe'],check=True)

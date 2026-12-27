@@ -17,22 +17,22 @@ struct OriginalGraph:View {
     var body:some View {
         VStack(alignment:.leading,spacing:9) {
             HStack {
-                Text("COMPORTAMIENTO ORIGINAL").captionStyle()
+                Text(tr("COMPORTAMIENTO ORIGINAL")).captionStyle()
                 Spacer()
                 if !trail.history.isEmpty {
-                    Button("Inicio"){trail=GraphTrail(root)}
-                    Button("‹ Volver"){trail.back()}.trialTarget("Volver")
+                    Button(tr("Inicio")){trail=GraphTrail(root)}
+                    Button(tr("‹ Volver")){trail.back()}.trialTarget("Volver")
                 }
-                Button(trail.current.technical ? "Grafo simple":"Detalles técnicos") {
+                Button(tr(trail.current.technical ? "Grafo simple":"Detalles técnicos")) {
                     trail.current.technical.toggle()
                 }.trialTarget("Cambiar vista")
             }
             if let row=OriginalRecord.index[key] {
                 header(row)
                 if row.edges.isEmpty {
-                    Text(row.member.isEmpty
+                    Text(tr(row.member.isEmpty
                          ? "El catálogo declara esta identidad sin miembro físico disponible."
-                         : "Sin relaciones decodificadas en este perfil. Falta determinar si existe lógica propia.").foregroundStyle(amber)
+                         : "Sin relaciones decodificadas en este perfil. Falta determinar si existe lógica propia.")).foregroundStyle(amber)
                 } else if !trail.current.technical {
                     simple(row)
                 } else {
@@ -41,7 +41,7 @@ struct OriginalGraph:View {
                     }),prompt:"Buscar evento, condición, estado, acción o GUID")
                     graph(row)
                 }
-            } else {Text("Falta el índice de la plantilla "+key).foregroundStyle(amber)}
+            } else {Text(tr("Falta el índice de la plantilla "+key)).foregroundStyle(amber)}
         }.padding(12).card()
             .onChange(of:root) {_,id in trail=GraphTrail(id)}
             .onChange(of:trail.current,initial:true) {_,location in onNavigate(location)}
@@ -50,19 +50,19 @@ struct OriginalGraph:View {
     func header(_ row:OriginalRecord)->some View {
         VStack(alignment:.leading,spacing:4) {
             if trail.current.technical {
-                Text(row.name+"  ·  "+row.kind).font(.headline)
-                Text(key+(row.member.isEmpty ? "" : "  ·  "+row.member))
+                Text(tr(row.name+"  ·  "+row.kind)).font(.headline)
+                Text(tr(key+(row.member.isEmpty ? "" : "  ·  "+row.member)))
                     .font(.caption.monospaced()).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
-            } else if row.edges.isEmpty {Text(row.name).bold()}
+            } else if row.edges.isEmpty {Text(tr(row.name)).bold()}
             if row.kind=="Plantilla 1" && trail.current.technical {
                 let owners=row.owners
                 if owners.isEmpty {
-                    Text("Malla sin entidad vinculada en el índice. No se le asigna un panel de otra plantilla.").font(.caption).foregroundStyle(dim)
+                    Text(tr("Malla sin entidad vinculada en el índice. No se le asigna un panel de otra plantilla.")).font(.caption).foregroundStyle(dim)
                 } else {
-                    Menu("Ver comportamiento de la entidad · \(owners.count)") {
+                    Menu(tr("Ver comportamiento de la entidad · \(owners.count)")) {
                         ForEach(owners,id:\.self) { id in
                             if let owner=OriginalRecord.index[id] {
-                                Button(owner.name+" · "+String(id.prefix(8))+(owner.panelName==nil ? "":" · ficha")) {trail.follow(id)}
+                                Button(tr(owner.name+" · "+String(id.prefix(8))+(owner.panelName==nil ? "":" · ficha"))) {trail.follow(id)}
                             }
                         }
                     }.fixedSize()
@@ -72,11 +72,11 @@ struct OriginalGraph:View {
                 HStack {
                     ForEach(variants,id:\.self) { id in
                         let label=OriginalRecord.index[id]?.variant ?? ""
-                        Button(label.isEmpty ? "Plantilla base":label) {trail.follow(id)}.disabled(id==key).trialTarget("Variante "+id)
+                        Button(tr(label.isEmpty ? "Plantilla base":label)) {trail.follow(id)}.disabled(id==key).trialTarget("Variante "+id)
                     }
                 }
             } else if !row.variant.isEmpty {
-                Text(row.variant).foregroundStyle(ice)
+                Text(tr(row.variant)).foregroundStyle(ice)
             }
         }
     }
@@ -87,12 +87,12 @@ struct OriginalGraph:View {
         if let first=guide.branches.first {
             let active=guide.branches.first{$0.rawValue==trail.current.branch} ?? first
             let entries=guide.nodes[active] ?? []
-            Text(row.kind=="Plantilla 1" ? "Esta malla aporta el aspecto. Sigue la entidad que la usa para ver su función.":
-                 "Elige una rama para seguir sus conexiones. Las ramas no indican orden de ejecución.")
+            Text(tr(row.kind=="Plantilla 1" ? "Esta malla aporta el aspecto. Sigue la entidad que la usa para ver su función.":
+                 "Elige una rama para seguir sus conexiones. Las ramas no indican orden de ejecución."))
                 .font(.caption).foregroundStyle(dim).fixedSize(horizontal:false,vertical:true)
             HStack(spacing:0) {
-                Text(title).font(.headline).multilineTextAlignment(.center).lineLimit(4)
-                    .padding(9).frame(maxWidth:145).background(ice.opacity(0.15),in:RoundedRectangle(cornerRadius:8)).help(row.name)
+                Text(tr(title)).font(.headline).multilineTextAlignment(.center).lineLimit(4)
+                    .padding(9).frame(maxWidth:145).background(ice.opacity(0.15),in:RoundedRectangle(cornerRadius:8)).help(tr(row.name))
                 Rectangle().fill(ice).frame(width:13,height:1)
                 VStack(spacing:0) {
                     ForEach(guide.branches,id:\.self) { branch in
@@ -104,11 +104,11 @@ struct OriginalGraph:View {
                             Button {trail.current.branch=branch.rawValue} label:{
                                 VStack(alignment:.leading,spacing:2) {
                                     HStack {
-                                        Text(branch.rawValue).bold()
+                                        Text(tr(branch.rawValue)).bold()
                                         Spacer(minLength:1)
-                                        if list.count>1 {Text("\(list.count)")}
+                                        if list.count>1 {Text(tr("\(list.count)"))}
                                     }.foregroundStyle(chosen ? ice:.white)
-                                    Text(list.first?.text ?? "").foregroundStyle(dim).lineLimit(1)
+                                    Text(tr(list.first?.text ?? "")).foregroundStyle(dim).lineLimit(1)
                                 }.font(.callout).padding(6).background(chosen ? ice.opacity(0.2):soft,in:RoundedRectangle(cornerRadius:5)).contentShape(Rectangle())
                             }.padding(.vertical,2).trialTarget("Guía "+branch.rawValue)
                             Image(systemName:"arrow.right").foregroundStyle(ice).opacity(chosen ? 1:0).padding(.horizontal,4)
@@ -116,7 +116,7 @@ struct OriginalGraph:View {
                     }
                 }.frame(maxWidth:230)
                 VStack(alignment:.leading,spacing:4) {
-                    Text(active.rawValue).bold().foregroundStyle(active == .clues ? amber:ice)
+                    Text(tr(active.rawValue)).bold().foregroundStyle(active == .clues ? amber:ice)
                     ScrollView {
                         LazyVStack(alignment:.leading,spacing:5) {
                             ForEach(entries.indices,id:\.self) { i in
@@ -124,13 +124,13 @@ struct OriginalGraph:View {
                                 HStack(spacing:5) {
                                     if let target=node.target {
                                         Button {trail.follow(target)} label:{
-                                            HStack {Text(node.text);Spacer(minLength:0);Image(systemName:"chevron.right")}
+                                            HStack {Text(tr(node.text));Spacer(minLength:0);Image(systemName:"chevron.right")}
                                                 .foregroundStyle(ice).contentShape(Rectangle())
                                         }.trialTarget("Destino "+target)
-                                    } else {Text(node.text);Spacer(minLength:0)}
+                                    } else {Text(tr(node.text));Spacer(minLength:0)}
                                     if let edge=node.edge {
                                         Button {trail.follow(key,edge:edge)} label:{Image(systemName:"info.circle")}
-                                            .foregroundStyle(dim).help("Ver la relación original y su evidencia")
+                                            .foregroundStyle(dim).help(tr("Ver la relación original y su evidencia"))
                                     }
                                 }.multilineTextAlignment(.leading).padding(7).background(soft,in:RoundedRectangle(cornerRadius:6))
                             }
@@ -139,8 +139,8 @@ struct OriginalGraph:View {
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(9).background(ink,in:RoundedRectangle(cornerRadius:8))
             }.buttonStyle(.plain).frame(height:max(160,CGFloat(guide.branches.count)*48))
         } else {
-            Text(title).bold()
-            Text("Solo hay datos técnicos. No se ha identificado una función que se pueda replicar.").foregroundStyle(dim)
+            Text(tr(title)).bold()
+            Text(tr("Solo hay datos técnicos. No se ha identificado una función que se pueda replicar.")).foregroundStyle(dim)
         }
     }
 
@@ -149,11 +149,11 @@ struct OriginalGraph:View {
         let category=trail.current.category
         return VStack(alignment:.leading,spacing:6) {
             HStack {
-                Text("Flujo de relaciones · \(flow.visible.count) de \(row.edges.count)").bold()
+                Text(tr("Flujo de relaciones · \(flow.visible.count) de \(row.edges.count)")).bold()
                 Spacer()
-                Text("Ramas independientes · pulsa un nodo para explorar").font(.caption).foregroundStyle(dim)
+                Text(tr("Ramas independientes · pulsa un nodo para explorar")).font(.caption).foregroundStyle(dim)
             }
-            if flow.visible.isEmpty {Text("Sin coincidencias").foregroundStyle(dim)}
+            if flow.visible.isEmpty {Text(tr("Sin coincidencias")).foregroundStyle(dim)}
             else {
                 HStack(alignment:.top,spacing:6) {
                     VStack(spacing:3) {
@@ -197,14 +197,14 @@ struct OriginalGraph:View {
         let active=trail.current.category==name
         return Button {trail.current.category=name;trail.current.selected=nil} label:{
             HStack(spacing:3) {
-                Text(label).lineLimit(2).multilineTextAlignment(.leading)
+                Text(tr(label)).lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength:0)
                 if let count {Text(String(count)).monospacedDigit()}
                 else {Image(systemName:"point.3.connected.trianglepath.dotted")}
             }.font(.callout).padding(6).foregroundStyle(active ? ice:.white)
                 .background(active ? ice.opacity(0.18):soft,in:RoundedRectangle(cornerRadius:5))
                 .contentShape(Rectangle())
-        }.trialTarget("Rama "+name).help(name.isEmpty ? "Mostrar todas las relaciones":name)
+        }.trialTarget("Rama "+name).help(tr(name.isEmpty ? "Mostrar todas las relaciones":name))
     }
 
     func connection(_ row:OriginalRecord,_ i:Int,parent:Int?)->some View {
@@ -216,15 +216,15 @@ struct OriginalGraph:View {
         return Button {trail.current.selected=active ? nil:i} label:{
             VStack(alignment:.leading,spacing:4) {
                 HStack {
-                    Text(edge[0]).bold()
+                    Text(tr(edge[0])).bold()
                     Spacer(minLength:4)
-                    Text(evidence.label)
+                    Text(tr(evidence.label))
                     Image(systemName:active ? "chevron.up":"chevron.down")
                 }.font(.caption).foregroundStyle(color).lineLimit(1)
                 HStack(spacing:5) {
-                    Text(origin).frame(maxWidth:.infinity).padding(5).background(soft,in:RoundedRectangle(cornerRadius:4))
+                    Text(tr(origin)).frame(maxWidth:.infinity).padding(5).background(soft,in:RoundedRectangle(cornerRadius:4))
                     Image(systemName:evidence.uncertain ? "questionmark.diamond":"arrow.right").foregroundStyle(color)
-                    Text(target.isEmpty ? "Sin valor":target).frame(maxWidth:.infinity).padding(5)
+                    Text(tr(target.isEmpty ? "Sin valor":target)).frame(maxWidth:.infinity).padding(5)
                         .background(color.opacity(0.1),in:RoundedRectangle(cornerRadius:4))
                 }.font(.callout).lineLimit(2).multilineTextAlignment(.center)
             }.padding(6).background(active ? ice.opacity(0.16):soft,in:RoundedRectangle(cornerRadius:6))
@@ -236,18 +236,18 @@ struct OriginalGraph:View {
         let edge=row.edges[i]
         let evidence=OriginalRecord.evidence(edge)
         return VStack(alignment:.leading,spacing:7) {
-            Text(edge[1]).font(.callout.bold()).textSelection(.enabled)
-            Text(edge[2]).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
-            Text(evidence.detail).foregroundStyle(dim).font(.caption)
+            Text(tr(edge[1])).font(.callout.bold()).textSelection(.enabled)
+            Text(tr(edge[2])).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
+            Text(tr(evidence.detail)).foregroundStyle(dim).font(.caption)
             ForEach(row.taskNeighbors(i),id:\.self) { j in
-                Button((i>j ? "↑ ":"→ ")+row.edges[j][1]) {trail.follow(key,edge:j)}
+                Button(tr((i>j ? "↑ ":"→ ")+row.edges[j][1])) {trail.follow(key,edge:j)}
                     .foregroundStyle(ice)
             }
             ForEach(OriginalRecord.targets(edge,from:key),id:\.self) { id in
                 Divider()
                 Button { trail.follow(id) } label:{
                     VStack(alignment:.leading,spacing:3) {
-                        Text("→ "+(OriginalRecord.index[id]?.name ?? id)).foregroundStyle(ice)
+                        Text(tr("→ "+(OriginalRecord.index[id]?.name ?? id))).foregroundStyle(ice)
                         Text(id).font(.caption.monospaced()).foregroundStyle(dim)
                     }.multilineTextAlignment(.leading)
                 }
@@ -290,7 +290,7 @@ extension Studio {
     var currentOriginal:OriginalRequest? {
         switch section {
         case .editor:
-            if recipes {return OriginalRequest(id:picked)}
+            if items[picked]?.category == "Recetas" {return OriginalRequest(id:picked)}
             guard let source=engine.buildings[picked] else {return nil}
             let scenario=currentType==nil ? originalScenario:currentType?.scenario
             guard let variant=source.variant(scenario) else {return nil}
@@ -325,24 +325,24 @@ struct OriginalBrowser:View {
         let active=ids.contains(selected) ? selected:((query.isEmpty && kind.isEmpty) ? nil:ids.first)
         VStack {
             HStack {
-                Text((choosing ? "Elegir comportamiento":"Inventario original")+" · \(ids.count)").font(.headline)
-                Picker(choosing ? "Categoría":"Clase",selection:$kind) {
-                    Text("Todas").tag("")
-                    ForEach(choosing ? BuildingCard(s:s).categories:OriginalRecord.kinds,id:\.self){Text($0).tag($0)}
+                Text(tr((choosing ? "Elegir comportamiento":"Inventario original")+" · \(ids.count)")).font(.headline)
+                Picker(tr(choosing ? "Categoría":"Clase"),selection:$kind) {
+                    Text(tr("Todas")).tag("")
+                    ForEach(choosing ? BuildingCard(s:s).categories:OriginalRecord.kinds,id:\.self){Text(tr($0)).tag($0)}
                 }.frame(width:290)
                 Spacer()
                 if !agents.isEmpty {
-                    Button("Limpiar selección · "+String(agents.count)){agents=[]}
+                    Button(tr("Limpiar selección · "+String(agents.count))){agents=[]}
                 }
-                Button(choosing ? "Cancelar":"Cerrar"){dismiss()}.keyboardShortcut(.cancelAction)
+                Button(tr(choosing ? "Cancelar":"Cerrar")){dismiss()}.keyboardShortcut(.cancelAction)
             }
             HStack(alignment:.top) {
                 VStack {
                     if !parts.isEmpty {
-                        Menu("Piezas del modelo · \(parts.count)") {
+                        Menu(tr("Piezas del modelo · \(parts.count)")) {
                             ForEach(parts,id:\.self) {id in
                                 if let part=OriginalRecord.index[id] {
-                                    Button(part.name+" · "+part.member) {agents=[];kind="";query="";selected=id}
+                                    Button(tr(part.name+" · "+part.member)) {agents=[];kind="";query="";selected=id}
                                 }
                             }
                         }
@@ -356,15 +356,15 @@ struct OriginalBrowser:View {
                                 VStack(alignment:.leading,spacing:2) {
                                     Entry(title:row.name+(row.variant.isEmpty ? "" : " · "+row.variant),icon:"point.3.connected.trianglepath.dotted",active:active==id){agents=[];selected=id}
                                     if CitizenSelection.admits(id) {
-                                        Toggle("Selección múltiple",isOn:Binding(
+                                        Toggle(tr("Selección múltiple"),isOn:Binding(
                                             get:{agents.contains(id)},set:{active in
                                                 if active {agents.insert(id);selected=id} else {agents.remove(id)}
                                             })).toggleStyle(.checkbox).font(.caption)
                                     }
                                     if choosing {
-                                        Text(s.items[row.base.isEmpty ? id:row.base]?.category ?? "").font(.caption).foregroundStyle(dim)
+                                        Text(tr(s.items[row.base.isEmpty ? id:row.base]?.category ?? "")).font(.caption).foregroundStyle(dim)
                                     } else {
-                                        Text(row.kind).font(.caption).foregroundStyle(dim).help(id)
+                                        Text(tr(row.kind)).font(.caption).foregroundStyle(dim).help(id)
                                     }
                                 }.id(id)
                             }
@@ -379,8 +379,8 @@ struct OriginalBrowser:View {
                 } else if let key=active {
                     OriginalDetail(s:s,root:key,recipient:recipient).id(key)
                 } else {
-                    ContentUnavailableView(ids.isEmpty ? "Sin coincidencias":"Selecciona un original",systemImage:"point.3.connected.trianglepath.dotted",
-                        description:Text(ids.isEmpty ? "Cambia el filtro o la búsqueda.":choosing ? "Elige un edificio para ver cómo funciona. Solo se aplicará cuando lo confirmes.":"No hay una plantilla vinculada a la selección actual. Busca por clase, nombre, miembro o GUID."))
+                    ContentUnavailableView(tr(ids.isEmpty ? "Sin coincidencias":"Selecciona un original"),systemImage:"point.3.connected.trianglepath.dotted",
+                        description:Text(tr(ids.isEmpty ? "Cambia el filtro o la búsqueda.":choosing ? "Elige un edificio para ver cómo funciona. Solo se aplicará cuando lo confirmes.":"No hay una plantilla vinculada a la selección actual. Busca por clase, nombre, miembro o GUID.")))
                 }
             }
         }.padding().frame(width:980,height:590).background(ink)
@@ -404,16 +404,16 @@ struct OriginalDetail:View {
             if let source=s.engine.buildings[lookup],let variant=source.variant(sc),OriginalRecord.identity(lookup,variant.scenario)==key {
                 HStack {
                     VStack(alignment:.leading,spacing:3) {
-                        Text(recipient.title(s)+" ← "+(s.items[lookup]?.name ?? source.entry)+" · "+variant.label).bold()
-                        Text(recipient.notice(s)).font(.caption).foregroundStyle(dim).fixedSize(horizontal:false,vertical:true)
+                        Text(tr(recipient.title(s)+" ← "+(s.items[lookup]?.name ?? source.entry)+" · "+variant.label)).bold()
+                        Text(tr(recipient.notice(s))).font(.caption).foregroundStyle(dim).fixedSize(horizontal:false,vertical:true)
                     }
                     Spacer()
-                    Button("Aplicar comportamiento") {
+                    Button(tr("Aplicar comportamiento")) {
                         if s.applyBehavior(key,to:recipient) {dismiss()}
                     }.disabled(!s.canApplyBehavior(key,to:recipient)).trialTarget("Aplicar comportamiento")
                 }
             } else {
-                Text("Esta conexión es de consulta. Vuelve al edificio para aplicar su comportamiento.").foregroundStyle(amber)
+                Text(tr("Esta conexión es de consulta. Vuelve al edificio para aplicar su comportamiento.")).foregroundStyle(amber)
             }
         }
         ScrollView {

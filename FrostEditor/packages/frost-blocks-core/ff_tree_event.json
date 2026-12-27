@@ -1,0 +1,22 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_tree_event",
+  "operation": "tree_event",
+  "category": "Historias",
+  "messageEs": "Evento %1 %2",
+  "inputs": [
+    {
+      "name": "EVENT",
+      "type": "Choice",
+      "default": "b09effaf93fa399d224380443422279e"
+    },
+    {
+      "name": "STATE",
+      "type": "Choice",
+      "default": "off"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

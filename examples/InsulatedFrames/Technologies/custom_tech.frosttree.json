@@ -1,0 +1,61 @@
+{
+  "schema": "FrostTrees/1",
+  "changes": [
+    {
+      "type": "tab",
+      "copy": "3be2ab21909e45aee64283f2019439d3",
+      "id": "b7e6eb9b89ee56f63d3e867780118ca1",
+      "set": {
+        "name": "Tier1CustomTab",
+        "label": {
+          "$text": "Tier 1 Tech"
+        }
+      }
+    },
+    {
+      "type": "modifier",
+      "copy": "7fcb81a95f15c1867c4d92ecfcbf0d5f",
+      "id": "9a79a64ae204b052fbfce95ff1c94050",
+      "set": {
+        "name": "Tier1BuildSpeed",
+        "construction_time": 0.85
+      }
+    },
+    {
+      "type": "tech",
+      "copy": "7159e69c056a85879c42ae9ebf1656e9",
+      "id": "a07f056fe0f9aca2fc9705edf5d74010",
+      "set": {
+        "name": "Tier1InsulatedFrames",
+        "tab": "b7e6eb9b89ee56f63d3e867780118ca1",
+        "hours": 4.0,
+        "cost": [
+          [
+            "Wood",
+            15
+          ]
+        ],
+        "global_ids": [
+          "9a79a64ae204b052fbfce95ff1c94050"
+        ],
+        "texts": [
+          {
+            "$text": "Insulated Frames"
+          },
+          {
+            "$text": "Reduces construction time across the city."
+          },
+          {
+            "$text": "Prototype framing techniques."
+          }
+        ]
+      },
+      "campaigns": {
+        "eab266e3fb82e2b1334c7cc1e953e30f": {
+          "available": true,
+          "starting": false
+        }
+      }
+    }
+  ]
+}

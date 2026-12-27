@@ -1,0 +1,23 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_tree_body",
+  "operation": "tree_body",
+  "category": "Historias",
+  "messageEs": "Texto de %1 %2",
+  "inputs": [
+    {
+      "name": "DILEMMA",
+      "type": "Choice",
+      "default": "328717b0dcdc2ea629410fdf551d0021"
+    },
+    {
+      "name": "VALUE",
+      "type": "Text",
+      "default": "Hay que tomar una decisión.",
+      "shadowBlock": "ff_text"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

@@ -133,9 +133,9 @@ import WebKit
             try exerciseZoom("VisorImportado")
         }
         studio.changeBase(ObjectRole.house)
-        studio.recipes=true
+        studio.selectItem("238787e45f7b239f3c406cebb73f45b4")
         try snapshot("Recetas")
-        precondition(studio.currentType==nil && studio.items[studio.picked]?.category=="Recetas")
+        precondition(studio.currentType==nil && studio.items[studio.picked]?.name=="Comedor" && studio.focusedRecipe == "238787e45f7b239f3c406cebb73f45b4")
         studio.selectItem(BuildingType.hub)
         studio.createType()
         try snapshot("Portatil")

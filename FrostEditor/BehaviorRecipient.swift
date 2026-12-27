@@ -46,7 +46,7 @@ extension Studio {
             guard let t=currentType,t.id==id else {return false}
             return t.base != base || (t.scenario ?? "") != row.variant
         case .model(let id):
-            return extra.definitions.count<16 && binaries[id] != nil && extra.assets.contains{$0.id==id && !$0.png}
+            return binaries[id] != nil && extra.assets.contains{$0.id==id && !$0.png}
         }
     }
 

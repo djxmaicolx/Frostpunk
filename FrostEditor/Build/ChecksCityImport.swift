@@ -15,8 +15,10 @@ import SwiftUI
     let dir = URL(fileURLWithPath: CommandLine.arguments[2])
     let engine = try Engine(EditorRuntime.cache)
     let studio = Studio(engine)
-    let workspace = dir.deletingLastPathComponent().deletingLastPathComponent()
-    let recovery = workspace.appendingPathComponent("Frostpunk-Research/Recovery/Invernia-0.30.0")
+    guard let reference = ProcessInfo.processInfo.environment["FROST_IMPORT_FIXTURES"] else {
+      throw Problem("Set FROST_IMPORT_FIXTURES to the local import test directory.")
+    }
+    let recovery = URL(fileURLWithPath: reference)
     let zip = CommandLine.arguments.count > 3 ? URL(fileURLWithPath: CommandLine.arguments[3])
       : recovery.appendingPathComponent("Liquid/paso_del_acorazado.zip")
     let current = try ModWorkspace.open(dir.appendingPathComponent("Acorazado.frostmod"), engine).0

@@ -1,0 +1,16 @@
+{
+  "schema": "FrostGameplay/1",
+  "profile": "932c7dd828096d52088ca0b7ae5397bc396e00bd7a6cee53e94a955f9f7929c6",
+  "mods": {
+    "tier1_building_balance": {
+      "enabled": true,
+      "changes": {
+        "6373a47b5aae7aad2d40767fbe2a88e2.construction.wood": 6,
+        "6373a47b5aae7aad2d40767fbe2a88e2.construction.hours": 1.0,
+        "5fed86e519e68f92f140c0bd1de72a7c.capacity.wood": 450,
+        "b3ddd6b2ab8342a76949f39f8efb0c07.gathering.wood": 10.0,
+        "f1fa8e45faf3f28d87449d8488da1400.production.raw_food": 2
+      }
+    }
+  }
+}

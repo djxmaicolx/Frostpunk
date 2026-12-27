@@ -1,0 +1,24 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_multiply",
+  "operation": "multiply",
+  "category": "Operadores",
+  "tier": "advanced",
+  "verificationStatus": "offline_verified",
+  "messageEs": "%1 × %2",
+  "target": "FrostGameplay/1",
+  "inputs": [
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 2
+    },
+    {
+      "type": "Number",
+      "name": "RIGHT",
+      "shadowBlock": "ff_number",
+      "default": 3
+    }
+  ]
+}

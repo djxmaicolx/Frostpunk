@@ -1,0 +1,17 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_type_research",
+  "operation": "type_research",
+  "category": "Mi edificio",
+  "messageEs": "Requiere %1",
+  "inputs": [
+    {
+      "name": "TECH",
+      "type": "Choice",
+      "default": "b2a6e82ee3c091bde745fdafe81388a6"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

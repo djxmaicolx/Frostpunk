@@ -1,0 +1,18 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_notify",
+  "operation": "notify",
+  "category": "Acciones",
+  "tier": "basic",
+  "verificationStatus": "offline_verified",
+  "messageEs": "Avisar %1",
+  "target": "BehaviorLab",
+  "inputs": [
+    {
+      "type": "Text",
+      "name": "VALUE",
+      "shadowBlock": "ff_text",
+      "default": "Turno completado"
+    }
+  ]
+}

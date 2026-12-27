@@ -27,12 +27,12 @@ extension BuildingProfile {
         guard let doc = try JSONSerialization.jsonObject(with:Data(raw.utf8)) as? [String:Any],
               let first = doc["template"] as? String,
               let rest = (doc["templates"] ?? [String]()) as? [String] else {
-            throw Problem("Revisa los destinos en Edificios y recetas → Lógica del mod → Componente.")
+            throw Problem("Revisa los destinos en Edificios → Lógica del mod → Componente.")
         }
         let live = destinations(scene,objects)
         for key in [first]+rest where key != "$city" && live[key] == nil && !types.contains(where:{$0.id==key}) {
             guard let item = catalog.objects[key], item.category != "Recetas" else {
-                throw Problem("Destino huérfano · \(key). Reasígnalo o retíralo en Edificios y recetas → Lógica del mod → Componente.")
+                throw Problem("Destino huérfano · \(key). Reasígnalo o retíralo en Edificios → Lógica del mod → Componente.")
             }
         }
     }
@@ -99,18 +99,18 @@ struct BehaviorPane: View {
                 Text(s.extra.name.isEmpty ? s.active : s.extra.name).bold().lineLimit(1)
                 if s.dirty { Circle().fill(amber).frame(width:7,height:7) }
                 Button { s.undo() } label: { Image(systemName:"arrow.uturn.backward") }
-                    .disabled(s.behaviorHistory.past.isEmpty).help("Deshacer")
+                    .disabled(s.behaviorHistory.past.isEmpty).help(tr("Deshacer"))
                 Button { s.undo(true) } label: { Image(systemName:"arrow.uturn.forward") }
-                    .disabled(s.behaviorHistory.future.isEmpty).help("Rehacer")
-                Button("‹ " + (s.currentType?.title ?? s.activeObject?.name ?? s.items[s.picked]?.name ?? "Edificio")) { s.editingLogic=false }.lineLimit(1)
+                    .disabled(s.behaviorHistory.future.isEmpty).help(tr("Rehacer"))
+                Button(tr("‹ " + (s.currentType?.title ?? s.activeObject?.name ?? s.items[s.picked]?.name ?? "Edificio"))) { s.editingLogic=false }.lineLimit(1)
                 Spacer()
-                Button("Abrir proyecto…") { s.openWorkspace() }.keyboardShortcut("o")
-                Button("Guardar proyecto") { s.saveWorkspace() }.keyboardShortcut("s")
-                Button("Validar mod") { s.cook(.check) }
-                Button("Exportar ZIP…") { s.cook(.zip) }.buttonStyle(GameButton(primary:true))
+                Button(tr("Abrir proyecto…")) { s.openWorkspace() }.keyboardShortcut("o")
+                Button(tr("Guardar proyecto")) { s.saveWorkspace() }.keyboardShortcut("s")
+                Button(tr("Validar mod")) { s.cook(.check) }
+                Button(tr("Exportar ZIP…")) { s.cook(.zip) }.buttonStyle(GameButton(primary:true))
             }.buttonStyle(GameButton()).padding(.horizontal,16).frame(height:45).background(GameSurface())
             ProjectStatus(s:s)
-            BehaviorWeb(s:s).id(s.mapSession)
+            BehaviorWeb(s:s).id(s.mapSession).id(EditorLanguage.shared.english)
         }.background(ink)
     }
 }
@@ -230,6 +230,7 @@ struct BehaviorWeb: NSViewRepresentable {
         let bridge = context.coordinator
         for key in Self.channels { config.userContentController.add(bridge,name:key) }
         config.websiteDataStore = .nonPersistent()
+        EditorLanguage.localizePanel(config)
         let view = WKWebView(frame:.zero,configuration:config)
         view.navigationDelegate = bridge
         view.loadFileURL(bridge.folder.appendingPathComponent("index.html"),allowingReadAccessTo:bridge.folder)

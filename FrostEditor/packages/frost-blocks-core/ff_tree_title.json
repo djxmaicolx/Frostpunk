@@ -1,0 +1,23 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_tree_title",
+  "operation": "tree_title",
+  "category": "Historias",
+  "messageEs": "Título de %1 %2",
+  "inputs": [
+    {
+      "name": "DILEMMA",
+      "type": "Choice",
+      "default": "328717b0dcdc2ea629410fdf551d0021"
+    },
+    {
+      "name": "VALUE",
+      "type": "Text",
+      "default": "Alerta en la ciudad",
+      "shadowBlock": "ff_text"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

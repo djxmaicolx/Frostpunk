@@ -121,7 +121,7 @@ struct MenuDesign: Decodable {
                    "SETTINGS","CREDITS","DLC","EXIT"].map { $0 + "_BUTTON" })
     guard raw.utf8.count <= 1_048_576, let p = try? JSONDecoder().decode(Self.self, from: Data(raw.utf8)),
           p.schema == "FrostMenu/1", p.labels?.values.allSatisfy({ $0.utf8.count <= 32768 }) != false, p.pages?.valid != false, (220...1060).contains(p.x), (140...580).contains(p.y),
-          (45...125).contains(p.scale), (0...20).contains(p.gap), (10...20).contains(p.items.count),
+          (45...125).contains(p.scale), (0...20).contains(p.gap), p.items.count >= 10,
           Set(p.items.map(\.id)).count == p.items.count, ids.isSubset(of: p.items.map(\.id)),
           p.items.contains(where: { $0.visible }),
           p.items.allSatisfy({ item in
@@ -173,6 +173,8 @@ struct BuildingType: Codable, Equatable, Identifiable {
   }
 }
 struct Extras: Codable, Equatable {
+  var mapOrigin: MapOrigin?
+  var systems: [String:Double]?
   var types: [BuildingType]?
   var definitions:[BuildingType] { types ?? [] }
   var typeAssets:Set<String> { Set(definitions.map(\.asset).filter{!$0.isEmpty}) }
@@ -187,6 +189,13 @@ struct Extras: Codable, Equatable {
   var exportMenu: Bool?
   var includesMenu: Bool { exportMenu == true && menu != nil }
   var behaviors: String?
+  var campaign: CampaignDraft?
+  var blocks: BlockDraft?
+  var typeBlocks: [String:BlockDraft]?
+  var pendingBlocks: Int {
+    (blocks?.pending == true ? 1 : 0) + (typeBlocks?.values.filter(\.pending).count ?? 0)
+  }
+  var blockPrograms: [String:String]?
   var requiresDevelopmentProfile: Bool {
     typeLogic?.isEmpty == false || definitions.contains { $0.costs["hours"] == 0 }
   }
@@ -202,7 +211,7 @@ struct Extras: Codable, Equatable {
   var brushes = [BrushStroke]()
   var exportTerrain: Bool?
   var independent: Bool?
-  var includesTerrain: Bool { exportTerrain == true && brushes.contains { !$0.mask } }
+  var includesTerrain: Bool { exportTerrain == true && (mapOrigin?.terrain == true || brushes.contains { !$0.mask }) }
   var climate = Climate()
   var textures = [String: String]()
   var assets = [LocalAsset]()
@@ -219,7 +228,7 @@ struct Extras: Codable, Equatable {
     if menu != nil && !includesMenu { list.append("menú y subpantallas") }
     if includesMenu && menu?.contains("\"pages\"") == true { list.append("ajustes, portadas y fichas adicionales") }
     if land != nil { list.append("Tierrahelada") }
-    if customGround == nil && !includesTerrain && brushes.contains(where: { !$0.mask }) { list.append("terreno") }
+    if customGround == nil && !includesTerrain && (mapOrigin?.terrain == true || brushes.contains(where: { !$0.mask })) { list.append("terreno") }
     if brushes.contains(where: { $0.mask }) { list.append("máscaras de colocación") }
     if !textures.isEmpty { list.append("PNG de materiales") }
     if climate != Climate() || !aligned.isEmpty { list.append("ambiente y orientación") }
@@ -230,6 +239,18 @@ struct Extras: Codable, Equatable {
     return list
   }
   func validate(_ city: City, _ binaries: [String: Data], strict: Bool) throws {
+    try SystemRecipe.validate(systems)
+    if let origin = mapOrigin {
+      guard customGround == nil, !origin.id.isEmpty, origin.name.count <= 96,
+            origin.terrain == (binaries[MapOrigin.key] != nil),
+            origin.layers.allSatisfy({ (0...4096).contains($0) }),
+            origin.endless == nil || (origin.terrain && city.id == Valley.base)
+      else { throw Problem("Metadatos incompatibles de FrostMapEditor.") }
+      if let raw=binaries[MapOrigin.key] {
+        guard raw.count <= TerrainPatch.limit, raw.count > 78, raw.starts(with:Data(("FTER01"+city.id+city.sha).utf8))
+        else { throw Problem("El relieve importado no corresponde al mapa.") }
+      }
+    }
     for (id,raw) in typeLogic ?? [:] {
       guard id.count==32, raw.utf8.count<=1_048_576,
             try JSONSerialization.jsonObject(with:Data(raw.utf8)) is [String:Any]
@@ -243,16 +264,14 @@ struct Extras: Codable, Equatable {
     if let menu { try MenuDesign.validate(menu) }
     if let land { try LandDesign.validate(land) }
     if let trees {
-      guard trees.utf8.count <= 1_048_576, (1...4096).contains(treeCount) else {
+      guard trees.utf8.count <= 1_048_576, treeCount > 0 else {
         throw Problem("El proyecto de árboles es incompatible o demasiado grande.")
       }
     }
-    guard name.count <= 96, author.count <= 128, rows.count <= 2048, brushes.count <= 4096,
-      brushes.reduce(0, { $0 + $1.path.count }) <= 50000,
+    guard name.count <= 96, author.count <= 128,
       (0...360).contains(climate.sun),
       [climate.fog, climate.smoke, climate.snow].allSatisfy({ (0...1).contains($0) })
     else { throw Problem("El proyecto supera los límites de edición.") }
-    guard brushes.filter({ $0.field != nil }).count <= 32 else { throw Problem("Máximo de 32 mapas de alturas.") }
     for b in brushes {
       if let field = b.field {
         guard field.samples.count == 65536, (50...500).contains(field.span),
@@ -280,7 +299,7 @@ struct Extras: Codable, Equatable {
     }
     let ids = rows.map(\.id) + assets.map(\.id) + instances.map(\.id)
     guard Set(ids).count == ids.count, ids.allSatisfy({ UUID(uuidString: $0) != nil }),
-      assets.count <= 128, instances.count <= 500, Set(assets.map(\.id)).union(customGround?.keys ?? []) == Set(binaries.keys),
+      Set(assets.map(\.id)).union(customGround?.keys ?? []).union(mapOrigin?.terrain == true ? [MapOrigin.key] : []) == Set(binaries.keys),
       binaries.values.reduce(0, { $0 + $1.count }) <= 134_217_728
     else { throw Problem("Identificador duplicado o archivos de activos incompatibles.") }
     for (slot, id) in textures {
@@ -359,11 +378,24 @@ struct ModWorkspace {
     } else if map.schema != "FrostMap/1" {
       throw Problem("Formato de mapa incorrecto.")
     }
+    if strict || extras.customGround != nil || extras.mapOrigin?.blank == true {try map.checkSites()}
+    if let c=extras.campaign {
+      guard c.owner==active, c.scene==city.id, CampaignBase.scenes.contains(c.scene),
+            c.site==(active==SiteKit.id),!c.site || c.scene=="0d8ed6c5",
+            project.mods.count==1,extras.customGround==nil,extras.independent != true,
+            (0...100).contains(c.upkeep),c.chapters.count<=100,
+            Set(c.chapters.map(\.id)).count==c.chapters.count else {throw Problem("Identidad o estructura de campaña incompatible.")}
+      for e in c.chapters {
+        guard (1...999).contains(e.day),(0...23).contains(e.hour),(0...59).contains(e.minute),
+              (1...2).contains(e.requiredAnswer),(-9999...9999).contains(e.delta) else {throw Problem("Revisa las fechas de los eventos.")}
+      }
+      if c.world != WorldEdits() { try c.world.validate() }
+    }
     try extras.validate(city, binaries, strict: strict)
     let types = extras.definitions
-    guard types.count <= 16, Set(types.map(\.id)).count == types.count,
+    guard Set(types.map(\.id)).count == types.count,
           extras.typeAssets.isSubset(of:extras.assets.filter{!$0.png}.map(\.id)) else {
-      throw Problem("Revisa los modelos e identificadores de los tipos adicionales (máximo 16).")
+      throw Problem("Revisa los modelos e identificadores de los tipos adicionales.")
     }
     for type in types {
       guard type.id.range(of:"^[0-9a-f]{32}$",options:.regularExpression) != nil,
@@ -432,6 +464,7 @@ struct ModWorkspace {
     var files = [
       "Overrides/Project.json": try encode(project), "Overrides/Editor.json": try encode(extras),
     ]
+    files["Overrides/Scene.frostterrain"] = binaries[MapOrigin.key]
     for key in extras.customGround?.keys ?? [] { files["Overrides/"+key+".bin"] = binaries[key] }
     if map.hasContent { files["Overrides/Scene" + map.suffix] = try encode(map) }
     for a in extras.assets {
@@ -464,8 +497,8 @@ struct ModWorkspace {
         }
         let attrs = try fm.attributesOfItem(atPath: url.path)
         guard attrs[.type] as? FileAttributeType == .typeRegular, let n = attrs[.size] as? Int,
-          n <= (key == "Overrides/height.bin" ? 33554432 :
-              key.hasSuffix(".mesh") ? AssetCodec.cityMeshLimit : 16_777_216), files.count < 140, total + n <= 150_000_000
+          n <= (key == "Overrides/Scene.frostterrain" ? TerrainPatch.limit : key == "Overrides/height.bin" ? 33554432 :
+              key.hasSuffix(".mesh") ? AssetCodec.cityMeshLimit : 16_777_216), total + n <= 150_000_000
         else { throw Problem("Entrada no admitida en el proyecto · " + key) }
         total += n
         if url.lastPathComponent == ".DS_Store" { continue }
@@ -503,6 +536,7 @@ struct ModWorkspace {
     for suffix in [".frostdesign.json", ".frostmap.json"] {
       if let data = files["Overrides/Scene" + suffix] { scene = try engine.loadMap(data) }
     }
+    assets[MapOrigin.key] = files["Overrides/Scene.frostterrain"]
     for key in x.customGround?.keys ?? [] { assets[key] = files["Overrides/"+key+".bin"] }
     for a in x.assets {
       assets[a.id] = files["Overrides/Assets/" + a.id + (a.png ? ".png" : ".mesh")]

@@ -13,9 +13,15 @@ enum EditorRuntime {
     static var app = URL(fileURLWithPath: ProcessInfo.processInfo.environment["FROSTPUNK_APP"] ?? "/")
     static var cache = URL(fileURLWithPath: ProcessInfo.processInfo.environment["FROSTEDITOR_RESOURCES"] ?? "/")
     static let code = Bundle.main.bundleURL.pathExtension=="app" ? Bundle.main.resourceURL! : ProcessInfo.processInfo.environment["FROSTEDITOR_CODE"].map { URL(fileURLWithPath: $0) } ?? Bundle.main.resourceURL!
+    static var temporary:URL {
+        if let path=ProcessInfo.processInfo.environment["TMPDIR"],path.hasPrefix("/") {
+            return URL(fileURLWithPath:path,isDirectory:true).standardizedFileURL
+        }
+        return FileManager.default.temporaryDirectory
+    }
     static var environment: [String:String] {
         var env = ["PATH":"/usr/bin:/bin:/usr/sbin:/sbin","HOME":NSHomeDirectory(),"LANG":"en_US.UTF-8",
-                   "TMPDIR":NSTemporaryDirectory(),"FROSTPUNK_APP":app.path,"FROSTEDITOR_RESOURCES":cache.path,
+                   "TMPDIR":temporary.path,"FROSTPUNK_APP":app.path,"FROSTEDITOR_RESOURCES":cache.path,
                    "FROST_INDEX":cache.appendingPathComponent("Index.sqlite").path]
         for key in ["FROST_FFMPEG","FROST_BLENDER","FROST_LUAJIT"] {
             env[key] = UserDefaults.standard.string(forKey:key) ?? ProcessInfo.processInfo.environment[key]
@@ -44,7 +50,8 @@ func readSmall(_ url:URL) throws -> Data {
 let groups = ["construction":"Construcción","consumption":"Consumo","production":"Producción","capacity":"Almacenamiento","gathering":"Recolección","upkeep":"Mantenimiento"]
 let resources = ["hours":"Tiempo (horas)","wood":"Madera","coal":"Carbón","steel":"Acero","steam_cores":"Núcleos de vapor","raw_food":"Alimentos crudos","food_rations":"Raciones de comida","augmentation_parts":"Prótesis","steel_plates":"Placas de acero","wooden_materials":"Perfiles estructurales","steam_tools":"Intercambiadores de vapor"]
 func number(_ x:Double)->String {
-    String(Float(x)).replacingOccurrences(of:"\\.0$",with:"",options:.regularExpression).replacingOccurrences(of:".",with:",")
+    if x.rounded()==x && abs(x)<=Double(Int32.max) { return String(Int(x)) }
+    return String(Float(x)).replacingOccurrences(of:"\\.0$",with:"",options:.regularExpression).replacingOccurrences(of:".",with:",")
 }
 func decimal(_ s:String)throws -> Double {
     let text = s.trimmingCharacters(in:.whitespaces).replacingOccurrences(of:",",with:".")
@@ -58,9 +65,9 @@ struct Field:Decodable {
     func key(_ id:String)->String { [id,group,resource].joined(separator:".") }
     func parse(_ s:String)throws -> Double {
         let x = try decimal(s)
-        guard x >= Double(Float.leastNormalMagnitude), x <= 16777215 else { throw Problem("Usa un valor positivo de hasta 16.777.215.") }
+        guard x >= Double(Float.leastNormalMagnitude), x <= (type == "int32" ? Double(Int32.max) : Double(Float.greatestFiniteMagnitude)) else { throw Problem("Usa un valor positivo representable por el campo.") }
         guard type != "int32" || x == x.rounded() else { throw Problem("Este campo requiere un número entero.") }
-        return Double(Float(x))
+        return type == "int32" ? x : Double(Float(x))
     }
 }
 struct Item:Decodable {
@@ -111,6 +118,16 @@ struct Marker:Decodable,Identifiable {
     let pos:[Double]
     let mask:UInt32?
     let local:Bool?
+    // Use the template path as the site ID even when two sites occupy the same point.
+    struct Site:Decodable {
+        let source:String
+        let number,total:Int
+        let height:Double
+    }
+    var site:Site? = nil
+    var owner:String { site?.source ?? id }
+    var shared:Bool { (site?.total ?? 0)>1 }
+    var siteLabel:String { site.map { shared ? " · \($0.number)/\($0.total)" : "" } ?? "" }
 }
 
 struct Landmark:Decodable,Identifiable {let id,name:String;let pos:[Double]}
@@ -123,11 +140,35 @@ struct City:Decodable,Identifiable {
     let rings:[[[Double]]]
     let points:[Marker]
     let variants:[String]?
+    var sites:[String:[Marker]]?
+    // Use the composed TrialAreas positions to avoid drawing deposits at the rock pivot.
+    struct Area:Decodable {
+        let id,source:String
+        let pos:[Double]
+        let height:Double
+        let mask:UInt32
+    }
+    mutating func indexSites(_ areas:[Area]) throws {
+        let bySource=Dictionary(grouping:areas,by:\.source)
+        var index=[String:[Marker]]()
+        var ids=Set<String>()
+        for root in points where ["Veta de carbón","Mineral de hierro","Madera subterránea"].contains(root.kind) {
+            guard let group=bySource[root.id],!group.isEmpty else {throw Problem("Falta una parcela de extracción en "+id)}
+            index[root.id]=try group.enumerated().map { n,a in
+                guard a.mask==root.mask, a.id.hasPrefix(root.id+"/"),ids.insert(a.id).inserted,
+                      validPosition(a.pos),a.height.isFinite else {throw Problem("Parcela de extracción incompatible en "+id)}
+                return Marker(id:a.id,kind:root.kind,pos:a.pos,mask:a.mask,local:root.local,
+                    site:.init(source:root.id,number:n+1,total:group.count,height:a.height))
+            }
+        }
+        sites=index
+    }
     func activePoints(_ variant:String)->[Marker] {
         guard let index=variants?.firstIndex(of:variant) else {return points}
         return points.filter{ ($0.mask ?? UInt32.max) & (1 << index) != 0 }
     }
     func checkFramework(_ map:MapFile)throws {
+        try map.checkSites()
         if points.contains(where:{$0.local == true && map.moves[$0.id] != nil}) {
             throw Problem("Este diseño mueve recursos que FrostFramework 0.5 aún no reconoce. Guarda el proyecto local. Para exportar, restaura los traslados marcados como locales.")
         }
@@ -140,7 +181,46 @@ struct MapFile:Codable,Equatable {
     let scene,sha:String
     var moves:[String:Move] = [:]
     var design:MapDesign?
+    var relocationCount:Int { moves.count + (design?.sitePositions?.count ?? 0) }
+    func checkSites()throws {
+        guard design?.sitePositions==nil else {
+            throw Problem("FrostMaps desplaza el yacimiento completo. Restaura las parcelas individuales de Cambios o usa «Mover ambas» para exportar.")
+        }
+    }
+    func attachedPosition(_ site:Marker)->[Double] {
+        guard let change=moves[site.owner] else {return site.pos}
+        return (0...1).map { site.pos[$0]+(change.after[$0]-change.before[$0]) }
+    }
+    func position(_ marker:Marker)->[Double] {
+        if marker.site==nil {return moves[marker.id]?.after ?? marker.pos}
+        return design?.sitePositions?[marker.id] ?? attachedPosition(marker)
+    }
+    mutating func moveSite(_ marker:Marker,to target:[Double],in city:City,together:Bool) throws {
+        guard validPosition(target),let site=marker.site,
+              let root=city.points.first(where:{$0.id==site.source}),
+              let siblings=city.sites?[root.id],siblings.contains(where:{$0.id==marker.id}) else {
+            throw Problem("La parcela o las coordenadas no corresponden al mapa.")
+        }
+        var d=layout, positions=d.sitePositions ?? [:]
+        if together || !marker.shared {
+            let destination=(0...1).map { root.pos[$0]+(target[$0]-marker.pos[$0]) }
+            try move(root,to:destination)
+            for other in siblings { positions[other.id]=nil }
+        } else {
+            positions[marker.id]=target==attachedPosition(marker) ? nil : target
+        }
+        if positions.isEmpty {
+            if d.sitePositions != nil {
+                d.sitePositions=nil
+                if d==MapDesign() { design=nil;schema="FrostMap/1" } else { setDesign(d) }
+            }
+        } else {
+            d.sitePositions=positions
+            setDesign(d)
+        }
+    }
     mutating func move(_ marker:Marker,to target:[Double]) throws {
+        guard marker.site==nil else {throw Problem("Elige la raíz del yacimiento para mover su geometría.")}
         guard target.count == 2, target.allSatisfy({$0.isFinite && abs($0)<=10000}) else { throw Problem("La posición está fuera de los límites del archivo.") }
         let dest = target.map{Double(Float($0))}
         moves[marker.id] = marker.pos == dest ? nil : Move(before:marker.pos,after:dest)
@@ -170,6 +250,8 @@ final class Engine {
     let buildingBounds:[String:[Double]]
     let maps:[City]
     let construction:Construction
+    // Filter by the role assigned on insertion. Preserve the export rules for older objects without roles.
+    let frostMapsAssets:Set<String>
     let exportableAssets:Set<String>
     let assets:[String:MapAsset],footprints:[String:[Double]],technologies:[String:String]
     let js = JSContext()!
@@ -182,10 +264,13 @@ final class Engine {
         } else {displayVersion="v1.6.1"}
         let data = try Data(contentsOf:folder.appendingPathComponent("Catalog.json"))
         catalog = try JSONDecoder().decode(Catalog.self,from:data)
-        maps = try JSONDecoder().decode([City].self,from:Data(contentsOf:folder.appendingPathComponent("Maps.json")))
         func read<T:Decodable>(_ name:String)throws->T {
             try JSONDecoder().decode(T.self,from:Data(contentsOf:folder.appendingPathComponent(name+".json")))
         }
+        var cities:[City]=try read("Maps")
+        let areas:[String:[City.Area]]=try read("TrialAreas")
+        for i in cities.indices {try cities[i].indexSites(areas[cities[i].id] ?? [])}
+        maps=cities
         let cards:[String:BuildingSource] = try read("BuildingCards")
         let visible=catalog.objects.filter{$0.value.visible && $0.value.category != "Recetas"}
         guard Set(cards.keys)==Set(visible.keys), cards.values.allSatisfy({
@@ -240,13 +325,18 @@ final class Engine {
                 let key=source.models[0].key
                 library[key]=MapAsset(id:key,name:visible[id]!.name,group:"Construcciones",icon:"building.2",kind:"city",parts:source.models,source:source.template,external:true)
             }
+            let profileCatalog=catalog
+            let mapped=library.values.filter{$0.mapRole != nil}
+            guard mapped.allSatisfy({ !$0.parts.isEmpty && $0.mapLimit == nil && !supported.contains($0.id)
+                && $0.mapRole?.valid(profileCatalog)==true }) else {throw Problem("Perfil de objetos de FrostMaps incompatible.")}
+            frostMapsAssets=supported.union([Landship.id]).union(mapped.map(\.id))
             assets=library
             var bounds:[String:[Double]]=try read("Footprints")
             bounds[Landship.id]=Landship.bounds
             footprints=bounds
         } else {
             // El banco de exportación de r4.27 solo genera los datos del plano.
-            exportableAssets=[];assets=[:];footprints=[:]
+            frostMapsAssets=[];exportableAssets=[];assets=[:];footprints=[:]
         }
         // JavaScriptCore ejecuta solo el validador local. Los proyectos entran como texto.
         js.evaluateScript("class TextEncoder { encode(s){return {length:unescape(encodeURIComponent(s)).length}} }")
@@ -307,13 +397,17 @@ final class Engine {
     }
     // La escena y los árboles pertenecen al mod principal. Cada ID conserva su contrato.
     func bundleFiles(_ p:Project, primary:String?=nil, title:String="", author:String="",
-                     additions:[String:Data]=[:], notes:Bool=false)throws->[String:Data] {
+                     additions:[String:Data]=[:], programs:[String:String]=[:], notes:Bool=false)throws->[String:Data] {
         let validated=try load(encode(p))
         var output=[String:Data]()
         func json(_ data:[String:Any])throws->Data {try JSONSerialization.data(withJSONObject:data,options:[.prettyPrinted,.sortedKeys,.withoutEscapingSlashes])}
         for id in validated.mods.keys.sorted() {
             let mod=validated.mods[id]!
             var files=id==primary ? additions : [:]
+            if let program=programs[id] {
+                guard files["Behaviors/main.json"] == nil else {throw Problem("Lógica duplicada en "+id)}
+                files["Behaviors/main.json"]=Data(program.utf8)
+            }
             if !mod.changes.isEmpty {
                 let entry:[String:Any]=["enabled":true,"changes":mod.changes.mapValues{$0.after}]
                 let plan=try json(["schema":"FrostGameplay/1","profile":validated.profile,"mods":[id:entry]])
@@ -326,7 +420,7 @@ final class Engine {
             let hashes=files.mapValues{SHA256.hash(data:$0).map{String(format:"%02x",$0)}.joined()}
             var spec:[String:Any]=["id":id,"name":id==primary && !title.isEmpty ? title : id,
                 "author":id==primary ? author : "","version":mod.version,"type":"bundle",
-                "gameVersion":validated.gameVersion,"framework":files["Behaviors/main.json"] == nil && files["Buildings/Types.json"] == nil ? ">=0.5" : ">=0.6",
+                "gameVersion":validated.gameVersion,"framework":files["Behaviors/main.json"] == nil && files["Buildings/Types.json"] == nil && !files.keys.contains(where:{$0.hasSuffix(".frostcampaign.json") || $0.hasSuffix(".frostconfig.json")}) ? ">=0.5" : ">=0.6",
                 "dependencies":mod.dependencies.map{["id":$0.id,"version":$0.version]},"content":hashes]
             if let data=files["Buildings/Types.json"] {
                 struct TypeCosts: Decodable { let costs:[String:Double] }
@@ -341,7 +435,7 @@ final class Engine {
                 spec["buildingProfile"]=BuildingProfile.profile(behavior)
             }
             let manifest=try json(spec)
-            guard manifest.count<=16384 else {throw Problem("mod.json supera 16 KiB.")}
+            guard manifest.count<=ProcessInfo.processInfo.physicalMemory/2048 else {throw Problem("Manifiesto demasiado grande.")}
             files["mod.json"]=manifest
             if notes {
                 let note = "FrostFramework 0.5 · macOS y Windows\nCierra el juego y copia la carpeta \(id) en FrostFramework/Mods. Para desactivarla, añade .disabled al nombre de la carpeta.\n"
@@ -382,6 +476,7 @@ struct SceneTest:Decodable {
     let geometry:Geometry?,setup:Setup?
 }
 @discardableResult func checkScene(_ map:MapFile)throws->SceneTest {
+    try map.checkSites()
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:false)
     defer { try? FileManager.default.removeItem(at:dir) }
@@ -417,6 +512,25 @@ struct MapAsset:Decodable,Identifiable {
     let parts:[AssetPart]
     let source:String
     var external:Bool? = nil
+    var mapRole:ObjectRole? = nil
+    var mapHidden:[String]? = nil
+    var mapLimit:String? = nil
+    var mapWarning:String? = nil
+    var restriction:String? {
+        if let mapLimit {return mapLimit}
+        if parts.isEmpty {return "Marcador sin geometría."}
+        if directory=="Supplement" {return "FrostMaps no registra esta malla de Frost162."}
+        return nil
+    }
+    var placementLabel:String {
+        if let mapRole {
+            switch mapRole.kind {
+            case .housing, .building, .resource: return mapRole.kind.rawValue
+            default: return "Malla estática"
+            }
+        }
+        return "Original"
+    }
     var directory:String { id=="e93118a2" || id=="faefc19a" ? "Supplement" : "Models" }
 }
 let initialStock=["Coal":"Carbón","Wood":"Madera","Steel":"Acero","Steam Cores":"Núcleos de vapor","Raw Food":"Alimentos crudos","Food Rations":"Raciones","Steel Plates":"Placas de acero","Wooden Materials":"Perfiles estructurales","Steam Tools":"Intercambiadores de vapor","Augmentation parts":"Prótesis"]
@@ -451,6 +565,8 @@ struct Placed:Codable,Equatable,Identifiable {
     }
 }
 struct MapDesign:Codable,Equatable {
+    // Store only the site that diverges from the shared root.
+    var sitePositions:[String:[Double]]?
     var streets:[StreetPlan]?
     var objects=[Placed]()
     var zones:[[[Double]]]?
@@ -486,15 +602,19 @@ extension MapFile {
 }
 extension Engine {
     func validateDesign(_ d:MapDesign,city:City)throws {
+        if let positions=d.sitePositions {
+            let shared=Set((city.sites ?? [:]).values.flatMap{$0}.filter(\.shared).map(\.id))
+            guard !positions.isEmpty, Set(positions.keys).isSubset(of:shared),
+                  positions.values.allSatisfy(validPosition) else {throw Problem("Posiciones de extracción incompatibles.")}
+        }
         let error=Problem("Diseño incompatible. Revisa los objetos, las zonas y las condiciones de inicio.")
-        guard d.objects.count<=1500,Set(d.objects.map(\.id)).count==d.objects.count else {throw error}
+        guard Set(d.objects.map(\.id)).count==d.objects.count else {throw error}
         if let streets=d.streets {
             let network = city.preset == nil && d.rules?.mode == "Builders" ? "builders":"normal"
             guard city.preset == nil || (d.rules?.mode ?? "campaign") == "campaign",
                   let net=construction.grids[city.id]?.nets[network], d.anchors[net.id]==nil,
-                  (1...256).contains(streets.count), streets.allSatisfy({$0.valid}),
-                  streets.reduce(0,{$0+max(1,$1.outer-$1.inner)})<=2048 else {
-                throw Problem("Revisa las calles. Se requiere el centro original y hasta 256 trazos válidos.")
+                  !streets.isEmpty, streets.allSatisfy({$0.valid}) else {
+                throw Problem("Revisa las calles. Se requiere el centro original y trazos válidos.")
             }
         }
         for o in d.objects {
@@ -505,7 +625,7 @@ extension Engine {
                   (o.footprint.allSatisfy({abs($0)<=10000}) || o.footprint == footprints[o.asset]),o.footprint[0]<o.footprint[2],o.footprint[1]<o.footprint[3] else {throw error}
         }
         if let zones=d.zones {
-            guard (1...128).contains(zones.count),zones.allSatisfy({(3...2048).contains($0.count) && $0.allSatisfy(validPosition)}) else {throw error}
+            guard !zones.isEmpty,zones.allSatisfy({$0.count >= 3 && $0.allSatisfy(validPosition)}) else {throw error}
         }
         guard Set(d.anchors.keys).isSubset(of:city.anchors.map(\.id)),d.anchors.values.allSatisfy(validPosition) else {throw error}
         if let r=d.rules {
@@ -531,7 +651,7 @@ enum Landship {
     static let asset = MapAsset(id:id, name:"Acorazado · Acero", group:"Decoración",
         icon:"ferry.fill", kind:"city", parts:["e6e18f50","5dd5174d"].map {
             AssetPart(key:$0, matrix:[8,0,0,0,8,0,0,0,8,0,0,0])
-        }, source:"Dreadnought · Invernia · Winterhome · Metal")
+        }, source:"Dreadnought · Invernia · Winterhome · 3D")
 }
 
 // La función se asigna a una instancia. El ID de la malla sigue identificando su geometría.

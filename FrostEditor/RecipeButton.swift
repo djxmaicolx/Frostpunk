@@ -47,7 +47,7 @@ struct RecipeButton:View {
         Button(action:action) {Color.clear.frame(width:info.rect[2],height:info.rect[3]).contentShape(Rectangle())}
             .buttonStyle(Appearance(info:info,selected:selected,hovering:hovering))
             .onHover {hovering=$0}
-            .trialTarget(label).accessibilityLabel(label).help(help ?? label)
+            .trialTarget(label).accessibilityLabel(tr(label)).help(tr(help ?? label))
             .offset(x:info.rect[0],y:info.rect[1])
     }
 }
@@ -66,19 +66,19 @@ extension PlayerCard {
             let hold=live?.paused ?? session.workOnHold
             if let live {
                 VStack(spacing:10) {
-                    Text(live.dismantling ? "Desmontaje":"Construcción").bold()
+                    Text(tr(live.dismantling ? "Desmontaje":"Construcción")).bold()
                     ProgressView(value:min(1,max(0,live.progress)))
                     let remaining=live.efficiency>0 ? Int(ceil((1-live.progress)*live.workMinutes/live.efficiency-1e-8)):0
-                    Text(remaining>0 ? String(remaining)+" min al ritmo actual":"En espera").monospacedDigit()
+                    Text(tr(remaining>0 ? String(remaining)+" min al ritmo actual":"En espera")).monospacedDigit()
                 }.frame(width:276).offset(x:22,y:22)
                 VStack(spacing:5) {
                     if !live.dismantling {
-                        Text("Reserva de obra").bold()
-                        Text(live.costs.keys.sorted().map{String(live.costs[$0]!)+" "+(resources[$0] ?? $0)}.joined(separator:" · "))
+                        Text(tr("Reserva de obra")).bold()
+                        Text(tr(live.costs.keys.sorted().map{String(live.costs[$0]!)+" "+(resources[$0] ?? $0)}.joined(separator:" · ")))
                     }
                     if (live.plan.phase ?? 0)>0 && !live.dismantling {
-                        Text("Personal asignado · "+String(live.staff)+" / "+String(live.limit))
-                    } else {Text("Obreros · "+String(live.builders)+"    Ingenieros · "+String(live.specialists))}
+                        Text(tr("Personal asignado · "+String(live.staff)+" / "+String(live.limit)))
+                    } else {Text(tr("Obreros · "+String(live.builders)+"    Ingenieros · "+String(live.specialists)))}
                 }.font(.callout).frame(width:276).offset(x:22,y:166)
             }
             recipeButton("OnCancelButtonClicked","Cancelar obra") {

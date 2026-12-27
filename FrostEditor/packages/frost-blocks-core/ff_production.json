@@ -1,0 +1,29 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_production",
+  "operation": "production",
+  "category": "Economía",
+  "messageEs": "Producir %1 con %2 = %3",
+  "inputs": [
+    {
+      "type": "Building",
+      "name": "BUILDING",
+      "default": "recipe/Canteen_FoodRations_standard"
+    },
+    {
+      "type": "Resource",
+      "name": "RESOURCE",
+      "dependsOn": "BUILDING",
+      "default": "food_rations"
+    },
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 7
+    }
+  ],
+  "target": "FrostGameplay/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

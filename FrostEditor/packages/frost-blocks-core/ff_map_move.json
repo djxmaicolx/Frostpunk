@@ -1,0 +1,28 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_map_move",
+  "operation": "map_move",
+  "category": "Mapa",
+  "messageEs": "Mover %1 %2 = %3 m",
+  "inputs": [
+    {
+      "type": "Choice",
+      "name": "POINT",
+      "default": ""
+    },
+    {
+      "type": "Choice",
+      "name": "AXIS",
+      "default": "x"
+    },
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 45
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

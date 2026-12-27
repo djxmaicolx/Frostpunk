@@ -1,0 +1,22 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_on_change",
+  "operation": "on_change",
+  "category": "Eventos",
+  "tier": "basic",
+  "verificationStatus": "offline_verified",
+  "messageEs": "Al cambiar %1 %2",
+  "target": "BehaviorLab",
+  "inputs": [
+    {
+      "type": "Choice",
+      "name": "RESOURCE",
+      "default": "temperature"
+    },
+    {
+      "type": "Statements",
+      "name": "BODY",
+      "default": ""
+    }
+  ]
+}

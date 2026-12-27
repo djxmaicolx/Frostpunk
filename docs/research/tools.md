@@ -4,11 +4,13 @@
 
 ## Framework and platform scope
 
-FrostFramework 0.6 b12 targets Steam 1.6.1 on macOS and Steam 1.6.2 build 20303936 on Windows x64. Both hosts accept the same compatible single-mod data ZIP directly in `Mods`. The comparison bank ran nine unchanged export packages through both readers and checked composition against the target installation. The tested packages included scenes, building types and behavior data. Each native library uses the ABI of its host.
+On macOS, FrostFramework 0.6 targets Steam 1.6.1. The compatibility field stays at `build=14`. The [SHA-256 checksums](../../downloads/SHA256SUMS) identify the exact public package. The development installation matched its 136 files and permissions. An isolated update changed 22 files and a second pass needed no changes. The [day-one reload](play-tests.md#building-materials-after-a-reload) ran with Frost162 1.0.0. The larger [composition tests](engine.md#combining-mods-on-macos) ran offline.
+
+Windows x64 remains experimental at b12 for Steam 1.6.2 build 20303936. Both b12 readers accepted the same compatible single-mod data ZIP directly in `Mods`. The comparison ran nine unchanged export packages through both readers and checked composition against the target installation. The tested packages included scenes, building types and behavior data. Each native library uses the ABI of its host.
 
 On 21 December, the earlier r4.60 Windows build showed the readiness indicator on a ROG Ally. It loaded Test Canyon and Pass of the Dreadnought in separate Endurance sessions and removed the supplements at each exit. The macOS reader also composed both city ZIPs in an isolated installation with Frost162. In-game construction and save/reload were outside those Windows runs.
 
-For b12, the Mac and Ally installation checks verified 129 and 94 files respectively. The Windows editor and companion utilities were exercised under CrossOver and in isolated tests. A native Windows playthrough of the current b12 packages remains pending. [Release downloads](../../README.md#source-and-downloads) · [Framework checks](../../FrostFramework/README.md#verify-the-published-files)
+The earlier b12 installation checks verified 129 files on the Mac and 94 on the Ally. The Windows editor and companion utilities were exercised under CrossOver and in isolated tests. Windows work is paused. Native play tests of the b12 packages remain pending. [Release downloads](../../README.md#source-and-downloads) · [Framework checks](../../FrostFramework/README.md#verify-the-published-files)
 
 ## FrostTrainer
 

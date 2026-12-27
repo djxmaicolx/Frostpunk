@@ -1,0 +1,23 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_on_button",
+  "operation": "on_button",
+  "category": "Eventos",
+  "tier": "basic",
+  "verificationStatus": "offline_verified",
+  "messageEs": "Al pulsar %1 %2",
+  "target": "BehaviorLab",
+  "inputs": [
+    {
+      "type": "Text",
+      "name": "VALUE",
+      "shadowBlock": "ff_text",
+      "default": "Reiniciar"
+    },
+    {
+      "type": "Statements",
+      "name": "BODY",
+      "default": ""
+    }
+  ]
+}

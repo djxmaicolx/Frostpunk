@@ -1,0 +1,13 @@
+{
+  "id": "tier1_main_menu_ui",
+  "name": "Tier 1 - Main Menu UI",
+  "version": "1.0.0",
+  "author": "FrostSDK Tier1",
+  "type": "bundle",
+  "gameVersion": "1.6.1",
+  "framework": ">=0.6",
+  "dependencies": [],
+  "content": {
+    "Menu/main_menu.frostmenu.json": "182bbff54f2aa7c59429a1882636495129b5047575b1d7bd78ca62075ecd9381"
+  }
+}

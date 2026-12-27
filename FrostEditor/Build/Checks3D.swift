@@ -61,9 +61,9 @@ import WebKit
         var turn=0.0
         testKeys.direction={_,_,value in turn=value}
         precondition(!testKeys.consume(event("q",true,.command)))
-        precondition(testKeys.consume(event("q")) && turn==1)
+        precondition(testKeys.consume(event("q")) && turn == -1)
         precondition(testKeys.consume(event("e")) && turn==0)
-        precondition(testKeys.consume(event("q",false)) && turn == -1)
+        precondition(testKeys.consume(event("q",false)) && turn == 1)
         testKeys.reset()
         precondition(turn==0)
         precondition(testKeys.consume(event("w")) && testKeys.consume(event("d")))
@@ -129,11 +129,23 @@ import WebKit
                 }
             }
         }
+        func loaded(_ id:String,_ callback:@escaping ()->Void) {
+            func retry(_ left:Int) {
+                guard left>0 else{print("La vista 3D no terminó de cargar",id);exit(1)}
+                after(0.25){
+                    guard let page=web(window.contentView!) else{retry(left-1);return}
+                    page.evaluateJavaScript("typeof state==='object'&&state.scene==='\(id)'&&gpu.ready()"){value,_ in
+                        if value as? Bool==true {callback()} else {retry(left-1)}
+                    }
+                }
+            }
+            retry(90)
+        }
         func design(){
             let city=maps.first{$0.id=="0d8ed6c5"}!
             studio.chooseCity(city)
             studio.tool = .assets
-            after(2.4){
+            loaded(city.id){
                 run("""
                 (()=>{
                     draw();
@@ -167,7 +179,7 @@ import WebKit
                                 }
                                 mesh { studio.tool = .zones
                                 after(0.7){
-                                    proof("Plano");studio.vertex=0
+                                    proof("Zonas");studio.vertex=0
                                     var p=studio.zones[0][0];p[0]+=0.01
                                     studio.moveVertex(p)
                                     precondition(studio.zones[0][0]==p)
@@ -184,7 +196,7 @@ import WebKit
                                         precondition(!studio.maps.dirty && studio.design.objects.isEmpty)
                                         studio.undo(true);precondition(studio.design.objects.count==1);studio.undo()
                                         studio.chooseCity(studio.engine.maps.first{$0.titles["campaign"]==nil}!)
-                                        after(0.5){precondition(web(window.contentView!)==nil);print("OK · 6 campañas, diseño, zonas, inicio y regreso al plano");workshop()}
+                                        after(0.5){precondition(web(window.contentView!) != nil);print("OK · 6 campañas, diseño, zonas, inicio e Infinito en 3D");workshop()}
                                         }
                                     }
                                 }
@@ -197,7 +209,7 @@ import WebKit
         func inspect(_ i:Int){
             if i==maps.count{design();return}
             studio.chooseCity(maps[i])
-            after(2.1){
+            loaded(maps[i].id){
                 guard let page=web(window.contentView!),let bridge=page.navigationDelegate as? City3D.Coordinator else{exit(1)}
                 precondition(bridge.keyboard.consume(event("w")))
                 precondition(bridge.keyboard.consume(event("d")))
@@ -206,16 +218,16 @@ import WebKit
                 draw();
                 if(map.id!=='\(maps[i].id)'||gpu.error()||!gpu.ready()||state.points.some(p=>!objects.has(p.id)))throw Error('Datos o GPU');
                 (()=>{
-                    if(axis[0]<.7||axis[1]>-.7||axis[2]!==1)throw Error('Enlace de teclado');
+                    if(axis[0]<.7||axis[1]>-.7||axis[2]!==-1)throw Error('Enlace de teclado');
                     cancelAnimationFrame(walking);
                     const start=cam.slice();
                     walk(lastStep+60);
                     const dx=cam[5]-start[5],dz=cam[6]-start[6],a=cam[0]*PI/180;
                     if(!(dx*cos(a)+dz*sin(a)>0&&dx*sin(a)-dz*cos(a)<0))throw Error('Dirección WASD');
                     navigate(0,0);
-                    if(walking||$('speed').value!=='3'||Math.abs((cam[0]-start[0]+360)%360-5.4)>.001)throw Error('Giro Q');
+                    if(walking||$('speed').value!=='3'||Math.abs((start[0]-cam[0]+360)%360-5.4)>.001)throw Error('Giro Q');
                     const base=cam.slice();
-                    navigate(0,0,-1);cancelAnimationFrame(walking);walk(lastStep+60);navigate(0,0);
+                    navigate(0,0,1);cancelAnimationFrame(walking);walk(lastStep+60);navigate(0,0);
                     if(Math.abs(sin((cam[0]-start[0])*PI/180))>.00001||cam[5]!==base[5]||cam[6]!==base[6])throw Error('Pivote E');
                     for(const scale of [1,2,3,5]){
                       $('speed').value=String(scale);cam=start.slice();
@@ -310,39 +322,7 @@ import WebKit
                 }
             }
         }
-        if ProcessInfo.processInfo.environment["FROSTEDITOR_CHECK_METAL"]=="1" {
-            studio.chooseCity(maps.first{$0.id=="0d8ed6c5"}!)
-            studio.showGrid=false
-            let screen=MapScreen(s:studio)
-            precondition(screen.lab)
-            window.contentView=NSHostingView(rootView:VStack(spacing:0){NavBar(s:studio);screen}.background(ink).tint(ice).preferredColorScheme(.dark))
-            window.setContentSize(NSSize(width:1160,height:755))
-            after(4){
-                proof("Metal")
-                guard let view=window.contentView,let bitmap=view.bitmapImageRepForCachingDisplay(in:view.bounds) else{exit(1)}
-                view.cacheDisplay(in:view.bounds,to:bitmap)
-                var levels=Set<Int>()
-                for x in 50..<85 {
-                    for y in 25..<75 {
-                        if let rgb=bitmap.colorAt(x:bitmap.pixelsWide*x/100,y:bitmap.pixelsHigh*y/100)?.usingColorSpace(.deviceRGB) {
-                            levels.insert(Int(rgb.greenComponent*255))
-                        }
-                    }
-                }
-                print("Metal · niveles de verde en el centro de la ventana",levels.count)
-                precondition(levels.count>40)
-                Task { @MainActor in
-                    do {
-                        if ProcessInfo.processInfo.environment["FROSTEDITOR_CHECK_EDIT_ONLY"] != "1" {
-                            try await switchCities(window,studio,proof)
-                        }
-                        try await editing(window,studio,proof)
-                        exit(0)
-                    } catch {print(error);exit(1)}
-                }
-
-            }
-        } else if let source=ProcessInfo.processInfo.environment["FROSTEDITOR_CHECK_POLAR"],
+        if let source=ProcessInfo.processInfo.environment["FROSTEDITOR_CHECK_POLAR"],
            let base=ProcessInfo.processInfo.environment["FROSTEDITOR_CHECK_DIR"] {
             let file=try studio.engine.loadMap(readSmall(URL(fileURLWithPath:source)))
             let target=maps.first{$0.id==file.scene}!
@@ -402,327 +382,5 @@ import WebKit
         } else {after(1.5){inspect(0)}}
         after(140){exit(2)}
         app.run()
-    }
-    static func switchCities(_ window:NSWindow,_ studio:Studio,_ proof:(String)->Void) async throws {
-        func input(_ v:NSView)->MetalInputView? {
-            if let input=v as? MetalInputView {return input}
-            for child in v.subviews {if let result=input(child){return result}}
-            return nil
-        }
-        let autumn=studio.city
-        for city in studio.engine.maps.filter({$0.id != autumn.id}) + [autumn] {
-            precondition(city.mapViews.first == .metal && city.mapViews.contains(.plan))
-            precondition(city.mapViews.contains(.three) == (city.preset != nil))
-            studio.chooseCity(city)
-            for mode in city.preset == nil ? ["Endurance","Builders"] : ["Endurance"] {
-                studio.mode=mode
-                var ready=false
-                for _ in 0..<120 {
-                    try await Task.sleep(for:.milliseconds(100))
-                    guard let view=input(window.contentView!),let frame=view.frameData,
-                      frame.ground.profile.sha==city.sha,frame.active.hasPrefix("Builders") == (mode=="Builders")
-                      else {continue}
-                    precondition(frame.view.baseAngle==frame.ground.profile.camera[0])
-                    let ids=Set(city.points.map(\.id))
-                    precondition(!ids.isDisjoint(with:frame.selection.ids))
-                    precondition(frame.inactive.isDisjoint(with:frame.selection.ids))
-                    if city.id=="d6a6e392" || city.id=="814a3248" { proof("Ventana "+city.name(mode)+" "+mode) }
-                    if city.id != autumn.id {
-                        let size=view.bounds.size
-                        if city.id == "13c36b98",let edit = view.interaction {
-                            if frame.view.zoom > 0.45 { view.zoom?(0.38); continue }
-                            studio.filter = "Acero"
-                            try await Task.sleep(for:.milliseconds(300))
-                            proof("Nuevo hogar · Selección de acero")
-                            let piles = edit.markers(studio,frame,size)
-                            precondition(piles.count == 3)
-                            for m in piles {
-                                let end = CGPoint(x:m.point.x+10,y:m.point.y+5)
-                                view.begin?(m.point,[],false)
-                                precondition(studio.selected==m.id)
-                                view.change?(end)
-                                view.finish?(end)
-                                precondition(studio.maps.now.moves[m.id] != nil)
-                                studio.undo()
-                            }
-                            studio.selected=nil
-                            studio.filter="Todos"
-                            print("OK · Tres pilas de acero, movimiento y deshacer")
-                        }
-                        var hit:(String,CGPoint)?
-                        scan: for y in stride(from:70,to:Int(size.height)-50,by:3) {
-                            for x in stride(from:25,to:Int(size.width)-25,by:3) {
-                                let point=CGPoint(x:x,y:y)
-                                if let id=frame.selection.hit(point,size:size),ids.contains(id) {
-                                    hit=(id,point)
-                                    break scan
-                                }
-                            }
-                        }
-                        if hit == nil && frame.view.zoom > 0.4 {
-                            view.zoom?(0.38)
-                            continue
-                        }
-                        guard let (id,point)=hit else {throw Problem("Sin malla de recurso visible en "+city.name(mode))}
-                        let end=CGPoint(x:point.x+14,y:point.y+9)
-                        view.begin?(point,[],false)
-                        view.change?(end)
-                        view.finish?(end)
-                        guard studio.selected==id,studio.maps.now.moves[id] != nil else {
-                            throw Problem("Fallo al mover en "+city.name(mode))
-                        }
-                        let restored=try studio.engine.loadMap(encode(studio.maps.now))
-                        precondition(restored==studio.maps.now)
-                        studio.undo()
-                        studio.selected=nil
-                        precondition(!studio.maps.dirty && studio.maps.now.moves.isEmpty)
-                        print("OK · Arrastre, lectura y deshacer",city.name(mode),mode)
-                    }
-                    print("Ventana",city.name(mode),mode,frame.active,frame.selection.ids.count)
-                    ready=true
-                    break
-                }
-                if !ready {throw Problem("Sin fotograma de "+city.name(mode)+" "+mode)}
-            }
-        }
-        try await Task.sleep(for:.milliseconds(700))
-    }
-    static func editing(_ window:NSWindow,_ studio:Studio,_ proof:(String)->Void) async throws {
-        func find(_ v:NSView)->MetalInputView? {
-            if let input=v as? MetalInputView {return input}
-            for child in v.subviews {if let result=find(child){return result}}
-            return nil
-        }
-        func pause(_ ms:Int=250)async throws {try await Task.sleep(for:.milliseconds(ms))}
-        guard let v=find(window.contentView!),let edit=v.interaction,v.frameData != nil,
-          let keys=v.keyboard else {throw Problem("Falta la superficie Metal")}
-        var size:CGSize {v.bounds.size}
-        var frame:MetalFrame {v.frameData!}
-        func checkPanel() {
-            let bounds=v.convert(v.bounds,to:window.contentView)
-            let panel=window.contentView!.bounds
-            print("Panel Metal",bounds,"textura",frame.image.width,frame.image.height)
-            precondition(abs(bounds.minX-269)<1 && abs(bounds.maxX-panel.maxX)<1)
-            // Barra principal 71, cabecera 62, divisor y filtros 41. Pie 36 + 1 + 62.
-            precondition(abs(bounds.minY-174)<2 && abs(bounds.maxY-(panel.maxY-99))<2)
-            precondition(abs(size.width/size.height-Double(frame.image.width)/Double(frame.image.height))<0.002)
-            precondition(frame.image.width==frame.selection.texture.width && frame.image.height==frame.selection.texture.height)
-        }
-        checkPanel()
-        window.setContentSize(NSSize(width:1512,height:810))
-        try await pause(900)
-        checkPanel()
-        proof("Metal panorámico")
-        func at(_ world:[Double])->CGPoint {frame.screen(world,size)!}
-        func click(_ type:NSEvent.EventType,_ p:CGPoint) {
-            let location=v.convert(p,to:nil)
-            let event=NSEvent.mouseEvent(with:type,location:location,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:window.windowNumber,context:nil,eventNumber:1,clickCount:1,pressure:1)!
-            switch type {
-            case .leftMouseDown:v.mouseDown(with:event)
-            case .leftMouseDragged:v.mouseDragged(with:event)
-            case .leftMouseUp:v.mouseUp(with:event)
-            case .rightMouseDragged:v.rightMouseDragged(with:event)
-            case .rightMouseUp:v.rightMouseUp(with:event)
-            default:v.rightMouseDown(with:event)
-            }
-        }
-        func drag(_ a:CGPoint,_ b:CGPoint) {
-            click(.leftMouseDown,a);click(.leftMouseDragged,b);click(.leftMouseUp,b)
-        }
-        let markers=studio.city.points
-        precondition(markers.count==88 && markers.allSatisfy{frame.layers[$0.id] != nil})
-        var hits=[String:CGPoint]()
-        let ids=Set(markers.map(\.id))
-        for i in stride(from:15,to:Int(size.width)-15,by:4) {
-            for j in stride(from:64,to:Int(size.height)-40,by:4) {
-                let p=CGPoint(x:i,y:j)
-                if let id=frame.selection.hit(p,size:size),ids.contains(id) {hits[id]=p}
-            }
-        }
-        for kind in ["Acero","Carbón","Madera","Núcleos de vapor","Árboles"] {
-            guard let m=markers.first(where:{$0.kind==kind && hits[$0.id] != nil}),let p=hits[m.id] else {throw Problem("Sin malla visible · "+kind)}
-            studio.filter="Todos";studio.selected=nil
-            let root=window.contentView!
-            let hit=root.hitTest(v.convert(p,to:root.superview))
-            print("Clic",kind,p,String(describing:hit))
-            precondition(hit===v)
-            click(.leftMouseDown,p);click(.leftMouseUp,p)
-            precondition(studio.selected==m.id && studio.maps.now.moves.isEmpty)
-        }
-        let edge=MetalViewport.reference.width * MetalViewport.scale(in:size) / 2
-        guard let lateral=markers.first(where:{ marker in
-            guard let p=hits[marker.id] else{return false}
-            return abs(p.x-size.width/2)>edge
-        }),let point=hits[lateral.id] else {throw Problem("Sin recursos en la ampliación lateral")}
-        drag(point,CGPoint(x:point.x+(point.x<size.width/2 ? 12 : -12),y:point.y))
-        precondition(studio.maps.now.moves[lateral.id] != nil)
-        studio.undo()
-        print("OK · Arrastre lateral",lateral.kind,point)
-        let steel=markers.first{$0.kind=="Acero" && hits[$0.id] != nil}!
-        let a=hits[steel.id]!,b=CGPoint(x:a.x+19,y:a.y+12)
-        studio.selected=nil
-        click(.rightMouseDown,a);click(.rightMouseUp,a)
-        precondition(edit.inspection?.id==steel.id && studio.maps.now.moves.isEmpty)
-        try await pause()
-        edit.cancel()
-        try await pause()
-        click(.leftMouseDown,a);click(.leftMouseDragged,b)
-        precondition(edit.markerMove != nil && studio.maps.now.moves.isEmpty)
-        v.cancelOperation(nil);click(.leftMouseUp,b)
-        precondition(studio.maps.now.moves.isEmpty)
-        studio.extra.locked=[steel.id]
-        drag(a,b)
-        precondition(studio.maps.now.moves.isEmpty)
-        studio.extra.locked=[]
-        drag(a,b)
-        precondition(studio.maps.now.moves[steel.id] != nil && studio.scenePast.count==1)
-        try await pause()
-        studio.undo();precondition(studio.maps.now.moves.isEmpty)
-        studio.undo(true);precondition(studio.maps.now.moves[steel.id] != nil)
-        studio.undo()
-        print("OK · Selección por píxel, clic derecho, bloqueo, cancelación, traslado y deshacer")
-        studio.tool = .assets;studio.filter="Todos";studio.selected=nil;studio.showGrid=true
-        try await pause()
-        guard v.drop?("740303b2",at([55,0]))==true,let o=studio.activeObject,o.polar != nil else{throw Problem("Fallo al colocar la carpa")}
-        try await pause(1600)
-        precondition(v.frameData!.selection.ids.contains(o.id))
-        proof("Construcción")
-        studio.selected=nil
-        guard v.drop?("538efb23",at([-35,26]))==true,let wood=studio.activeObject else{throw Problem("Fallo al colocar madera")}
-        try await pause(600)
-        let markers2=edit.markers(studio,v.frameData!,size)
-        let handles=edit.handles(studio,markers2)
-        precondition(handles.count==3)
-        for (h,p) in handles {
-            drag(p,CGPoint(x:p.x+24,y:p.y-16))
-            guard let current=studio.activeObject,current.id==wood.id else{throw Problem("Selección perdida")}
-            switch h {
-            case .rotate:precondition(current.rotation != 0)
-            case .rise:precondition(current.elevation>0)
-            case .scale:precondition(current.scale>1)
-            }
-            try await pause()
-        }
-        proof("Propiedades")
-        let current=studio.activeObject!
-        let center=edit.markers(studio,v.frameData!,size).first{$0.id==wood.id}!.point
-        drag(center,CGPoint(x:center.x-25,y:center.y))
-        precondition(studio.activeObject?.pos != current.pos)
-        studio.tool = .streets
-        try await pause()
-        func road(_ r:Double,_ angle:Double)->CGPoint {
-            let pos=studio.grid.point(r,angle)
-            return r<26 ? frame.camera.screen(pos,height:0,size:size)!:at(pos)
-        }
-        drag(road(20,340),road(50,340))
-        precondition(studio.grid.plans.count==1)
-        print("Radial",studio.grid.plans,size)
-        try await pause()
-        studio.streetArc=true
-        print("Arco",road(50,324),road(50,5))
-        drag(road(50,324),road(50,5))
-        print("Red",studio.grid.plans)
-        precondition(studio.grid.plans.count==2 && studio.grid.contacts==1)
-        try await pause()
-        proof("Calles")
-        let saved=try studio.engine.loadMap(encode(studio.maps.now))
-        precondition(saved==studio.maps.now)
-        let project=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString+".frostmod")
-        defer{try? FileManager.default.removeItem(at:project)}
-        _=try studio.work.save(project,studio.engine,previous:nil)
-        let (loaded,_)=try ModWorkspace.open(project,studio.engine)
-        precondition(loaded.map==saved)
-        print("OK · Edificio ajustado, giro, altura, escala, traslado libre, radial, arco y recarga")
-        studio.tool = .maps
-        try await pause()
-        studio.painting=true
-        try await pause()
-        drag(at([42,10]),at([45,10]))
-        precondition(studio.extra.brushes.count==1 && studio.extra.mask(at:[42,10])==false)
-        studio.undo();precondition(studio.extra.brushes.isEmpty)
-        studio.painting=false
-        studio.tool = .start
-        try await pause()
-        let arrival=studio.landmarks.first{$0.name=="Llegada"}!
-        studio.anchor=arrival.id
-        drag(at([45,10]),at([45,10]))
-        precondition(studio.design.anchors[arrival.id] != nil)
-        studio.undo()
-        studio.tool = .zones
-        try await pause()
-        precondition(find(window.contentView!)===v)
-        studio.tool = .maps
-        try await pause()
-        keys.orbit?(5.4)
-        try await pause(500)
-        let turned=v.frameData!.view
-        precondition(abs(turned.turn-5.4)<0.001 && turned.height==0 && turned.x==0 && turned.z==0)
-        keys.orbit?(-5.4);keys.fly?(0,0,10)
-        try await pause(500)
-        precondition(abs(v.frameData!.view.turn)<0.001 && v.frameData!.view.height>0)
-        let prior = v.frameData!.view
-        click(.rightMouseDown,a);click(.rightMouseDragged,b);click(.rightMouseUp,b)
-        try await pause(500)
-        let rotated = v.frameData!.view
-        precondition(rotated.tilt != prior.tilt && rotated.turn != prior.turn)
-        precondition(edit.inspection == nil && edit.drag == nil && studio.maps.now == saved)
-        print("OK · Arrastre derecho sin inspección ni cambios de mapa")
-        print("OK · Máscaras, inicio, zonas, giro y altura independientes")
-        window.contentView=NSHostingView(rootView:MapScreen(s:studio,preferred:.three).preferredColorScheme(.dark))
-        try await pause(2500)
-        func web(_ v:NSView)->WKWebView? {
-            if let page=v as? WKWebView{return page}
-            for child in v.subviews {if let result=web(child){return result}}
-            return nil
-        }
-        guard let page=web(window.contentView!) else{throw Problem("Sin vista secundaria")}
-        let result=try await page.evaluateJavaScript("state.added.length===2 && state.streets.length===2 && state.grid.newLots.length===1 && !gpu.error()")
-        precondition(result as? Bool==true && studio.maps.now==saved)
-        guard let bridge = page.navigationDelegate as? City3D.Coordinator else {throw Problem("Falta el control de cámara 3D")}
-        func eye() async throws -> [Double] {
-            let code = "(()=>{const [a,s,e,,f,x,z]=cam,d=f/s,l=d*sqrt(1-e*e);return [x+l*sin(a*PI/180),d*e,z-l*cos(a*PI/180)]})()"
-            return try await page.evaluateJavaScript(code) as! [Double]
-        }
-        let start = try await eye()
-        bridge.keyboard.fly?(0,0,10)
-        let raised = try await eye()
-        precondition(raised[1]>start[1] && hypot(raised[0]-start[0],raised[2]-start[2])<0.00001)
-        bridge.keyboard.fly?(0,0,-10)
-        let lowered = try await eye()
-        precondition(abs(lowered[1]-start[1])<0.00001)
-        print("OK · Ascenso y descenso vertical en 3D")
-        print("OK · Metal y WebKit muestran el mismo diseño")
-        studio.tool = .assets
-        studio.selected = nil
-        studio.objectQuery = "Casa"
-        try await pause(500)
-        proof("Buscar Casa")
-        precondition(AssetList(s:studio).entries.contains { $0.id == "86688d49" })
-        precondition(studio.addAsset("86688d49",at:[80,20],auto:true))
-        try await pause(1200)
-        let house = try await page.evaluateJavaScript("scene.meshes.has('86688d49') && !gpu.error()")
-        precondition(house as? Bool == true)
-        proof("Casa")
-        var role = studio.activeObject!
-        role.role = ObjectRole(kind:.resource,template:"Steel")
-        role.polar = nil
-        role.amount = 32
-        // Al liberar el sector la huella rectangular de Casa corta el arco recién trazado.
-        var blocked = studio.maps.now
-        blocked.design!.objects[blocked.layout.objects.count-1] = role
-        let conflict = Polar(studio.engine.construction,studio.city,blocked,studio.mode)
-        precondition((try? conflict.validateStreets()) == nil)
-        role.solid = false
-        studio.replaceObject(role)
-        precondition(studio.activeObject == role && role.isResource(studio.engine))
-        try await pause()
-        proof("Función")
-        studio.undo()
-        precondition(studio.activeObject?.buildingID == ObjectRole.house)
-        precondition(studio.addAsset("dec82048",at:[80,20],auto:true))
-        try await pause(1200)
-        let variant = try await page.evaluateJavaScript("scene.meshes.has('dec82048') && !gpu.error()")
-        precondition(variant as? Bool == true)
-        print("OK · Casa y variante 03 en WebKit, función por instancia y deshacer")
     }
 }

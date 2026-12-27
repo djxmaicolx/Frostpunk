@@ -86,6 +86,22 @@ def safe_path(root, relative):
     return target
 
 
+
+
+def memory_budget():
+    try:
+        pages, size = os.sysconf('SC_PHYS_PAGES'), os.sysconf('SC_PAGE_SIZE')
+        if pages > 0 and size > 0:
+            return pages * size
+    except (AttributeError, OSError, ValueError):
+        pass
+    return 2**31
+
+RAM = memory_budget()
+ARCHIVE_BYTES = RAM // 16
+DOCUMENT_BYTES = RAM // 512
+MANIFEST_BYTES = RAM // 2048
+
 def read_verified(path, required_mode=None, max_bytes=2097152):
     if isinstance(path, PackedMember):
         require(required_mode is None and len(path.data) <= max_bytes, 'ZIP_MEMBER_SIZE')
@@ -103,7 +119,7 @@ def read_verified(path, required_mode=None, max_bytes=2097152):
         require(required_mode is None or mode == required_mode, 'Incompatible permissions · ' + str(path))
         require(0 <= before.st_size <= max_bytes, 'File size outside allowed range · ' + str(path))
         with os.fdopen(os.dup(fd), 'rb') as stream:
-            raw = stream.read(max_bytes + 1)
+            raw = stream.read(before.st_size + 1)
         fields = lambda s: (s.st_dev, s.st_ino, s.st_mode, s.st_size, s.st_mtime_ns,
                             s.st_ctime_ns, s.st_uid, s.st_gid, s.st_nlink)
         require(len(raw) == before.st_size and fields(before) == fields(os.fstat(fd)) ==
@@ -257,6 +273,20 @@ def module_manifest():
                 'mods.py', 'Native/ModAPI.h', 'Native/ModLoader.m',
                 'Native/SceneGate.h', 'Native/JosefinSans.ttf', 'Native/JosefinSans-OFL.txt',
                 'Native/InputOwnership.h', 'Native/AppEntry.c', ENTRY, 'RegisterApp'}
+    required.update({
+        'session_composer.py', 'gameplay_resources.py', 'frostconfig.py', 'frostupdates.py',
+        'frostcampaign.py', 'frostmenu.py', 'frost_ui.py', 'menu_templates.py', 'menu_resources.py',
+        'menu_recipe.py', 'menu_catalog.py', 'recipe_reader.py', 'recipe_roundtrip.py', 'ui.py',
+        'frostbuilding.py', 'frostcity.py', 'frostendless.py', 'frostmaps.py', 'frostmesh.py',
+        'frostroles.py', 'frostsnow.py', 'frostterrain.py', 'frosttrees.py', 'frost_ids.py',
+        'tree_buildings.py', 'tree_messages.py', 'tree_quests.py', 'tree_abilities.py',
+        'tree_agent_statistics.py', 'tree_difficulty.py', 'tree_dilemmas.py', 'tree_economy.py',
+        'tree_effects.py', 'tree_gameevents.py', 'tree_modifiers.py', 'tree_scenarios.py',
+        'tree_society.py', 'tree_tables.py', 'Native/ScenarioGroupSelector.h',
+        'BuildingTypes.json', 'TreeProfile.json', 'MapProfile.json', 'TerrainProfile.json',
+        'EndlessProfile.json', 'GameplayProfile.json', 'GameplayExtended.json', 'GameplayRange.json',
+        'GameplayAccelerated.json', 'GameplayResearch.json',
+    })
     require(required <= files.keys(), 'Missing AppEntry components.')
     for rel, expected in files.items():
         require(canonical(rel) and valid_item(expected), 'Invalid manifest entry.')

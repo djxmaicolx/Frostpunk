@@ -104,7 +104,7 @@ struct CityPlan: Encodable {
 
   func compile(_ folder: URL, _ work: ModWorkspace) throws -> [String:Data] {
     let fm = FileManager.default
-    let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let dir = EditorRuntime.temporary.appendingPathComponent(UUID().uuidString)
     try fm.createDirectory(at:dir,withIntermediateDirectories:false)
     defer { try? fm.removeItem(at:dir) }
     let url = folder.appendingPathComponent("Terrain/"+Valley.base+"/terrain.json")

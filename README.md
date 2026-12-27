@@ -1,37 +1,44 @@
 # Frostpunk modding tools
 
-FrostFramework helps people make and share mods for the original Frostpunk. The suite includes a mod loader, an external editor, an in-game map editor for macOS, a Windows map utility and gameplay tools.
+Create a city, change a recipe or write a campaign for the original **Frostpunk**. **FrostEditor** is the standalone authoring app. **FrostFramework** loads compatible mods when the game starts. **FrostMapEditor** opens a map editor inside the game on macOS.
 
-[Installation guide](docs/install.md) · [Verify downloads](downloads/SHA256SUMS) · [Make a gameplay preset](docs/gameplay.md) · [Research library](docs/research/) · [Coverage and evidence](docs/progress.md)
+[Install or update](docs/install.md) · [Download packages](#source-and-downloads) · [Make a first mod](#make-your-own-mod) · [Read the test results](docs/research/)
+
+## What's new on macOS
+
+**FrostEditor 0.40.0 · build 72** brings project review, a bilingual library and a 3D city workspace into the same editing flow. [Open the editor guide](FrostEditor/README.md)
+
+- **Build a rule.** Start with one of 55 block templates, including seven for campaigns. Simulate an event, review the effects and apply the draft to the project. The editor exposes 418 SDK fields and groups configuration changes into 149 systems. [Block examples](docs/research/city.md#block-programs-and-project-review)
+- **Plan a city.** Explore 14 maps and 61 variants. Inspect resource plots, edit streets and test placement in a simulated city. A pair of extraction plots may share a single object in the game. Move the pair together for export. [Maps and limits](docs/research/maps.md#streets-and-extraction-sites)
+- **Review a project.** Inspect applied changes before export. Remove a single placement without deleting the model, undo the edit or reopen a saved project. Validate the current revision before exporting the ZIP. Keep a copy before opening it in an older editor.
+
+**FrostFramework 0.6** combines compatible edits in memory and identifies both owners when two mods claim the same field. The campaign selector can load before the full menu. In a game test with Frost162, the selector switched between scenario groups and a day-one save restored three material counts. [Session composition](docs/research/engine.md#combining-mods-on-macos) · [Reload test](docs/research/play-tests.md#building-materials-after-a-reload)
+
+The editor builds its cache from the local Steam game. A clean cache test indexed 5,923 files, including 1,902 model previews. The [extended library](docs/research/interface.md#the-local-resource-library) reached 40,408 entries on a prepared installation. Counts vary with local data. The editor results above come from offline checks. The new building, campaign and map exports still need individual tests in fresh cities. The [research notes](docs/research/) distinguish those checks from changes measured in play.
 
 ## Source and downloads
 
-Use the download for your platform. These are development builds. On macOS, the host targets Steam Frostpunk 1.6.1. On Windows, the x64 host targets Steam Frostpunk 1.6.2, build 20303936. Native mod files are platform-specific.
+Choose a ZIP for your platform. Source folders are for development. Back up saves and use a disposable city for testing. [Verify the checksums](downloads/SHA256SUMS)
 
 | Project | Source | macOS | Windows x64 |
 | --- | --- | --- | --- |
-| FrostFramework 0.6 b12 | [Core and macOS host](FrostFramework/) · [Windows host](FrostFramework/Windows/) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-b12-macOS.zip) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-b12-Windows.zip) |
+| FrostFramework | [Core and macOS host](FrostFramework/) · [Windows host](FrostFramework/Windows/) | [0.6 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-macOS.zip) | [0.6 b12 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-b12-Windows.zip) |
 | Frost162 1.0.0 · **Unofficial 1.6.2 update** | [Source and installation guide](FrostFramework/Updates/Frost162/) | [Nexus Mods · Update files](https://www.nexusmods.com/frostpunk/mods/18?tab=files) | — |
-| FrostEditor 0.39.0 | [macOS editor](FrostEditor/) · [Windows editor](FrostEditor/Windows/) | [arm64 app ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-macOS.zip) | [Data editor ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-Windows.zip) |
-| FrostMapEditor 0.4.0 / 0.1.0 | [macOS mod](FrostFramework/Mods/FrostMapEditor/) · [Windows utility](FrostFramework/Windows/Utilities/Map/) | [Steam installer ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.4.0-macOS-Installer.zip) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.1.0-Windows.zip) |
-| FrostTrainer 1.3.1 / 0.1.0 | [macOS mod](FrostFramework/Mods/FrostTrainer/) · [Windows utility](FrostFramework/Windows/Utilities/Trainer/) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-1.3.1-macOS.zip) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-0.1.0-Windows.zip) |
-| FrostMultiplayer 0.16.1 alpha | [macOS mod](FrostFramework/Mods/FrostMultiplayer/) | [ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMultiplayer-0.16.1-alpha-macOS.zip) | — |
+| FrostEditor | [macOS editor](FrostEditor/) · [Windows editor](FrostEditor/Windows/) | [0.40.0 arm64 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.40.0-macOS.zip) | [0.39.0 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-Windows.zip) |
+| FrostMapEditor | [macOS mod](FrostFramework/Mods/FrostMapEditor/) · [Windows utility](FrostFramework/Windows/Utilities/Map/) | [0.4.0 installer ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.4.0-macOS-Installer.zip) | [0.1.0 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.1.0-Windows.zip) |
+| FrostTrainer | [macOS mod](FrostFramework/Mods/FrostTrainer/) · [Windows utility](FrostFramework/Windows/Utilities/Trainer/) | [1.3.1 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-1.3.1-macOS.zip) | [0.1.0 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-0.1.0-Windows.zip) |
+| FrostMultiplayer | [macOS mod](FrostFramework/Mods/FrostMultiplayer/) · [test setup](docs/multiplayer.md) | [0.16.1 alpha ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMultiplayer-0.16.1-alpha-macOS.zip) | — |
 
-The Windows map editor and trainer use a companion panel and a local browser. They export changes for the next launch. The macOS trainer adds a city HUD with live controls. The [macOS map editor installer](FrostFramework/Mods/FrostMapEditor/) builds the scenes and textures from your Steam installation and uses the [unofficial Frost162 update](FrostFramework/Updates/Frost162/). The separate FrostEditor app is available on macOS and Windows.
+### Windows and macOS compatibility
 
-## Windows and macOS compatibility
-
-Both editions of FrostFramework 0.6 b12 load compatible single-mod data ZIPs directly from `Mods`. Nine previously exported ZIPs passed both data readers in isolated tests. On an earlier build, a Windows ROG Ally loaded two custom cities into Endurance and removed the temporary resources at exit. Both city packages also passed composition on macOS. The current packages were checked in local installations. In-game verification of b12 on native Windows and its companion utilities remains pending. Native libraries are platform-specific. [Platform test details](docs/research/tools.md#framework-and-platform-scope)
-
-The repository has one current edition per project and platform. The [framework source notes](FrostFramework/README.md) describe the source layout and local build inputs. [FrostEditor’s source notes](FrostEditor/README.md) explain the files required for a native build.
-
-## FrostLibrary
-
-The [development milestones](docs/research/milestones.md) trace the macOS entry point, shared mod format, original 3D assets, city simulation, in-game map editing and the rest of the technical work, with the version and test environment for each result.
-
-The research inventory covers **200 game systems**. The latest review records **87.35% technical coverage**, with **99.50% tool support** and **56.25% on the play-evidence measure**. Browse the research notes by topic and open the system catalog for the evidence recorded for each system. [Research library](docs/research/) · [System catalog](docs/research/systems.md)
+- **macOS** targets Steam Frostpunk 1.6.1. FrostEditor runs on Apple silicon with macOS 14 or later. The game uses Rosetta on Apple silicon. The optional [Frost162 update](FrostFramework/Updates/Frost162/) supplies data for the Mac map editor. The game executable stays at 1.6.1.
+- **Upgrading from b12 on Mac** requires the new ZIP. Extract it outside Steam and use [Update.command](docs/install.md#update-an-existing-mac-installation). The macOS version stays at 0.6 with compatibility build 14. Identify each revision by its [SHA-256](downloads/SHA256SUMS).
+- **Windows x64** targets Steam 1.6.2, build 20303936. Development is paused. The b12 tools remain experimental. The [cross-platform tests](docs/research/tools.md#framework-and-platform-scope) cover selected data ZIPs. Native modules require the matching platform.
+- **Multiplayer** is an experimental alpha with a [separate test setup](docs/multiplayer.md). Compatibility with the current framework is unconfirmed.
 
 ## Make your own mod
+
+For a first test, [install the five-wood Tent preset](docs/gameplay.md#try-a-five-wood-tent). To build a mod from source, choose one of [five sample projects](examples/) covering building balance, research, laws, streets and the main menu. The [SDK](sdk/) can package each project without a game installation.
 
 The [tent example](examples/Tent.lua) shows how a mod author can change one building cost. You can also [try the exported preset](docs/gameplay.md#try-a-five-wood-tent) without writing Lua.
 
@@ -53,9 +60,13 @@ The Winterhome tests also confirmed a doubled Gathering Post radius and lower ge
 
 For interface mods, [FrostUI v4](FrostFramework/Developer/AppEntry/frost_ui.py) composes menu pages, textures and HUD panels. Compare [FrostTrainer’s city panel](FrostFramework/Mods/FrostTrainer/mod.json) with [FrostMultiplayer’s lobby](FrostFramework/Mods/FrostMultiplayer/Lobby.lua). The [Lua registry](FrostFramework/Core/Content.lua) also exposes catalogs and previews for assets, UI, laws, technology and scenarios. AUTO can apply supported changes to laws, research, events and campaign starting conditions. See the [runtime implementation](FrostFramework/Developer/AppEntry/frosttrees.py).
 
-## FrostEditor preview
+## FrostLibrary
 
-FrostEditor 0.39.0 includes a macOS authoring interface and a Windows editor for data projects. The Windows edition lets you validate and export changes to supported buildings, recipes and behavior projects. The macOS arm64 app reads resources from a local Steam installation and prepares its cache on first launch. It includes a minute-step city simulation for testing selected rules and mod behaviors. Windows includes BehaviorLab for supported behavior programs. [Simulation and play evidence](docs/research/city.md#simulation)
+The public [research library](docs/research/) summarizes **52 topics across eight areas**. The [system catalog](docs/research/systems.md) tracks 200 game systems. Of those, 83 have a specific result recorded in play and 20 have a measured modification.
+
+The December review scored technical coverage at **88.79%**, tool support at **99.67%** and evidence from play at **58.38%**. The [score breakdown](docs/progress.md) explains the denominators and the difference between a recorded session, a capability and a tested system. The [milestones](docs/research/milestones.md) identify the builds used in earlier experiments.
+
+## FrostEditor preview
 
 The screenshots below are from earlier macOS builds. Lighting and placement can differ in the game.
 
@@ -81,8 +92,6 @@ The screenshots below are from earlier macOS builds. Lighting and placement can 
 [![A custom dilemma with two responses and their effects on hope and discontent](docs/images/convoy.jpg)](docs/images/convoy.jpg)
 
 </details>
-
-Frostpunk and the game artwork shown here belong to their respective owners. This is an independent fan project.
 
 ## Share a result
 

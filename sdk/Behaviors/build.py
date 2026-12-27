@@ -1,10 +1,23 @@
-"""Compila la misma VM privada para FrostEditor, AUTO y el banco de Windows."""
+"""Build the behavior VM for the macOS and Windows releases."""
 import hashlib
 from pathlib import Path
 import os, subprocess, sys, tarfile, tempfile
 
 ROOT=Path(__file__).resolve().parent
 DIGEST='4f18ddae154e793e46eeab727c59ef1c0c0c2b744e7b94219710d76f530629ae'
+
+
+def runtime_bundle(kind):
+    runtime = (ROOT / 'runtime.lua').read_bytes()
+    if kind in ('plugin', 'fixture', 'windows'):
+        # The Windows b12 host and 0.39.0 editor still limit each graph to 256 nodes.
+        marker = b"    local nodes=list(b.nodes or {})\n"
+        limit = b"    assert(#nodes<=256,'node count')\n"
+        if runtime.count(marker) != 1 or limit in runtime:
+            raise ValueError('Unexpected behavior graph validation code')
+        runtime = runtime.replace(marker, marker + limit)
+    return (ROOT / 'json.lua').read_bytes() + b'\n' + runtime
+
 
 def build(kind, output):
     archive=ROOT/'lua-5.4.8.tar.gz'
@@ -18,7 +31,7 @@ def build(kind, output):
                 name=Path(file.name)
                 if file.isfile() and name.parent.as_posix()=='lua-5.4.8/src' and name.suffix in ('.h','.c'):
                     (tmp/name.name).write_bytes(source.extractfile(file).read())
-        bundle=b'\n'.join((ROOT/n).read_bytes() for n in ('json.lua','runtime.lua'))
+        bundle=runtime_bundle(kind)
         (tmp/'runtime.h').write_text('static const unsigned char code[]={'+','.join(map(str,bundle))+'};\n')
         for src in [ROOT/'host.c',ROOT.parents[1]/'FrostFramework/Developer/AppEntry/Native/Behaviors.h']:
             (tmp/src.name).write_bytes(src.read_bytes())

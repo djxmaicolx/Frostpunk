@@ -1,0 +1,22 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_tree_pause",
+  "operation": "tree_pause",
+  "category": "Historias",
+  "messageEs": "Pausar al elegir %1 %2",
+  "inputs": [
+    {
+      "name": "DILEMMA",
+      "type": "Choice",
+      "default": "328717b0dcdc2ea629410fdf551d0021"
+    },
+    {
+      "name": "STATE",
+      "type": "Choice",
+      "default": "off"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

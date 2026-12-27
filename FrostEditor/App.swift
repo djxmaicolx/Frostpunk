@@ -6,6 +6,7 @@ import AppKit
     var window:NSWindow!
     var studio:Studio!
     var preparing=false
+    @objc func openBlocks() { if !studio.busy { studio.programSelection() } }
     var art = GameInterface()
     var depots=[String]()
     static func main(){
@@ -16,14 +17,22 @@ import AppKit
         withExtendedLifetime(delegate){app.run()}
     }
     func applicationDidFinishLaunching(_ notification:Notification) {
+        NotificationCenter.default.addObserver(self,selector:#selector(refreshLanguage),name:EditorLanguage.changed,object:nil)
         begin()
     }
+    @objc func refreshLanguage(){
+        window?.title=Self.title
+        menus()
+    }
+    static var title:String { EditorLanguage.shared.english ? "FrostEditor 0.40.0 · Build 72":"FrostEditor 0.40.0 · Compilación 72" }
+    @objc func selectLanguage(_ sender:NSMenuItem){EditorLanguage.shared.english=sender.tag==1}
     func showEditor() throws {
             studio=Studio(try Engine(EditorRuntime.cache))
+            studio.section = .create
             NSApp.appearance=NSAppearance(named:.darkAqua)
             menus()
             window=NSWindow(contentRect:NSRect(x:0,y:0,width:1160,height:755),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-            window.title="FrostEditor 0.39.0 · Desarrollo local 60"
+            window.title=Self.title
             window.delegate=self
             window.isReleasedWhenClosed=false
             window.contentView=NSHostingView(rootView:Workspace(s:studio,art:art))
@@ -36,11 +45,11 @@ import AppKit
     func menus(){
         let menu = NSMenu()
         func submenu(_ title:String)->NSMenu {
-            let item = menu.addItem(withTitle:title,action:nil,keyEquivalent:"")
-            let sub = NSMenu(title:title);item.submenu=sub;return sub
+            let item = menu.addItem(withTitle:tr(title),action:nil,keyEquivalent:"")
+            let sub = NSMenu(title:tr(title));item.submenu=sub;return sub
         }
         let app = submenu("FrostEditor")
-        app.addItem(withTitle:"Acerca de FrostEditor",action:#selector(NSApplication.orderFrontStandardAboutPanel(_:)),keyEquivalent:"")
+        app.addItem(withTitle:tr("Acerca de FrostEditor"),action:#selector(NSApplication.orderFrontStandardAboutPanel(_:)),keyEquivalent:"")
         app.addItem(.separator())
         for (name,selector) in [("Instalación y caché…",#selector(installationInfo)),
                                ("Elegir Frostpunk…",#selector(selectGame)),
@@ -50,19 +59,26 @@ import AppKit
                                ("Elegir FFmpeg…",#selector(selectFFmpeg)),
                                ("Elegir Blender…",#selector(selectBlender)),
                                ("Elegir LuaJIT…",#selector(selectLua))] {
-            app.addItem(withTitle:name,action:selector,keyEquivalent:"").target=self
+            app.addItem(withTitle:tr(name),action:selector,keyEquivalent:"").target=self
         }
         app.addItem(.separator())
-        app.addItem(withTitle:"Ocultar FrostEditor",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
-        app.addItem(withTitle:"Salir de FrostEditor",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        app.addItem(withTitle:tr("Ocultar FrostEditor"),action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
+        app.addItem(withTitle:tr("Salir de FrostEditor"),action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        let language=submenu("Idioma / Language")
+        for (i,title) in ["Español","English"].enumerated(){
+            let choice=language.addItem(withTitle:title,action:#selector(selectLanguage(_:)),keyEquivalent:"")
+            choice.tag=i;choice.target=self;choice.state=(i==1)==EditorLanguage.shared.english ? .on:.off
+        }
+        let scripting=submenu("Programar")
+        scripting.addItem(withTitle:tr("Programar con bloques…"),action:#selector(openBlocks),keyEquivalent:"b").target=self
         let edit=submenu("Edición")
-        edit.addItem(withTitle:"Deshacer",action:#selector(back),keyEquivalent:"z").target=self
-        let redo=edit.addItem(withTitle:"Rehacer",action:#selector(forward),keyEquivalent:"Z");redo.target=self
+        edit.addItem(withTitle:tr("Deshacer"),action:#selector(back),keyEquivalent:"z").target=self
+        let redo=edit.addItem(withTitle:tr("Rehacer"),action:#selector(forward),keyEquivalent:"Z");redo.target=self
         edit.addItem(.separator())
-        for (t,a,k) in [("Cortar","cut:","x"),("Copiar","copy:","c"),("Pegar","paste:","v"),("Seleccionar todo","selectAll:","a")] {edit.addItem(withTitle:t,action:Selector(a),keyEquivalent:k)}
+        for (t,a,k) in [("Cortar","cut:","x"),("Copiar","copy:","c"),("Pegar","paste:","v"),("Seleccionar todo","selectAll:","a")] {edit.addItem(withTitle:tr(t),action:Selector(a),keyEquivalent:k)}
         let win=submenu("Ventana")
-        win.addItem(withTitle:"Minimizar",action:#selector(NSWindow.performMiniaturize(_:)),keyEquivalent:"m")
-        win.addItem(withTitle:"Cerrar",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
+        win.addItem(withTitle:tr("Minimizar"),action:#selector(NSWindow.performMiniaturize(_:)),keyEquivalent:"m")
+        win.addItem(withTitle:tr("Cerrar"),action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
         NSApp.windowsMenu=win;NSApp.mainMenu=menu
     }
     @objc func back(){if NSApp.keyWindow==window{studio.undo()}}
@@ -84,12 +100,12 @@ extension App {
         preparing = true
         NSApp.appearance = NSAppearance(named:.darkAqua)
         window=NSWindow(contentRect:NSRect(x:0,y:0,width:530,height:164),styleMask:[.titled],backing:.buffered,defer:false)
-        window.title="FrostEditor 0.39.0 · Desarrollo local 60"
+        window.title=Self.title
         window.isReleasedWhenClosed=false
-        let status=NSTextField(labelWithString:"Buscando Frostpunk en Steam…")
+        let status=NSTextField(labelWithString:tr("Buscando Frostpunk en Steam…"))
         status.font = .systemFont(ofSize:16,weight:.semibold)
         status.lineBreakMode = .byTruncatingTail
-        let note=NSTextField(wrappingLabelWithString:"La primera preparación puede tardar varios minutos. Mantén el editor abierto hasta que termine. La caché se guarda junto a la aplicación.")
+        let note=NSTextField(wrappingLabelWithString:tr("La primera preparación puede tardar varios minutos. Mantén el editor abierto hasta que termine. La caché se guarda junto a la aplicación."))
         note.textColor = .secondaryLabelColor
         let bar=NSProgressIndicator()
         bar.isIndeterminate=true
@@ -109,9 +125,9 @@ extension App {
         DispatchQueue.global(qos:.userInitiated).async {
             let result = Result {
                 let info = try Startup.prepare { text in
-                    DispatchQueue.main.async { status.stringValue=text }
+                    DispatchQueue.main.async { status.stringValue=tr(text) }
                 }
-                DispatchQueue.main.async { status.stringValue="Montando la interfaz de Frostpunk…" }
+                DispatchQueue.main.async { status.stringValue=tr("Montando la interfaz de Frostpunk…") }
                 return (info,GameInterface(folder:URL(fileURLWithPath:info.folder)))
             }
             DispatchQueue.main.async {
@@ -137,9 +153,9 @@ extension App {
                     }
                 } catch {
                     let alert=NSAlert()
-                    alert.messageText="No se pudo abrir la instalación"
+                    alert.messageText=tr("No se pudo abrir la instalación")
                     alert.informativeText=error.localizedDescription
-                    for title in ["Elegir Frostpunk.app…","Elegir FFmpeg…","Restablecer detección","Salir"] { alert.addButton(withTitle:title) }
+                    for title in ["Elegir Frostpunk.app…","Elegir FFmpeg…","Restablecer detección","Salir"] { alert.addButton(withTitle:tr(title)) }
                     switch alert.runModal() {
                     case .alertFirstButtonReturn:self.selectGame()
                     case .alertSecondButtonReturn:self.selectFFmpeg()
@@ -155,7 +171,7 @@ extension App {
 
     private func select(_ key:String, title:String, directory:Bool=false, app:Bool=false) {
         let panel=NSOpenPanel()
-        panel.title=title
+        panel.title=tr(title)
         panel.canChooseDirectories=directory
         panel.canChooseFiles = !directory
         if app {panel.allowedContentTypes=[.application]}

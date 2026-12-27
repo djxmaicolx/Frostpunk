@@ -1,0 +1,22 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_tree_law",
+  "operation": "tree_law",
+  "category": "Leyes",
+  "messageEs": "Ley %1 %2",
+  "inputs": [
+    {
+      "name": "LAW",
+      "type": "Choice",
+      "default": "a8f0a068cfd0afa65342787d4f0c4074"
+    },
+    {
+      "name": "STATE",
+      "type": "Choice",
+      "default": "off"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

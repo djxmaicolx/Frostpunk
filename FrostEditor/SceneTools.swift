@@ -3,13 +3,17 @@ import SwiftUI
 struct SceneTree: View {
   @ObservedObject var s: Studio
   @State var query = ""
-  struct Node: Identifiable { let id, name, group: String }
+  struct Node: Identifiable { let id, name, group: String; var placed=false }
   var nodes: [Node] {
     let objects = s.allObjects.map {
-      Node(id: $0.id, name: $0.name, group: $0.roleTitle(s.engine))
+      Node(id: $0.id, name: $0.name, group: $0.roleTitle(s.engine), placed:true)
     }
-    let markers = s.activePoints.map {
-      Node(id: $0.id, name: $0.kind + ($0.local == true ? " · Local · " : " · ") + $0.id.prefix(6), group: "Base · " + $0.kind)
+    let parents = s.activePoints.filter { (s.city.sites?[$0.id]?.count ?? 0)>0 && s.extra.customGround==nil }
+    let markers = (s.mapMarkers + parents).map { point in
+      let root = point.site==nil && s.city.sites?[point.id] != nil && s.extra.customGround==nil
+      let title = tr(point.kind) + point.siteLabel + (point.local == true ? " · Local · " : " · ")
+      return Node(id:point.id,name:title + point.id.prefix(6),
+                  group:root ? authorText("Yacimientos completos","Whole deposits") : "Base · " + tr(point.kind))
     }
     return (objects + markers).filter {
       query.isEmpty || ($0.name + $0.group + $0.id).localizedStandardContains(query)
@@ -19,15 +23,15 @@ struct SceneTree: View {
     let layers = Dictionary(grouping: nodes, by: \.group)
     VStack(alignment: .leading, spacing: 10) {
       Search(text: $query, prompt: "Nombre, capa o ID")
-      Text("Visibilidad y bloqueo del editor").captionStyle()
+      Text(tr("Visibilidad y bloqueo del editor")).captionStyle()
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 10) {
           ForEach(layers.keys.sorted(), id: \.self) { key in
             let group = layers[key] ?? []
-            DisclosureGroup(key + " · \(group.count)") {
+            DisclosureGroup(tr(key + " · \(group.count)")) {
               ForEach(group) { item in
                 HStack {
-                  Button(item.name) { s.selected = item.id }.lineLimit(1)
+                  Button(tr(item.name)) { s.selected = item.id }.lineLimit(1)
                     .foregroundStyle(s.selected == item.id ? ice : Color.white)
                   Spacer()
                   Button {
@@ -39,6 +43,9 @@ struct SceneTree: View {
                     s.toggle(\.locked, item.id)
                   } label: {
                     Image(systemName: s.extra.locked.contains(item.id) ? "lock.fill" : "lock.open")
+                  }.help(authorText("Bloquear o desbloquear","Lock or unlock"))
+                  if item.placed && !s.extra.locked.contains(item.id) {
+                    ErasePlacedButton(s:s,id:item.id,name:item.name,compact:true)
                   }
                 }.buttonStyle(.plain).padding(.vertical, 4)
               }
@@ -47,22 +54,19 @@ struct SceneTree: View {
         }
       }
       if let o = s.allObjects.first(where: { $0.id == s.selected }) {
-        Text(o.name).bold()
+        Text(tr(o.name)).bold()
         if o.polar == nil {
           Toggle(
-            "Alinear con el terreno",
+            tr("Alinear con el terreno"),
             isOn: Binding(
               get: { s.extra.aligned.contains(o.id) }, set: { _ in s.toggle(\.aligned, o.id) }))
         }
-        Button("Propiedades") {
+        HStack {
+          Button(tr("Propiedades")) {
             s.tool = .assets
             s.outliner = false
           }
-        if s.engine.assets[o.asset] == nil {
-          Button("Eliminar instancia") {
-            s.extra.instances.removeAll { $0.id == o.id }
-            s.selected = nil
-          }.disabled(s.extra.locked.contains(o.id))
+          ErasePlacedButton(s:s,id:o.id,name:o.name)
         }
       }
     }.padding(12)
@@ -74,22 +78,22 @@ struct BrushPanel: View {
   func layer(_ label: String, _ channel: Int) -> some View {
     let slot = String(s.brush.material + 16 * channel)
     return Picker(
-      label,
+      tr(label),
       selection: Binding(
         get: { s.extra.textures[slot] ?? "" },
         set: { s.extra.textures[slot] = $0.isEmpty ? nil : $0 })
     ) {
-      Text("Original").tag("")
-      ForEach(s.extra.assets.filter { $0.png }) { png in Text(png.name).tag(png.id) }
+      Text(tr("Original")).tag("")
+      ForEach(s.extra.assets.filter { $0.png }) { png in Text(tr(png.name)).tag(png.id) }
     }
   }
   func slider(_ label: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View
   {
     VStack(alignment: .leading, spacing: 2) {
       HStack {
-        Text(label)
+        Text(tr(label))
         Spacer()
-        Text(value.wrappedValue.formatted(.number.precision(.fractionLength(2)))).monospacedDigit()
+        Text(tr(value.wrappedValue.formatted(.number.precision(.fractionLength(2))))).monospacedDigit()
       }
       Slider(value: value, in: range)
     }
@@ -98,52 +102,52 @@ struct BrushPanel: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 11) {
         if s.extra.customGround != nil {
-          Button { s.painting=false; s.tool = .maps } label: { Label("Volver a mapas",systemImage:"chevron.left") }
+          Button { s.painting=false; s.tool = .maps } label: { Label(tr("Volver a mapas"),systemImage:"chevron.left") }
             .buttonStyle(GameButton())
         }
         CustomTerrainPanel(s:s)
         Divider()
-        Text("Pincel del mapa").font(.title3.bold())
-        Picker("Operación", selection: $s.brush.tool) {
+        Text(tr("Pincel del mapa")).font(.title3.bold())
+        Picker(tr("Operación"), selection: $s.brush.tool) {
           ForEach(BrushStroke.Tool.allCases, id: \.self) { t in
-            Text(t.rawValue).tag(t)
+            Text(tr(t.rawValue)).tag(t)
           }
         }.labelsHidden()
         slider("Radio", $s.brush.radius, 0.25...40)
         if s.brush.tool == .paint {
-          Picker("Capa PBR", selection: $s.brush.material) {
-            ForEach(0..<16, id: \.self) { i in Text("Material \(i+1)").tag(i) }
+          Picker(tr("Capa PBR"), selection: $s.brush.material) {
+            ForEach(0..<16, id: \.self) { i in Text(tr("Material \(i+1)")).tag(i) }
           }
           if s.city.id != "0d8ed6c5" {
-            Text("Solo los materiales 1 a 9 se pueden exportar en invierno. Los demás son locales.")
+            Text(tr("Solo los materiales 1 a 9 se pueden exportar en invierno. Los demás son locales."))
               .font(.caption).foregroundStyle(dim)
           }
           layer("Albedo", 0)
           layer("PBR", 1)
-          Text("Los PNG de material solo se ven en Metal.").font(.caption).foregroundStyle(dim)
+          Text(tr("La vista 3D identifica las capas por color. Los PNG se conservan en el proyecto.")).font(.caption).foregroundStyle(dim)
         } else if !s.brush.mask {
           slider("Altura", $s.brush.strength, 0.01...10)
         }
-        Button("Retirar último trazo") { s.undo() }.disabled(s.extra.brushes.isEmpty)
+        Button(tr("Retirar último trazo")) { s.undo() }.disabled(s.extra.brushes.isEmpty)
         Text(
-          "La máscara local comprueba el centro. Los límites y bloqueos originales siguen vigentes."
-        ).font(.caption).foregroundStyle(dim)
+          tr("La máscara local comprueba el centro. Los límites y bloqueos originales siguen vigentes."
+        )).font(.caption).foregroundStyle(dim)
         Divider()
         Group {
-          Text("Vista Metal").bold()
+          Text(tr("Vista 3D")).bold()
           slider("Azimut del sol", $s.extra.climate.sun, 0...360)
           slider("Niebla", $s.extra.climate.fog, 0...1)
-          Button("Restablecer luz de las 07:00") {
+          Button(tr("Restablecer luz de las 07:00")) {
             s.extra.climate.sun = Climate().sun
             s.extra.climate.fog = Climate().fog
           }
         }
         Group {
-          Text("Nieve y humo").bold()
+          Text(tr("Nieve y humo")).bold()
           slider("Nieve", $s.extra.climate.snow, 0...1)
           slider("Humo", $s.extra.climate.smoke, 0...1)
         }
-        Text("Guarda con ⌘S en .frostmod. El ambiente y las máscaras son locales.")
+        Text(tr("Guarda con ⌘S en .frostmod. El ambiente y las máscaras son locales."))
           .foregroundStyle(amber).font(.caption)
       }.padding(14)
     }
@@ -157,12 +161,6 @@ extension Studio {
     appendStroke(stroke)
   }
   func appendStroke(_ stroke: BrushStroke) {
-    guard extra.brushes.count < 4096,
-      extra.brushes.reduce(stroke.path.count, { $0 + $1.path.count }) <= 50000
-    else {
-      inform(Problem("Límite de trazos alcanzado."))
-      return
-    }
     redoBrush = []
     extra.brushes.append(stroke)
   }
@@ -209,9 +207,6 @@ struct CustomTerrainPanel: View {
       url = file
     }
     do {
-      guard s.extra.brushes.filter({ $0.field != nil }).count < 32 else {
-        throw Problem("Máximo de 32 mapas de alturas.")
-      }
       let field = HeightField(samples: try source.samples(url), span: span, keepCenter: keepCenter)
       s.appendStroke(BrushStroke(tool:.raise, radius:1, strength:strength, material:0,
                                  path:[s.grid.center],field:field))
@@ -220,52 +215,52 @@ struct CustomTerrainPanel: View {
 
   var body: some View {
     VStack(alignment:.leading,spacing:9) {
-      Label("Mapa personalizado",systemImage:"mountain.2").font(.headline)
-      Button("Crear base plana") {
+      Label(tr("Mapa personalizado"),systemImage:"mountain.2").font(.headline)
+      Button(tr("Crear base plana")) {
         s.appendStroke(Valley.relief(flat:true,center:s.grid.center))
-      }.help("Reinicia todas las alturas. Deshaz el trazo con ⌘Z.")
+      }.help(tr("Reinicia todas las alturas. Deshaz el trazo con ⌘Z."))
       if s.extra.customGround != nil {
-        Text("Guarda el terreno, los objetos y los trazos con ⌘S en un proyecto .frostmod.").font(.caption).foregroundStyle(dim)
+        Text(tr("Guarda el terreno, los objetos y los trazos con ⌘S en un proyecto .frostmod.")).font(.caption).foregroundStyle(dim)
       } else {
       if s.city.id == Valley.base {
-        Toggle("Novena ficha de Infinito",isOn:Binding(
+        Toggle(tr("Novena ficha de Infinito"),isOn:Binding(
           get:{s.extra.independent == true},set:{
             s.extra.independent = $0 ? true : nil
             if $0 { s.extra.exportTerrain = true }
           }))
         if s.extra.independent == true {
-          Text(Valley.warning).font(.caption).foregroundStyle(amber)
+          Text(tr(Valley.warning)).font(.caption).foregroundStyle(amber)
         }
       }
-      Toggle("Incluir terreno en el ZIP", isOn:Binding(
+      Toggle(tr("Incluir terreno en el ZIP"), isOn:Binding(
         get:{s.extra.exportTerrain == true},set:{s.extra.exportTerrain = $0 ? true : nil}))
       .disabled(s.extra.independent == true)
       if s.extra.exportTerrain == true && s.extra.independent != true {
-        Text(s.city.terrainScope).font(.caption).foregroundStyle(amber)
-        Text("0.5 · El ZIP y la prueba incluyen el relieve y los materiales originales. Los objetos y las colisiones mantienen su altura.")
+        Text(tr(s.city.terrainScope)).font(.caption).foregroundStyle(amber)
+        Text(tr("0.5 · El ZIP y la prueba incluyen el relieve y los materiales originales. Los objetos y las colisiones mantienen su altura."))
           .font(.caption).foregroundStyle(dim)
       }
       }
-      DisclosureGroup("Crear relieve",isExpanded:$expanded) {
+      DisclosureGroup(tr("Crear relieve"),isExpanded:$expanded) {
         VStack(alignment:.leading,spacing:8) {
-          Picker("Fuente",selection:$source) {
-            ForEach(HeightSource.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+          Picker(tr("Fuente"),selection:$source) {
+            ForEach(HeightSource.allCases,id:\.self) { Text(tr($0.rawValue)).tag($0) }
           }.labelsHidden()
           if source == .png {
-            Text("PNG cuadrado gris sin alfa. Negro hunde, gris 128 conserva y blanco eleva. Se adapta a 256 × 256 con el norte del plano arriba.")
+            Text(tr("PNG cuadrado gris sin alfa. Negro hunde, gris 128 conserva y blanco eleva. Se adapta a 256 × 256 con el norte del plano arriba."))
           }
-          Text("Lado · \(Int(span))").monospacedDigit()
+          Text(tr("Lado · \(Int(span))")).monospacedDigit()
           Slider(value:$span,in:50...500,step:5)
-          Text("Altura · " + number(strength)).monospacedDigit()
+          Text(tr("Altura · " + number(strength))).monospacedDigit()
           Slider(value:$strength,in:0.25...10,step:0.25)
-          Toggle("Proteger el centro",isOn:$keepCenter)
-          Text("Se suma al terreno alrededor del centro de la malla. Comprueba el resultado en Metal y usa ⌘Z para deshacer.")
+          Toggle(tr("Proteger el centro"),isOn:$keepCenter)
+          Text(tr("Se suma al terreno alrededor del centro de la malla. Comprueba el resultado en 3D y usa ⌘Z para deshacer."))
             .foregroundStyle(dim)
-          Button(source == .png ? "Elegir PNG y aplicar…" : "Aplicar relieve") { add() }
+          Button(tr(source == .png ? "Elegir PNG y aplicar…" : "Aplicar relieve")) { add() }
             .buttonStyle(.borderedProminent)
         }.padding(.top,6).font(.caption)
       }
-      Text("\(s.extra.brushes.filter { !$0.mask }.count) trazos de terreno · \(s.extra.brushes.filter { $0.mask }.count) de máscara")
+      Text(tr("\(s.extra.brushes.filter { !$0.mask }.count) trazos de terreno · \(s.extra.brushes.filter { $0.mask }.count) de máscara"))
         .font(.caption).foregroundStyle(dim)
     }.fixedSize(horizontal:false,vertical:true)
   }

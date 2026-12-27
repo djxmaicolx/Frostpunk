@@ -45,9 +45,8 @@ def same(x,y):
 
 def plans(files):
     changes={}
-    require(len(files)<=32,'Demasiados proyectos de árboles')
     for f in files:
-        raw,info=api.read_verified(f,max_bytes=1048576)
+        raw,info=api.read_verified(f,max_bytes=api.DOCUMENT_BYTES)
         if isinstance(files,dict) and files[f] is not None:
             require(files[f]==info['sha256'],'TREES_CHANGED '+f.name)
         p=api.parse_json(raw)
@@ -59,10 +58,33 @@ def plans(files):
                     and isinstance(c.get('campaigns',{}),dict) and (c['set'] or c.get('campaigns') or c.get('copy')),
                     'Cambio de árbol inválido')
             key=c['id']
-            require(re.fullmatch('[a-f0-9]{32}',key) and key!=ZERO and key not in changes and len(changes)<4096,
+            require(re.fullmatch('[a-f0-9]{32}',key) and key!=ZERO and key not in changes,
                     'Identificador repetido o incompatible en '+f.name)
             changes[key]=c
     return changes
+
+
+def plan_entries(files, owners=None):
+    """Leer múltiples proyectos FrostTrees/1 preservando el propietario para fusión por (tabla, guid, campo)."""
+    entries=[]
+    for f in files:
+        raw,info=api.read_verified(f,max_bytes=api.DOCUMENT_BYTES)
+        if isinstance(files,dict) and files[f] is not None:
+            require(files[f]==info['sha256'],'TREES_CHANGED '+f.name)
+        owner=(owners or {}).get(f) or f'legacy:{Path(str(f)).name}'
+        p=api.parse_json(raw)
+        require(isinstance(p,dict) and set(p)=={'schema','changes'} and p['schema']=='FrostTrees/1'
+                and isinstance(p['changes'],list) and p['changes'],'Proyecto de árboles incompatible')
+        for c in p['changes']:
+            require(isinstance(c,dict) and set(c)<={'id','copy','type','set','campaigns'} and
+                    c['type'] in (*FIELD,'event','dilemma') and isinstance(c['set'],dict)
+                    and isinstance(c.get('campaigns',{}),dict) and (c['set'] or c.get('campaigns') or c.get('copy')),
+                    'Cambio de árbol inválido')
+            key=c['id']
+            require(re.fullmatch('[a-f0-9]{32}',key) and key!=ZERO,
+                    'Identificador repetido o incompatible en '+f.name)
+            entries.append((owner,c))
+    return entries
 
 
 def localized(value,field,key,lang,depth=0):
@@ -131,7 +153,7 @@ def check_graph(kind,doc,soc):
             require(len(x['texts'])==3 and x['hours']>=0 and x['mode'] in (0,1,2) and x['state'] in (0,1) and
                     all(abs(v)<=100 for v in x['cell']) and x['tag'] in ('TECH_ENTRY','GOAL_ENTRY')
                     and all(k in MATERIALS and v>=0 for k,v in x['cost']),'Coste, posición o tiempo de investigación')
-        # Las condiciones de visibilidad pueden referirse a la misma investigación (Fábrica).
+
         direct={id(n) for n in soc.walk(x['requirements' if law else 'needs'])}
         for leaf in soc.walk([x['requirements'],x['show_requirements'],x['generator_missing']] if law else [x['needs'],x['conditions']]):
             if leaf['kind']=='FrostpunkCompositeRequirement':
@@ -148,32 +170,63 @@ def check_graph(kind,doc,soc):
         raise ValueError('Camino circular en '+rows[e.args[1][0]]['name']) from e
 
 
-def apply(framework,members,payload,files):
+def apply(framework,members,payload,files,*,composer=None,owners=None):
     try:
+        if composer is not None:
+            return build(framework,members,payload,plan_entries(files,owners),composer=composer)
         return build(framework,members,payload,plans(files))
     except (AttributeError,IndexError,KeyError,OverflowError,RecursionError,StopIteration,TypeError,struct.error) as error:
         raise ValueError('Estructura incompatible en los árboles · '+str(error)[:120]) from error
 
 
-def build(framework,members,payload,changes):
+def build(framework,members,payload,changes,*,composer=None):
     import tree_modifiers as modifiers, tree_effects as effects
     import tree_society as soc, tree_scenarios as sc, tree_tables as tech
     import tree_dilemmas as dilemmas, tree_gameevents as events
+    if isinstance(changes,dict):
+        entries=[('frosttrees',c) for c in changes.values()]
+    else:
+        entries=list(changes)
     profile=api.read_json(Path(__file__).with_name('TreeProfile.json'))
     codecs={TABLE[k]:(m.parse,m.serialize) for k,m in [('law',soc),('event',events),('dilemma',dilemmas),('campaign',sc),('modifier',modifiers),('effect',effects)]}
     codecs[TABLE['tech']]=tech.parse_tech,tech.encode_tech
-    modified={TABLE[c['type']] for c in changes.values()}
-    if any(c.get('campaigns') for c in changes.values()):
+    modified={TABLE[c['type']] for _,c in entries}
+    if any(c.get('campaigns') for _,c in entries):
         modified.add(TABLE['campaign'])
     needed=set(modified)
-    if any(c['type'] in ('event','law') for c in changes.values()):
+    if any(c['type'] in ('event','law') for _,c in entries):
         needed.add(TABLE['dilemma'])
-    if any(c['type'] in ('law','tech','effect','event','dilemma') for c in changes.values()):
+    if any(c['type'] in ('law','tech','effect','event','dilemma') for _,c in entries):
         needed.update((TABLE['modifier'],TABLE['effect']))
-    common=payload.setdefault('common',{})
-    original=members(framework,profile,{k:[] for k in needed if int(k,16) not in common}).get('common',{})
-    docs={k:codecs[k][0]((common if int(k,16) in common else original)[int(k,16)]) for k in needed}
+
+
+    table_owners={}
+    if composer is not None:
+        for owner,c in entries:
+            kind,key=c['type'],c['id']
+            table_hex=TABLE[kind]
+            table_owners.setdefault(table_hex,[]).append(owner)
+            if 'copy' in c:
+                composer.claim(f'ast:common/{table_hex}',f'{key}.__copy__',owner)
+                composer.claim('campaign:tree_node',f'{kind}:{key}',owner)
+            for field in sorted(c['set']):
+                composer.claim(f'ast:common/{table_hex}',f'{key}.{field}',owner)
+            for sid,states in sorted(c.get('campaigns',{}).items()):
+                table_owners.setdefault(TABLE['campaign'],[]).append(owner)
+                for state_key in sorted(states):
+                    composer.claim(f'ast:common/{TABLE["campaign"]}',f'{sid}.{kind}.{key}.{state_key}',owner)
+
+    common=composer.payload.setdefault('common',{}) if composer is not None else payload.setdefault('common',{})
+    if composer is not None:
+        def load_table(fam,ident):
+            return members(framework,profile,{f'{ident:08x}':[]})[fam][ident]
+        docs={k:codecs[k][0](composer.get_member('common',int(k,16),load_table)) for k in needed}
+    else:
+        original=members(framework,profile,{k:[] for k in needed if int(k,16) not in common}).get('common',{})
+        docs={k:codecs[k][0]((common if int(k,16) in common else original)[int(k,16)]) for k in needed}
+
     ids,groups,lang={},{},{}
+    lang_by_owner={}
     for kind,k in TABLE.items():
         if k not in docs or kind=='campaign':
             continue
@@ -181,25 +234,29 @@ def build(framework,members,payload,changes):
         lists=[model[FIELD[kind]]] if kind in FIELD else [x['entries'] for x in model['directories']]
         groups[kind]={x['id']:rows for rows in lists for x in rows}
         ids[kind]=soc.index(x for rows in lists for x in rows)
-    # Tomar todas las plantillas antes de aplicar cambios. El orden de proyectos no altera la herencia.
-    for key,c in changes.items():
+
+    for _,c in entries:
         if 'copy' in c:
-            kind,src=c['type'],c['copy']
+            key,kind,src=c['id'],c['type'],c['copy']
             require(src in groups[kind] and all(key not in m for m in ids.values()),'Plantilla o identidad de copia inválida')
             row=deepcopy(ids[kind][src])
             row['id']=key
             groups[kind][src].append(row)
             ids[kind][key]=row
-    for key,c in changes.items():
-        kind=c['type']
+    for owner,c in entries:
+        key,kind=c['id'],c['type']
         row=ids[kind][key]
         require(c['set'].keys()<=row.keys()-{'id','kind','at','end','codec'},'Propiedad de árbol desconocida')
-        row.update(localized(c['set'],'','Generated/FrostEditor/'+key,lang))
+        local_lang={}
+        row.update(localized(c['set'],'','Generated/FrostEditor/'+key,local_lang))
+        if local_lang:
+            lang.update(local_lang)
+            lang_by_owner.setdefault(owner,{}).update(local_lang)
         if 'copy' in c:
             for field in ('triggers','choices'):
                 for j,part in enumerate(row.get(field,[])):
                     part['id']=uuid.uuid5(uuid.UUID(key),field+str(j)).hex
-            # Las acciones diferidas y sorteos tienen su propia identidad dentro de la copia.
+
             for j,node in enumerate(soc.walk(row)):
                 if 'guid' in node and node['kind']=='FrostpunkTimedEffect':
                     node['guid']=uuid.uuid5(uuid.UUID(key),'timer'+str(j)).hex
@@ -232,15 +289,27 @@ def build(framework,members,payload,changes):
         require(len(output)<=8388608,'Tabla demasiado grande')
         verify=read(output)
         require(same(clean(docs[k]),clean(verify)) and write(verify)==output,'Campo no representable en '+k)
-        common[int(k,16)]=output
+        if composer is not None:
+            owners_for_table=sorted(set(table_owners.get(k,['frosttrees'])))
+            t_owner=owners_for_table[0] if len(owners_for_table)==1 else 'frosttrees'
+            composer.put_member('common',int(k,16),output,allow_replace=True,owner=t_owner,mode='STRUCTURAL_CODEC')
+        else:
+            common[int(k,16)]=output
     if lang:
-        pack=payload.setdefault('localizations',{})
-        for k,b in members(framework,profile,{'93d6426a':[],'781880b4':[]})['localizations'].items():
-            require(k not in pack,'Conflicto de idiomas')
-            rows=tech.parse_lang(b)
-            require(lang.keys().isdisjoint(key for _,key,_ in rows),'Texto duplicado')
-            rows.extend((0,key,v) for key,v in sorted(lang.items()))
-            out=tech.encode_lang(rows)
-            require(tech.encode_lang(tech.parse_lang(out))==out,'Idioma no representable')
-            pack[k]=out
-    return dict(changes=len(changes),texts=len(lang),tables=sorted(modified))
+        if composer is not None:
+            def load_lang(fam,ident):
+                return members(framework,profile,{f'{ident:08x}':[]})[fam][ident]
+            for lid in (0x93d6426a,0x781880b4):
+                for owner,owner_texts in lang_by_owner.items():
+                    composer.merge_lang(lid,owner_texts,owner,load_lang,additions=owner_texts.keys())
+        else:
+            pack=payload.setdefault('localizations',{})
+            for k,b in members(framework,profile,{'93d6426a':[],'781880b4':[]})['localizations'].items():
+                require(k not in pack,'Conflicto de idiomas')
+                rows=tech.parse_lang(b)
+                require(lang.keys().isdisjoint(key for _,key,_ in rows),'Texto duplicado')
+                rows.extend((0,key,v) for key,v in sorted(lang.items()))
+                out=tech.encode_lang(rows)
+                require(tech.encode_lang(tech.parse_lang(out))==out,'Idioma no representable')
+                pack[k]=out
+    return dict(changes=len(entries),texts=len(lang),tables=sorted(modified))

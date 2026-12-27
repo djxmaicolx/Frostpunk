@@ -43,7 +43,7 @@ class Palette:
     def color(self,block):
         for match in re.finditer(rb'[ -~]{3,170}\.dds',block,re.I):
             path=match[0].decode().lower().replace('\\','/')[:-4]+'.texture'
-            if not re.search(r'(?:_(alb|col|dif|diff|color|c)(_|\.| )|[0-9]col\.|/re_wood_002\.)',path):
+            if not re.search(r'(?:_(alb|col|dif|diff|color|c|d)(_|\.| )|[0-9]col\.|/re_wood_002\.)',path):
                 continue
             row=self.rows.get(path)
             if row is not None:
@@ -92,7 +92,7 @@ class Palette:
         alpha='environment/tree/' in row['resolved']
         limit=1024 if alpha or any(x in row['resolved'] for x in ('generator','silo','reloading','holepart','street','cliff','rock','tent_003')) else 512
         if channels:limit=1024 if 'cliff' in row['resolved'] or 'wall' in row['resolved'] else 512
-        if channels=='sprite':limit=1024
+        if channels=='sprite' or 'buildings/' in row['resolved']:limit=1024
         index=max([i for i,(a,b,_) in enumerate(levels) if max(a,b)<=limit] or [0])
         x,y,length=levels[index]
         pos=144+sum(m[2] for m in levels[:index])
@@ -143,7 +143,9 @@ def index_groups(raw,offset,size,count,palette,partial=False):
         if total==count and cursor*2==size:
             return data
     if size==6*count:
-        return [(None,raw[offset:offset+size])]
+        # A single range without a group header may specify an albedo.
+        # Keep materials from bleeding across partially identified groups.
+        return [(palette.color(tail) if partial and not data and len(set(re.findall(rb'[ -~]{3,170}_(?:alb|col|dif|diff|color|c|d)(?:_[^\x00]*)?\.dds',tail,re.I)))==1 else None,raw[offset:offset+size])]
     if partial:
         # Hay plantillas que solo declaran una selección del búfer compartido.
         # Dibujar únicamente rangos explícitos, sin confundir relleno con triángulos.

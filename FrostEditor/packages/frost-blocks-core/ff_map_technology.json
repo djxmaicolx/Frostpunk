@@ -1,0 +1,22 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_map_technology",
+  "operation": "map_technology",
+  "category": "Mapa",
+  "messageEs": "Tecnología %1 %2",
+  "inputs": [
+    {
+      "type": "Choice",
+      "name": "TECH",
+      "default": "b2a6e82ee3c091bde745fdafe81388a6"
+    },
+    {
+      "type": "Choice",
+      "name": "STATE",
+      "default": "researched"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

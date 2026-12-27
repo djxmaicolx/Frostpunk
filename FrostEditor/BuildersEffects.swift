@@ -21,6 +21,7 @@ struct BuildersSprite: Decodable {
 }
 
 // Un lote por textura. Edad y posición se calculan en la GPU sin regenerar las partículas.
+#if !FROST_EDITOR_APP
 struct BuildersEffects {
   typealias V = SIMD4<Float>
   private struct Batch {
@@ -222,3 +223,4 @@ struct BuildersEffects {
     }
     """
 }
+#endif

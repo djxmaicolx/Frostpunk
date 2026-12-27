@@ -1,0 +1,17 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_type_category",
+  "operation": "type_category",
+  "category": "Mi edificio",
+  "messageEs": "Categoría %1",
+  "inputs": [
+    {
+      "name": "CATEGORY",
+      "type": "Choice",
+      "default": "Recursos"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

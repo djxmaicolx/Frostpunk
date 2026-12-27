@@ -20,13 +20,13 @@ def export(atlas,folder):
     result={}
     def add(key,name,group,icon,kind='city',parts=None,source=''):
         result[key]=dict(id=key,name=name,group=group,icon=icon,kind=kind,parts=parts or [],source=source)
-    seen=set()
+    donors={}
     for city in atlas['maps']:
-        for kind,name,pos,parts,_,_ in city['objects']:
-            if not parts or parts[0][0] in seen:
+        for kind,name,pos,parts,guid,_ in city['objects']:
+            if not parts or parts[0][0] in donors:
                 continue
             mesh=parts[0][0]
-            seen.add(mesh)
+            donors[mesh]=(city['id'],guid)
             label=re.sub(r'_\d{3}$','',name)
             if kind=='forest':
                 title='Árbol' if label.startswith('tree') else 'Bosque'
@@ -71,7 +71,97 @@ def export(atlas,folder):
             ordinal[title]+=1
             a['name']=f'{title} {ordinal[title]:02}'
     complete(atlas,folder,result)
+    map_roles(folder,result,donors)
     (folder/'Assets.json').write_text(json.dumps(list(result.values()),ensure_ascii=False,allow_nan=False))
+
+
+def map_roles(folder,assets,donors):
+    """Separate direct clones from instances composed by FrostRoles."""
+    import sqlite3
+    from contextlib import closing
+    import campaigns as c
+    import frost
+    direct=set(json.loads((folder/'ExportableAssets.json').read_bytes()))
+    lots=json.loads((folder/'Construction.json').read_bytes())['lots']
+    cards=json.loads((folder/'BuildingCards.json').read_bytes())
+    codec=c.scenes.entities.Codec(c.scenes.profile.schema())
+    with closing(frost.db_open()) as db:
+        db.row_factory=sqlite3.Row
+        refs={r['key']:r for r in c.spatial.graphics.inventory(db)}
+    meshes={r['id']:k for k,r in refs.items() if r['kind']==1}
+    # Fingerprint of roles.meshes in the FrostFramework 0.6 map profile.
+    # A label, thumbnail or eight-digit ID alone cannot establish a model.
+    c.check(frost.identity(meshes)=='90cabc3cf722e09731d376770ec0adb64e8da72fdc9649e8a52dfa9ddeb93eee'
+            and meshes.keys()=={k for k,v in assets.items() if v['parts']}
+            and lots.keys()<=direct<=donors.keys(),'Perfil de mallas de FrostMaps incompatible')
+    # A direct clone retains the donor layer in its own scene.
+    # Reuse the terrain mask, including forests.
+    masks={}
+    for city in json.loads((folder/'Maps.json').read_bytes()):
+        if city['preset'] is None or len(city['variants'])<2:
+            continue
+        scene=city['id']
+        data=json.loads((folder/'Terrain'/scene/'Scene/scene.json').read_bytes())
+        c.check(data['sha']==city['sha'] and data['variants']==city['variants'],'Capas de '+scene)
+        masks[scene]=(data['variants'],data['masks'])
+    for mesh in direct:
+        scene,guid=donors[mesh]
+        if scene not in masks:
+            continue
+        names,layers=masks[scene]
+        hidden=[scene+'/'+name for i,name in enumerate(names) if not layers[guid] & (1<<i)]
+        if hidden:
+            assets[mesh]['mapHidden']=hidden
+    # House has a dedicated sector in FrostRoles. For other buildings,
+    # distinguish the donor from templates that share its facade.
+    buildings={}
+    for guid,card in cards.items():
+        base=card['models'][0][0]
+        name=card['template']
+        if name!='House' and not (base in lots and assets[base]['source']==name):
+            continue
+        role='Vivienda' if name in ('Tent','Bunkhouse','House') else 'Construcción'
+        row=refs[guid]
+        body=codec.decode_template(frost.load(row),row)['body']
+        # Follow replacements for the primary mesh. Ruins, accessories and
+        # construction stages do not inherit the building role.
+        variants={v['Source compound'] for group in body['Components']
+                  if group['$type']=='FrostpunkCompoundElementReplacerComponentTemplate'
+                  for v in c.scenes.entities.atlas.walk(group) if 'Source compound' in v}
+        for variant in variants|{guid}:
+            row=refs[variant]
+            part=body if variant==guid else codec.decode_template(frost.load(row),row)['body']
+            main,=[v for v in c.scenes.entities.atlas.walk(part) if v['$type']=='CompoundTemplateElement'
+                   and v['Name'].lower().lstrip('~') in ('mesh','mesh_one')]
+            mesh=frost.key(main['Template name'].lower().replace('\\','/')+'.binarytemplate')
+            c.check(mesh in meshes and (variant!=guid or mesh==base)
+                    and buildings.setdefault(mesh,(role,guid))==(role,guid),'Variante ambigua · '+name)
+    c.check(len(set(buildings.values()))==14 and lots.keys()<=buildings.keys(),'Sectores de FrostMaps')
+    groups={'Naturaleza':'Naturaleza','Ambiente':'Ambiente','Infraestructuras':'Infraestructura'}
+    for mesh in meshes.keys()-direct:
+        entry=assets[mesh]
+        row=refs[meshes[mesh]]
+        raw=frost.load(row)
+        body=c.spatial.graphics.decode_template(raw,row,codec)
+        components={v['$type'] for v in body['Components']}
+        if any(abs(point[axis])>10000 for point in body['Static bounding box'] for axis in (0,2)):
+            # FrostMaps checks the local footprint before applying scale.
+            entry['mapLimit']='La huella supera el límite de FrostMaps.'
+            continue
+        if 'GraphMeshComponentTemplate' in components:
+            # A static instance produces no graph entity or vertices.
+            entry['mapLimit']='Requiere un grafo de contorno.'
+            continue
+        if 'LightProbeComponentTemplate' in components and b'MeshSolidDebugView' in raw[body['$end']:]:
+            entry['mapLimit']='Sonda visible solo en depuración.'
+            continue
+        if 'EntityArrangerComponentTemplate' in components:
+            entry['mapWarning']='Distribuidor de sondas de luz.'
+        if components & {'FrostpunkStreetWorkComponentTemplate','FrostpunkCellOccupierComponentTemplate'}:
+            entry['mapWarning']='Control de obra de calle.'
+        kind,key=buildings.get(mesh,(groups.get(entry['group'],'Decoración'),''))
+        entry['mapRole']=dict(kind=kind,template=key)
+
 
 # Estas entradas se cargan al colocarlas. El atlas inicial mantiene su tamaño.
 BUILDING_NAMES = {
@@ -128,15 +218,15 @@ def complete(atlas,folder,result):
         paths=dict(db.execute('select id,path from template where kind=1 and id is not null'))
         codec=c.scenes.entities.Codec(c.scenes.profile.schema())
         palette=c.Palette(db)
-        # Metal usa el albedo para las piezas del catálogo, sin los relieves del atlas.
-        texture=palette.texture
-        palette.texture=lambda row,channels=None: None if channels else texture(row)
+        # Request relief only for visible parts. Variants that share a
+        # material reuse the same image.
         for row in c.spatial.graphics.inventory(db):
             if row['kind']!=1:continue
             key=row['id']
             if key in result:continue
             if key not in atlas['meshes']:
                 mesh=c.geometry(row,codec,palette,preview=True)
+                mesh['relief']={k:palette.normals[k] for _,_,k in mesh['parts'] if k in palette.normals}
                 (models/(key+'.json')).write_text(json.dumps(mesh,allow_nan=False,separators=(',',':')))
             name,group,icon,kind=describe(paths[key] or '',row['label'])
             result[key]=dict(id=key,name=name,group=group,icon=icon,kind=kind,

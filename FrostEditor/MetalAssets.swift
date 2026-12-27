@@ -32,6 +32,7 @@ struct MetalAtlas: Decodable {
     let o: SIMD3<Float>
     let u: Float
     let parts: [Piece]
+    let relief: [String:String]?
 
     static func readModel(_ bytes: Data) throws -> Self {
       var mesh = try JSONDecoder().decode(Self.self, from: bytes)
@@ -71,6 +72,7 @@ struct MetalAtlas: Decodable {
   }
 }
 
+#if !FROST_EDITOR_APP
 final class MetalAssets {
   typealias M = simd_float4x4
   typealias V = SIMD4<Float>
@@ -399,3 +401,4 @@ extension MetalAssets {
     return Geometry(vertices: buffer, parts: parts, indexed: true)
   }
 }
+#endif

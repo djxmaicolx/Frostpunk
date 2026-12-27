@@ -32,7 +32,7 @@ struct TrialMapTap {
         if let hit {
             s.trialChoice=""
             if let o=s.trialObjects.first(where:{$0.id==hit}) {s.showInstance(o)}
-            else if s.trialSites[hit] != nil || s.trial.heaps[hit] != nil || s.activePoints.contains(where:{$0.id==hit}) {
+            else if s.trialSites[hit] != nil || s.trial.heaps[hit] != nil || s.marker(hit) != nil {
                 s.selected=hit
                 s.tool = .assets
             }
@@ -63,10 +63,10 @@ struct MapCanvas:View {
     var dragging:Bool {s.painting || s.tool == .streets || shiftZone || moving != nil || placed != nil || handle != nil || placingAnchor != nil || edge != nil}
     @GestureState private var magnification:CGFloat = 1
     var visible:[Marker] {
-        s.activePoints.filter{!s.extra.hidden.contains($0.id)}.filter {s.trial.active || s.filter=="Todos" || s.filter==$0.kind || (s.filter=="Cambios" && position($0) != s.originalPoint($0))}
+        s.mapMarkers.filter{!s.hiddenMarker($0)}.filter {s.trial.active || s.filter=="Todos" || s.filter==$0.kind || (s.filter=="Cambios" && position($0) != s.originalPoint($0))}
             .sorted{$0.kind=="Árboles" && $1.kind != "Árboles"}
     }
-    func position(_ p:Marker)->[Double] {s.maps.now.moves[p.id]?.after ?? p.pos}
+    func position(_ p:Marker)->[Double] {s.maps.now.position(p)}
     var body:some View {
         GeometryReader { geo in
             let shift = CGSize(width:pan.width+(!dragging ? offset.width:0),height:pan.height+(!dragging ? offset.height:0))
@@ -268,7 +268,7 @@ struct MapCanvas:View {
                 ctx.stroke(Path(ellipseIn:rect),with:.color(color),lineWidth:1)
                 ctx.draw(Image(systemName:symbol).resizable().renderingMode(.template),in:rect.insetBy(dx:4,dy:4))
                 let sign = landmark.name=="Almacén" ? -1.0:1.0
-                let text = Text(landmark.name).font(.system(size:10,weight:.semibold)).foregroundColor(color)
+                let text = Text(tr(landmark.name)).font(.system(size:10,weight:.semibold)).foregroundColor(color)
                 ctx.draw(text,at:CGPoint(x:spot.x,y:spot.y+sign*18))
             }
         }
@@ -279,17 +279,22 @@ struct MapCanvas:View {
             let tree = p.kind=="Árboles"
             let r:CGFloat = tree ? 3.2:5.7
             func circle(_ d:CGFloat)->Path {Path(ellipseIn:CGRect(x:pt.x-d,y:pt.y-d,width:d*2,height:d*2))}
-            if p.id==s.selected || s.maps.now.moves[p.id] != nil {
-                ctx.stroke(circle(r+4),with:.color(p.id==s.selected ? .white:amber),lineWidth:2)
+            let selected=p.id==s.selected || p.owner==s.selected
+            if selected || position(p) != s.originalPoint(p) {
+                ctx.stroke(circle(r+4),with:.color(selected ? .white:amber),lineWidth:2)
             }
             ctx.fill(circle(r+1),with:.color(ink.opacity(0.85)))
             ctx.fill(circle(r),with:.color(palette[p.kind] ?? .white))
+            if let site=p.site, p.shared {
+                let label=Text(String(site.number)).font(.system(size:9,weight:.heavy)).foregroundColor(.white)
+                ctx.draw(label,at:pt)
+            }
         }
         ctx.opacity=1
         for var o in s.allObjects where o.enabled && !s.extra.hidden.contains(o.id) {
             if o.id==placed?.id {o.pos[0]+=offset.width/proj.scale;o.pos[1]-=offset.height/proj.scale}
             var invalid=false
-            if o.id==placed?.id && o.lot(layout.lots) != nil && hypot(offset.width,offset.height)>3 {
+            if s.extra.customGround == nil && o.id==placed?.id && o.lot(layout.lots) != nil && hypot(offset.width,offset.height)>3 {
                 if let preview=try? layout.snap(o,turn:o.polar?.turn ?? 0) {o=preview}
                 else {invalid=true;o.polar=nil}
             }
@@ -321,7 +326,7 @@ struct MapCanvas:View {
                 ctx.fill(Path(box),with:.color(ink))
                 ctx.fill(Path(CGRect(x:box.minX,y:box.minY,width:36*unit.progress,height:4)),with:.color(amber))
             }
-            if active {ctx.draw(Text(o.name).font(.caption.bold()).foregroundColor(amber),at:CGPoint(x:q.x,y:q.y+20))}
+            if active {ctx.draw(Text(tr(o.name)).font(.caption.bold()).foregroundColor(amber),at:CGPoint(x:q.x,y:q.y+20))}
         }
         if s.trial.active,let areas=s.choiceAreas {
             for area in areas {
@@ -345,24 +350,24 @@ struct CityList:View {
     var body:some View {
         ScrollView{
             VStack(alignment:.leading,spacing:2){
-                Text("Mapas").font(.custom("Georgia",size:23)).padding(.bottom,8)
-                Text("PERSONALIZADOS").captionStyle().padding(.bottom,5)
+                Text(tr("Mapas")).font(.custom("Georgia",size:23)).padding(.bottom,8)
+                Text(tr("PERSONALIZADOS")).captionStyle().padding(.bottom,5)
                 if s.extra.customGround != nil {
                     Button {s.section = .workshop; s.workshopTab = 0} label: {
-                        Label("Exportar FrostCity…",systemImage:"square.and.arrow.up")
+                        Label(tr("Exportar FrostCity…"),systemImage:"square.and.arrow.up")
                     }.buttonStyle(GameButton())
                 }
-                Button {s.createTerrain()} label: {Label("Crear terreno…",systemImage:"plus")}.buttonStyle(GameButton(primary:true))
-                Button {s.open()} label: {Label("Abrir mapa…",systemImage:"folder")}.buttonStyle(GameButton())
-                    .help("Proyecto .frostmod, mapa .frostscene, ZIP de FrostCity o diseño JSON")
+                Button {s.createTerrain()} label: {Label(tr("Crear terreno…"),systemImage:"plus")}.buttonStyle(GameButton(primary:true))
+                Button {s.open()} label: {Label(tr("Abrir mapa…"),systemImage:"folder")}.buttonStyle(GameButton())
+                    .help(tr("Proyecto .frostmod, mapa .frostscene, ZIP de FrostCity o diseño JSON"))
                 HStack {
-                    Button("Ver Proyectos") { NSWorkspace.shared.open(s.library.folder) }
+                    Button(tr("Ver Proyectos")) { NSWorkspace.shared.open(s.library.folder) }
                     Spacer()
-                    Button { s.refreshProjects() } label: { Image(systemName:"arrow.clockwise") }.help("Actualizar proyectos")
+                    Button { s.refreshProjects() } label: { Image(systemName:"arrow.clockwise") }.help(tr("Actualizar proyectos"))
                 }.padding(.vertical,6)
-                if let error = s.shelfError { Text(error).font(.caption).foregroundStyle(amber) }
+                if let error = s.shelfError { Text(tr(error)).font(.caption).foregroundStyle(amber) }
                 else if s.mapShelf.isEmpty {
-                    Text("Añade carpetas .frostmod a Proyectos para verlas aquí.").font(.caption).foregroundStyle(dim)
+                    Text(tr("Añade carpetas .frostmod a Proyectos para verlas aquí.")).font(.caption).foregroundStyle(dim)
                 }
                 ForEach(s.mapShelf) { entry in
                     let current = s.workURL?.path == entry.id
@@ -370,7 +375,7 @@ struct CityList:View {
                     Entry(title:repeated ? entry.url.deletingPathExtension().lastPathComponent : entry.name,icon:"shippingbox",active:current,marked:current && s.dirty) {
                         guard !current else {return}
                         do { try s.loadWorkspace(entry.url) } catch { inform(error) }
-                    }.help(entry.url.lastPathComponent)
+                    }.help(tr(entry.url.lastPathComponent))
                 }
                 if let title = s.extra.customTitle, !s.mapShelf.contains(where: { $0.id == s.workURL?.path }) {
                     Text(s.workURL == nil ? "SIN GUARDAR" : "ABIERTO FUERA DE PROYECTOS").captionStyle().padding(.top,8)
@@ -381,17 +386,17 @@ struct CityList:View {
                     if s.extra.customGround == nil { s.extra.exportTerrain=true }
                     s.brush.tool = .raise
                     s.painting=true
-                } label: {Label("Editar terreno",systemImage:"paintbrush")}.buttonStyle(GameButton()).padding(.bottom,5)
-                Button {s.section = .land} label: {HStack { GameIcon(name:"location.north.circle");Text("Editar Tierrahelada") }}.buttonStyle(GameButton()).padding(.bottom,12)
-                Text("ORIGINALES").font(.headline).foregroundStyle(ice).padding(.bottom,5)
-                Text("ESCENARIOS").captionStyle().padding(.bottom,5)
+                } label: {Label(tr("Editar terreno"),systemImage:"paintbrush")}.buttonStyle(GameButton()).padding(.bottom,5)
+                Button {s.section = .land} label: {HStack { GameIcon(name:"location.north.circle");Text(tr("Editar Tierrahelada")) }}.buttonStyle(GameButton()).padding(.bottom,12)
+                Text(tr("ORIGINALES")).font(.headline).foregroundStyle(ice).padding(.bottom,5)
+                Text(tr("ESCENARIOS")).captionStyle().padding(.bottom,5)
                 ForEach(campaignOrder,id:\.self){name in
                     if let c = s.engine.maps.first(where:{$0.titles["campaign"]==name}){row(c)}
                 }
                 Divider().padding(.vertical,13)
-                Text("MODO INFINITO").captionStyle()
+                Text(tr("MODO INFINITO")).captionStyle()
                 Picker("",selection:$s.mode){
-                    ForEach(["Endurance","Serenity","Builders"],id:\.self){Text(modes[$0]!).tag($0)}
+                    ForEach(["Endurance","Serenity","Builders"],id:\.self){Text(tr(modes[$0]!)).tag($0)}
                 }.labelsHidden().padding(.vertical,7)
                 ForEach(s.engine.maps.filter{$0.titles["campaign"]==nil}.sorted{$0.name(s.mode)<$1.name(s.mode)}){row($0)}
             }.padding(.horizontal,16).padding(.vertical,21)
@@ -406,34 +411,45 @@ struct Coordinates:View {
     @State var x=""
     @State var z=""
     var body:some View {
-        let pos=s.maps.now.moves[marker.id]?.after ?? marker.pos
-        HStack(spacing:10){
+        let pos=s.maps.now.position(marker)
+        let restore=marker.shared ? s.maps.now.attachedPosition(marker) : s.originalPoint(marker)
+        HStack(spacing:7){
             Circle().fill(palette[marker.kind] ?? .white).frame(width:9,height:9)
-            Text(marker.kind + (marker.local == true ? " · Local" : "")).bold().help(marker.local == true ? "Traslado local. No incluido en el perfil de FrostFramework 0.5." : marker.kind)
+            Text(tr(marker.kind) + marker.siteLabel + (marker.local == true ? " · Local" : "")).bold().lineLimit(1)
             Spacer()
-            Text("X");TextField("Horizontal",text:$x).frame(width:100)
-            Text("Z");TextField("Vertical",text:$z).frame(width:100)
-            Button("Mover"){do{try s.move(marker,to:[decimal(x),decimal(z)])}catch{inform(error)}}
-            Button("Restaurar"){s.move(marker,to:s.originalPoint(marker))}.disabled(pos==s.originalPoint(marker))
+            Text(tr("X"));TextField(tr("Horizontal"),text:$x).frame(width:74)
+            Text(tr("Z"));TextField(tr("Vertical"),text:$z).frame(width:74)
+            Button(tr("Mover")){apply(pos,false)}
+            if marker.shared {
+                Button(authorText("Mover ambas","Move both")){apply(pos,true)}
+                    .help(authorText("Desplaza el yacimiento completo y recupera la separación original.","Move the entire deposit and restore the original spacing."))
+            }
+            Button(tr("Restaurar")){s.move(marker,to:restore)}.disabled(pos==restore)
             Button{ s.selected=nil }label:{Image(systemName:"xmark")}.buttonStyle(.plain)
-        }.onChange(of:pos,initial:true){_,value in x=number(value[0]);z=number(value[1])}
+        }.controlSize(.small).onChange(of:pos,initial:true){_,value in x=number(value[0]);z=number(value[1])}
+    }
+    func apply(_ pos:[Double],_ together:Bool) {
+        do {
+            let target=try [x,z].enumerated().map { i,text in text==number(pos[i]) ? pos[i] : try decimal(text) }
+            s.move(marker,to:target,together:together)
+        } catch {inform(error)}
     }
 }
 enum MapViewMode:String,CaseIterable {
-    case metal="Metal",three="3D",plan="Plano"
+    case three="3D",plan="Plano"
 }
 extension City {
     var mapViews:[MapViewMode] {
-        titles["campaign"] != nil ? [.metal,.three,.plan] : [.metal,.plan]
+        [.three,.plan]
     }
 }
 struct MapScreen:View {
     @ObservedObject var s:Studio
     @State var zoom = 1.0
     @State var pan = CGSize.zero
-    var preferred:MapViewMode = .metal
+    var preferred:MapViewMode = .three
     @State private var chosen:MapViewMode?
-    var options:[MapViewMode] {s.trial.active ? [.metal,.plan]:s.city.mapViews}
+    var options:[MapViewMode] {s.city.mapViews}
     var mode:MapViewMode {
         let request=chosen ?? preferred
         return options.contains(request) ? request:options[0]
@@ -443,49 +459,49 @@ struct MapScreen:View {
     @State var references = true
     @State var labels3D = false
     func center(){zoom=1;pan = .zero}
-    var metalChanges:BuildersChanges {
-        var edits=BuildersChanges(moves:s.maps.now.moves,hidden:Set(s.extra.hidden))
-        edits.variant = s.sceneVariant
-        edits.customRoots = s.extra.customGround.map { Set($0.roots) }
-        for ref in s.city.landmarks {
-            if let pos=s.design.anchors[ref.id] {edits.moves[ref.id]=Move(before:ref.pos,after:pos)}
-        }
-        return edits
-    }
-    var lab:Bool {mode == .metal}
     var three:Bool {mode == .three}
     func chooseView(_ value:MapViewMode){
         chosen=value
-        if value == .three && (s.tool == .zones || s.tool == .start || s.painting) {
-            s.tool = .maps
-            s.painting=false
-        }
+    }
+    var variants:[String] {
+        (s.city.variants ?? []).filter { $0.hasPrefix("Builders") == s.variantKey.hasSuffix("-builders") }
     }
     var header:some View {
         HStack(spacing:11){
             VStack(alignment:.leading,spacing:3){
-                Text(s.extra.customTitle ?? s.city.name(s.mode)).font(.title3.bold()).lineLimit(1)
-                Text((s.extra.customGround != nil || s.extra.includesTerrain) ? "Mapa personalizado" : s.maps.now.design != nil ? "Diseño local":campaign ? "Escenario":"Infinito · "+modes[s.mode]!).foregroundStyle(dim).font(.caption)
+                Text(s.extra.customTitle ?? tr(s.city.name(s.mode))).font(.title3.bold()).lineLimit(1)
+                Text(tr((s.extra.customGround != nil || s.extra.includesTerrain) ? "Mapa personalizado" : s.maps.now.design != nil ? "Diseño local":campaign ? "Escenario":"Infinito · "+modes[s.mode]!)).foregroundStyle(dim).font(.caption)
             }
             Spacer()
+            if variants.count > 1 && !s.trial.active && s.extra.customGround == nil {
+                Picker(tr("Variante"),selection:Binding(get:{s.sceneVariant},set:{ value in
+                    s.sceneVariants[s.variantKey]=value
+                    if s.extra.mapOrigin != nil {s.extra.mapOrigin?.variant=value}
+                })) { ForEach(variants,id:\.self) { Text(tr($0)).tag($0) } }
+                .labelsHidden().frame(width:104).help(tr("Variante de la escena"))
+            }
             if options.count > 1 {
-                Picker("Vista",selection:Binding(get:{mode},set:chooseView)){
-                    ForEach(options,id:\.self){Text($0.rawValue).tag($0)}
-                }.labelsHidden().pickerStyle(.menu).frame(width:96).help("Vista del mapa")
+                Picker(tr("Vista"),selection:Binding(get:{mode},set:chooseView)){
+                    ForEach(options,id:\.self){Text(tr($0.rawValue)).tag($0)}
+                }.labelsHidden().pickerStyle(.menu).frame(width:96).help(tr("Vista del mapa"))
             }
             if !s.trial.active {
+            Menu(tr("FrostMapEditor")) {
+                Button(tr("Abrir revisión del juego…")){s.selectMapProject()}
+                Button(tr("Guardar revisión para el juego…")){s.exportMapProject()}
+            }.fixedSize().help(tr("Intercambiar mapas .frostproject con el editor del juego"))
             Actions(s:s)
             if s.maps.now.design != nil {
                 Button {s.verify(design:true)}label:{Image(systemName:s.verifying ? "hourglass":"checkmark.diamond")}
-                    .disabled(s.verifying).help("Revisar el diseño y los posibles solapes en memoria")
+                    .disabled(s.verifying).help(tr("Revisar el diseño y los posibles solapes en memoria"))
             }
             Menu {
-                Button("Validar mod"){s.cook(.check)}.disabled(s.busy)
-                Button("Exportar ZIP completo…"){s.cook(.zip)}.disabled(s.busy)
+                Button(tr("Validar mod")){s.cook(.check)}.disabled(s.busy)
+                Button(tr("Exportar ZIP completo…")){s.cook(.zip)}.disabled(s.busy)
                 Divider()
-                if s.maps.now.design != nil {Button("Revisar diseño…"){s.verify(design:true)}.disabled(s.verifying)}
-                if s.design.objects.contains(where:{$0.enabled && $0.polar==nil && $0.lot(s.engine.construction.lots) != nil}) {
-                    Button("Ajustar edificios a la malla…") {
+                if s.maps.now.design != nil {Button(tr("Revisar diseño…")){s.verify(design:true)}.disabled(s.verifying)}
+                if s.extra.customGround == nil && s.design.objects.contains(where:{$0.enabled && $0.polar==nil && $0.lot(s.engine.construction.lots) != nil}) {
+                    Button(tr("Ajustar edificios a la malla…")) {
                         guard dialog("Ajustar edificios libres","Buscar huecos desde el anillo permitido y ajustar posición, giro y escala de los edificios compatibles. Puedes deshacer el conjunto con ⌘Z.","Ajustar") else{return}
                         do {
                             let next=try s.maps.now.fittingBuildings(s.extra.construction(s.engine,s.city),s.city,s.mode)
@@ -495,15 +511,15 @@ struct MapScreen:View {
                     }
                 }
                 if s.extra.customGround == nil {
-                Button(s.verifying ? "Validando…":s.verified==s.maps.now ? "Traslados validados":"Validar traslados"){s.verify()}.disabled(s.verifying || s.maps.now.moves.isEmpty)
-                Button("Exportar traslados · 0.5…"){s.save(movesOnly:true)}.disabled(s.maps.now.moves.isEmpty)
+                Button(tr(s.verifying ? "Validando…":s.verified==s.maps.now ? "Traslados validados":"Validar traslados")){s.verify()}.disabled(s.verifying || s.maps.now.moves.isEmpty)
+                Button(tr("Exportar traslados · 0.5…")){s.save(movesOnly:true)}.disabled(s.maps.now.moves.isEmpty)
                 }
                 Divider()
                 if s.maps.now.hasContent && s.extra == Extras() {
-                    Button("Exportar diseño JSON…"){s.save(copy:true,looseMap:true)}
+                    Button(tr("Exportar diseño JSON…")){s.save(copy:true,looseMap:true)}
                 }
-                Button("Guardar como…"){s.saveWorkspace(copy:true)}.disabled(!s.maps.now.hasContent && s.extra == Extras())
-                if s.extra.customGround == nil { Button("Volver al mapa original"){s.chooseCity(s.city,reset:true)} }
+                Button(tr("Guardar como…")){s.saveWorkspace(copy:true)}.disabled(!s.maps.now.hasContent && s.extra == Extras())
+                if s.extra.customGround == nil { Button(tr("Volver al mapa original")){s.chooseCity(s.city,reset:true)} }
             }label:{Image(systemName:"ellipsis.circle")}.menuStyle(.borderlessButton).fixedSize()
             }
         }.padding(.horizontal,16).frame(height:62)
@@ -516,14 +532,14 @@ struct MapScreen:View {
                     Button {s.filter=kind;s.selected=nil}label:{
                         HStack(spacing:5){
                             if let c=palette[kind]{Circle().fill(c).frame(width:8,height:8)}
-                            Text(kind).foregroundStyle(kind==s.filter ? .white:dim).fixedSize()
+                            Text(tr(kind)).foregroundStyle(kind==s.filter ? .white:dim).fixedSize()
                         }.padding(6).background(kind==s.filter ? ice.opacity(0.16):.clear,in:RoundedRectangle(cornerRadius:5))
                     }.buttonStyle(.plain)
                 }
             }.padding(.horizontal,12).frame(height:40)
         }.font(.system(size:12)).background(soft)
         .onChange(of:s.sceneVariant){_,_ in
-            if s.city.points.contains(where:{$0.id==s.selected}) && !s.activePoints.contains(where:{$0.id==s.selected}) {s.selected=nil}
+            if let id=s.selected,s.activeObject==nil,s.marker(id)==nil {s.selected=nil}
             if !["Todos","Cambios"].contains(s.filter) && !s.activePoints.contains(where:{$0.kind==s.filter}) {s.filter="Todos"}
         }
     }
@@ -531,44 +547,51 @@ struct MapScreen:View {
         ZStack(alignment:.topTrailing){
             MapCanvas(s:s,zoom:$zoom,pan:$pan,bounds:bounds || s.tool == .zones,references:references || s.tool == .start).id(s.city.id+(s.trial.active ? "-trial":""))
             if s.drawGrid {
-                Text(s.grid.label(s.activeObject)).font(.caption.bold()).foregroundStyle(Color(red:1,green:0.66,blue:0.57))
+                Text(tr(s.grid.label(s.activeObject))).font(.caption.bold()).foregroundStyle(Color(red:1,green:0.66,blue:0.57))
                     .padding(8).background(ink.opacity(0.9),in:RoundedRectangle(cornerRadius:7))
                     .frame(maxWidth:.infinity,alignment:.leading).padding().allowsHitTesting(false)
             }
             VStack(spacing:14){
-                Button{zoom=min(24,zoom*1.35)}label:{Image(systemName:"plus")}.help("Acercar")
-                Button{zoom=max(0.5,zoom/1.35)}label:{Image(systemName:"minus")}.help("Alejar")
-                Button{center()}label:{Image(systemName:"scope")}.help("Centrar mapa")
+                Button{zoom=min(24,zoom*1.35)}label:{Image(systemName:"plus")}.help(tr("Acercar"))
+                Button{zoom=max(0.5,zoom/1.35)}label:{Image(systemName:"minus")}.help(tr("Alejar"))
+                Button{center()}label:{Image(systemName:"scope")}.help(tr("Centrar mapa"))
             }.buttonStyle(.plain).padding(10).background(panel,in:RoundedRectangle(cornerRadius:10)).padding()
         }
     }
     @ViewBuilder var inspector:some View {
         if s.trial.active {
             VStack(alignment:.leading,spacing:4) {
-                Text(s.trialMessage.isEmpty ? s.trial.notice:s.trialMessage).lineLimit(2).foregroundStyle(amber)
-                Text("Prueba temporal · Las obras, las calles de prueba y el tiempo se descartan al salir.").font(.caption).foregroundStyle(dim)
+                Text(tr(s.trialMessage.isEmpty ? s.trial.notice:s.trialMessage)).lineLimit(2).foregroundStyle(amber)
+                Text(tr("Prueba temporal · Las obras, las calles de prueba y el tiempo se descartan al salir.")).font(.caption).foregroundStyle(dim)
             }
-        }else if s.painting && !three {
-            Text("Arrastra para pintar en Metal o Plano. Mantén Mayús para desplazar la cámara en Metal.").foregroundStyle(ice)
+        }else if s.painting {
+            Text(tr("Arrastra para pintar · Mayús y arrastre para desplazar la cámara en 3D · ⌘Z para deshacer.")).foregroundStyle(ice)
         }else if s.tool == .streets {
-            Text("Calles nuevas en azul · Red original en dorado · WASD para moverte · ⌘Z para deshacer").foregroundStyle(ice)
+            if !s.streetWarning.isEmpty {
+                Label(tr(s.streetWarning),systemImage:"exclamationmark.triangle").foregroundStyle(amber)
+            } else {
+                Text(tr("Calles nuevas en azul · Red original en dorado · WASD para moverte · ⌘Z para deshacer")).foregroundStyle(ice)
+            }
         }else if let o=s.allObjects.first(where:{$0.id==s.selected}) {
             let issues=s.grid.warnings(o)
             VStack(alignment:.leading,spacing:4){
-                Text(o.name+"   ·   "+o.roleTitle(s.engine)+"   ·   X "+number(o.pos[0])+"   Z "+number(o.pos[1])).bold()
-                Text(issues.first ?? (o.solid && o.enabled ? "Huella dentro del perímetro y sin solapes en el diseño.":"Comprobación de huella desactivada.")).foregroundStyle(issues.isEmpty ? dim:amber).help(issues.joined(separator:" · "))
+                Text(tr(o.name+"   ·   "+o.roleTitle(s.engine)+"   ·   X "+number(o.pos[0])+"   Z "+number(o.pos[1]))).bold()
+                Text(tr(issues.first ?? (o.solid && o.enabled ? "Huella dentro del perímetro y sin solapes en el diseño.":"Comprobación de huella desactivada."))).foregroundStyle(issues.isEmpty ? dim:amber).help(tr(issues.joined(separator:" · ")))
             }
-        }else if let p=s.city.points.first(where:{$0.id==s.selected}){
+        }else if let p=s.marker(s.selected){
             VStack(alignment:.leading,spacing:4){
-                Coordinates(s:s,marker:p).id(p.id).disabled(s.extra.locked.contains(p.id))
-                if let warning=Placement.pointWarning(s.maps.now.moves[p.id]?.after ?? p.pos,s.zones) {
-                    Text(warning+" · Comprobación geométrica del centro").font(.caption).foregroundStyle(amber)
+                Coordinates(s:s,marker:p).id(p.id).disabled(s.lockedMarker(p))
+                if p.shared {
+                    Text(authorText("Mover separa esta parcela en el proyecto y el simulador. Para FrostMaps, mueve ambas.","Move separates this site in the project and simulator. Use Move both for FrostMaps."))
+                        .font(.caption).foregroundStyle(s.design.sitePositions?[p.id] == nil ? dim:amber)
+                } else if let warning=Placement.pointWarning(s.maps.now.position(p),s.zones) {
+                    Text(tr(warning+" · Comprobación geométrica del centro")).font(.caption).foregroundStyle(amber)
                 }
             }
         }else{
             VStack(alignment:.leading,spacing:4){
-                Text(s.tool == .zones ? "Perímetro en azul · Bloqueos en naranja · Selecciona un vértice para editarlo.":s.tool == .start ? "Selecciona un punto de inicio y pulsa en el mapa para situarlo.":lab ? "Clic para seleccionar · Arrastra para mover · Clic derecho para examinar · Arrastre derecho para mirar":three ? "WASD mover · Espacio/C subir/bajar · Arrastre derecho para mirar · Q/E girar":"Arrastra el fondo para desplazarte o un objeto para moverlo.").bold()
-                Text(s.extra.customGround != nil ? (s.extra.customGround?.focus == nil ? "⌘S guarda el terreno y los objetos en un proyecto .frostmod." : "Cámara → Acorazado acerca la vista al modelo. ⌘S guarda el mapa completo.") : s.maps.now.design==nil ? "Guarda con ⌘S. Todas las vistas comparten los cambios.":"⌘S guarda todo el diseño. En (…) puedes exportar solo traslados para 0.5.").foregroundStyle(dim)
+                Text(tr(s.tool == .zones ? "Perímetro en azul · Bloqueos en naranja · Selecciona un vértice para editarlo.":s.tool == .start ? "Selecciona un punto de inicio y pulsa en el mapa para situarlo.":three ? "WASD mover · Espacio/C subir/bajar · Arrastre derecho para mirar · Q izquierda · E derecha":"Arrastra el fondo para desplazarte o un objeto para moverlo.")).bold()
+                Text(tr(s.extra.mapOrigin != nil ? "FrostMapEditor · Guarda una revisión para el juego o conserva el proyecto con ⌘S." : s.extra.customGround != nil ? (s.extra.customGround?.focus == nil ? "⌘S guarda el terreno y los objetos en un proyecto .frostmod." : "Cámara → Acorazado acerca la vista al modelo. ⌘S guarda el mapa completo.") : s.maps.now.design==nil ? "Guarda con ⌘S. Todas las vistas comparten los cambios.":"⌘S guarda todo el diseño. En (…) puedes exportar solo traslados para 0.5.")).foregroundStyle(dim)
             }
         }
     }
@@ -581,36 +604,53 @@ struct MapScreen:View {
                 TrialClock(s:s)
                 if !s.trial.active { ProjectStatus(s:s) }
                 Divider()
-                if !s.trial.active && s.tool != .zones && s.tool != .start && s.tool != .streets {filters}
-                if lab {TerrainView(s:s,limits:bounds,references:labels3D || s.tool == .start,textures:s.terrainTextures,strokes:s.extra.brushes.filter{!$0.mask},climate:s.extra.climate,folder:s.engine.folder.appendingPathComponent(s.city.id=="0d8ed6c5" ? "Terrain":"Terrain/"+s.city.id),changes:metalChanges).id(s.variantKey + s.mapSession.uuidString)}
-                else if three {
-                    City3D(s:s,bounds:bounds,references:labels3D,enabled:Binding(get:{three},set:{if !$0 {chooseView(.plan)}})).frame(maxWidth:.infinity,maxHeight:.infinity)
+                if !s.trial.active && s.tool != .zones && s.tool != .start && s.tool != .streets {
+                    HStack(spacing:0) {
+                        filters
+                        if let object=s.activeObject {
+                            Divider().frame(height:24)
+                            HStack(spacing:9) {
+                                Text(tr(object.name)).font(.callout.bold()).lineLimit(1)
+                                    .truncationMode(.middle).frame(maxWidth:145).help(object.name)
+                                ErasePlacedButton(s:s,id:object.id,name:object.name)
+                            }.padding(.horizontal,12).frame(height:40).background(panel)
+                        }
+                    }.frame(height:40)
+                }
+                if three {
+                    City3D(s:s,bounds:bounds,references:labels3D || s.tool == .start,
+                           enabled:Binding(get:{three},set:{if !$0 {chooseView(.plan)}}))
+                        .id(s.city.id+s.sceneVariant+s.mapSession.uuidString).id(EditorLanguage.shared.english)
+                        .frame(maxWidth:.infinity,maxHeight:.infinity)
                 }else{plan}
                 HStack{
                     Group {
-                        Toggle("Referencias",isOn:mode != .plan ? $labels3D:$references).disabled(s.tool == .start)
-                        Toggle("Malla polar",isOn:Binding(get:{s.drawGrid},set:{if s.trial.active {s.trialGridVisible=$0} else {s.showGrid=$0}})).disabled(s.tool == .streets || (s.trial.active && !s.trialChoice.isEmpty && s.choiceAreas==nil)).help("Reserva central en rojo · calles en dorado · ocupación en naranja")
-                        Toggle("Límites",isOn:$bounds).disabled(s.tool == .zones)
+                        Toggle(tr("Referencias"),isOn:mode != .plan ? $labels3D:$references).disabled(s.tool == .start)
+                        Toggle(tr("Malla polar"),isOn:Binding(get:{s.drawGrid},set:{if s.trial.active {s.trialGridVisible=$0} else {s.showGrid=$0}})).disabled(s.tool == .streets || (s.trial.active && !s.trialChoice.isEmpty && s.choiceAreas==nil)).help(tr("Reserva central en rojo · calles en dorado · ocupación en naranja"))
+                        Toggle(tr("Límites"),isOn:$bounds).disabled(s.tool == .zones)
                     }
                     Spacer()
                     if s.extra.customGround != nil {
-                        Text("\(s.allObjects.count) \(s.allObjects.count == 1 ? "objeto" : "objetos") · \(s.activePoints.count) recursos")
-                    } else { Text("\(s.allObjects.count) \(s.allObjects.count == 1 ? "objeto" : "objetos") · \(s.maps.now.moves.count) traslados") }
-                    if s.maps.dirty || s.extra != s.savedExtra {Text("Sin guardar").foregroundStyle(amber)}
+                        Text(tr("\(s.allObjects.count) \(s.allObjects.count == 1 ? "objeto" : "objetos") · \(s.activePoints.count) recursos"))
+                    } else { Text(tr("\(s.allObjects.count) \(s.allObjects.count == 1 ? "objeto" : "objetos") · \(s.maps.now.relocationCount) traslados")) }
+                    if s.maps.dirty || s.extra != s.savedExtra {Text(tr("Sin guardar")).foregroundStyle(amber)}
                 }.font(.callout).padding(.horizontal,16).frame(height:36)
                 Divider()
                 inspector.frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,16).frame(height:62).background(GameSurface())
             }
         }.onChange(of:s.trial.active) {_,active in
             if active {zoom=3;pan = .zero}
-        }.onAppear{if three && (s.painting || s.tool == .zones || s.tool == .start) {chosen = .plan}}
+        }
         .onChange(of:s.mapSession){_,_ in center();chosen=nil;bounds=false}
         .onChange(of:s.city.id){_,_ in center();chosen=nil}
-        .onChange(of:s.painting){_,painting in if painting {if three {chosen = .plan};s.selected=nil}}
-        .onChange(of:s.tool){_,t in
-            s.painting=false;s.outliner=false
-            if t == .zones || t == .start {if three {chosen = .plan};s.selected=nil}
-            if t == .streets {if !s.trial.active {s.showGrid=true};s.selected=nil}
+        .onChange(of:s.painting){_,painting in if painting {s.selected=nil}}
+        .onChange(of:s.streetArc){_,_ in s.streetWarning=""}
+        .onChange(of:s.tool){old,t in
+            s.streetWarning=""
+            // Brush and Hierarchy leave Streets and open the new panel in a single click.
+            if old != .streets || t != .maps {s.painting=false;s.outliner=false}
+            if t == .zones || t == .start {s.selected=nil}
+            if t == .streets {s.selected=nil}
             if t == .zones {bounds=true}
             if t == .start {references=true}
         }.onChange(of:s.zones.count){_,n in if s.zone>=n {s.zone=0;s.vertex=nil}}
@@ -662,7 +702,7 @@ struct MapScreen:View {
             held.insert(key)
         } else {held.remove(key)}
         let (x,y)=vector
-        direction?(x,y,(held.contains("q") ? 1:0) - (held.contains("e") ? 1:0))
+        direction?(x,y,rotationAxis)
         if (scroll != nil || fly != nil) && timer==nil && !held.isEmpty {
             last=ProcessInfo.processInfo.systemUptime
             let tick=Timer(timeInterval:1/60,repeats:true){[weak self] _ in
@@ -673,6 +713,10 @@ struct MapScreen:View {
         }
         if held.isEmpty {timer?.invalidate();timer=nil}
         return true
+    }
+    // Use the same orbit axis in WebKit and Metal.
+    var rotationAxis:Double {
+        (held.contains("e") ? 1.0:0) - (held.contains("q") ? 1.0:0)
     }
     var vertical:Double {
         (held.contains(" ") || held.contains("r") ? 1.0:0) - (held.contains("c") || held.contains("f") ? 1.0:0)
@@ -692,7 +736,7 @@ struct MapScreen:View {
         if let fly {
             let speed=step*self.speed*(NSEvent.modifierFlags.contains(.shift) ? 1.1:0.22)
             func axis(_ a:String,_ b:String)->Double {(held.contains(a) ? 1:0)-(held.contains(b) ? 1:0)}
-            let turn=axis("q","e")
+            let turn=rotationAxis
             if turn != 0 {orbit?(turn*step*90/840)}
             let rise=vertical
             if x != 0 || y != 0 || rise != 0 {fly(-x*speed,-y*speed,rise*speed)}

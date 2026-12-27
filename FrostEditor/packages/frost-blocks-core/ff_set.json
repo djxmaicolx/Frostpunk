@@ -1,0 +1,24 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_set",
+  "operation": "set",
+  "category": "Variables",
+  "messageEs": "Fijar %1 a %2",
+  "inputs": [
+    {
+      "type": "Text",
+      "name": "NAME",
+      "default": "cantidad",
+      "shadowBlock": "ff_text"
+    },
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "default": 5,
+      "shadowBlock": "ff_number"
+    }
+  ],
+  "target": "FrostGameplay/1",
+  "verificationStatus": "experimental",
+  "tier": "advanced"
+}

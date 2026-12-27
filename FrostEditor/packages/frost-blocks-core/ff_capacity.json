@@ -1,0 +1,29 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_capacity",
+  "operation": "capacity",
+  "category": "Economía",
+  "messageEs": "Almacenar %1 con %2 = %3",
+  "inputs": [
+    {
+      "type": "Building",
+      "name": "BUILDING",
+      "default": "ResourceDepot"
+    },
+    {
+      "type": "Resource",
+      "name": "RESOURCE",
+      "dependsOn": "BUILDING",
+      "default": "wood"
+    },
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 600
+    }
+  ],
+  "target": "FrostGameplay/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

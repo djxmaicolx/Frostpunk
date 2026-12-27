@@ -1,0 +1,29 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_construction",
+  "operation": "construction",
+  "category": "Construcción",
+  "messageEs": "Construir %1 con %2 = %3",
+  "inputs": [
+    {
+      "type": "Building",
+      "name": "BUILDING",
+      "default": "Tent"
+    },
+    {
+      "type": "Resource",
+      "name": "RESOURCE",
+      "dependsOn": "BUILDING",
+      "default": "wood"
+    },
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 5
+    }
+  ],
+  "target": "FrostGameplay/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

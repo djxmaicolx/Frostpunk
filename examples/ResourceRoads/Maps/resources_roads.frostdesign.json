@@ -1,0 +1,35 @@
+{
+  "schema": "FrostDesign/1",
+  "scene": "13c36b98",
+  "sha": "dbea48586734dfdd0a390b2f2e900bb5f93a81f117c3d6ff61ac5bf6c999f9ff",
+  "moves": {
+    "04d16f26931801ab1a4ead367f852e09": {
+      "before": [
+        128.06597900390625,
+        120.78533172607422
+      ],
+      "after": [
+        130.0,
+        122.0
+      ]
+    }
+  },
+  "design": {
+    "anchors": {},
+    "objects": [],
+    "streets": [
+      {
+        "inner": 0,
+        "outer": 1,
+        "start": 0,
+        "span": 0
+      },
+      {
+        "inner": 1,
+        "outer": 1,
+        "start": 355,
+        "span": 10
+      }
+    ]
+  }
+}

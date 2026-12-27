@@ -252,7 +252,7 @@ def publish_mod(paths, package, game_uuid, update=False):
         old, _, previous_pin = mods.package(target, game_uuid, entry['sha256'])
         api.require(old['id'] == name and previous_pin != pin, 'Mod differs or is already up to date.')
     else:
-        api.require(not os.path.lexists(target) and name not in config and len(config) < mods.LIMIT,
+        api.require(not os.path.lexists(target) and name not in config,
                     'Mod already exists or list is full. Installation preserved.')
         entry = {'enabled': True}
 

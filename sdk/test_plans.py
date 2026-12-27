@@ -40,10 +40,26 @@ class Plans(unittest.TestCase):
                 check.combine([src,other],self.profile)
 
     def test_invalid_disabled(self):
-        for value in (0,-1,1.5,True,16777216):
+        for value in (0,-1,1.5,True,2**31):
             self.b['mods']['recipe']['changes']['b.production.food']=value
             with self.assertRaises(RuntimeError):
                 check.combine([self.write(self.b)],self.profile)
+
+    def test_integer_bounds(self):
+        for value in (2**24, 2**31 - 1):
+            self.b['mods']['recipe']['changes']['b.production.food'] = value
+            plan, _ = check.combine([self.write(self.b)], self.profile)
+            self.assertEqual(plan, self.b)
+
+    def test_float_bounds(self):
+        self.profile['fields']['b.production.food'][2] = '<f'
+        for value in (2**-126, float.fromhex('0x1.fffffep127')):
+            plan = check.preset(self.profile, f'recipe b production food 4 {value}')
+            self.assertEqual(check.combine([self.write(plan)], self.profile)[0], plan)
+        for value in (2**-127, 2**128):
+            plan = check.preset(self.profile, f'recipe b production food 4 {value}')
+            with self.assertRaises(RuntimeError):
+                check.combine([self.write(plan)], self.profile)
 
     def test_identity(self):
         for doc in (dict(self.a,profile='other'),dict(self.a,mods={}), '{"mods":{},"mods":{}}'):

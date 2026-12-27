@@ -59,7 +59,7 @@ def apply_runs(raw,patch,at,kind,slots):
     return at,total
 
 
-def apply(framework,payload,path,digest,scene=None):
+def apply(framework,payload,path,digest,scene=None,*,composer=None,owner=None):
     from frost_ui import TEXTURE_INDEX
     from gameplay_resources import ENTRY
     data,record=api.read_verified(path,max_bytes=LIMIT)
@@ -68,6 +68,9 @@ def apply(framework,payload,path,digest,scene=None):
     profile=api.read_json(Path(__file__).with_name('TerrainProfile.json'))
     require(ident in profile and scene in (None,ident) and
             profile[ident]['scene'].encode()==data[14:78],'TERRAIN_SCENE')
+    owner_name=owner or ident
+    if composer is not None:
+        composer.claim('terrain_scene',ident,owner_name)
     targets=profile[ident]['entries']
     repo=api.repository(framework)
     base=api.resources(framework)
@@ -85,11 +88,19 @@ def apply(framework,payload,path,digest,scene=None):
             require(kind in targets and kind not in stats,'TERRAIN_LAYER')
             key,sha=targets[kind]
             key=int(key,16)
-            require(key not in payload.get('textures-s3',{}) and key not in result,'TERRAIN_CONFLICT')
+            if composer is not None:
+                composer.claim('world:terrain',f'textures-s3/{key:08x}',owner_name)
+                require(key not in composer.payload.get('textures-s3',{}) and key not in result,'TERRAIN_CONFLICT')
+            else:
+                require(key not in payload.get('textures-s3',{}) and key not in result,'TERRAIN_CONFLICT')
             raw=original(stream,entries,key,sha,kind=='H')
             at,stats[kind]=apply_runs(raw,data,at+1,kind,16 if 'U' in targets else 9)
             require(api.sha(raw)!=sha,'TERRAIN_UNCHANGED')
             result[key]=bytes(raw)
-    payload.setdefault('textures-s3',{}).update(result)
+    if composer is not None:
+        for key,body in result.items():
+            composer.put_member('textures-s3',key,body,allow_replace=False,owner=owner_name,mode='FULL_REPLACE')
+    else:
+        payload.setdefault('textures-s3',{}).update(result)
     shared=sorted(k for k,v in profile.items() if k!=ident and v['entries']==targets)
     return dict(scene=ident,shared=shared,pixels=stats,sha256=digest)

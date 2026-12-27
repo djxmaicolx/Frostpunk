@@ -1,6 +1,15 @@
 # Frostpunk modding milestones
 
-This record follows the original Steam edition of Frostpunk and distinguishes public downloads from the development versions that established each result. The public baseline on 22 December 2026 is FrostFramework 0.6 b12, FrostEditor 0.39.0, FrostMapEditor 0.4.0 for macOS and the experimental Windows utilities. See the [current downloads](../../README.md#source-and-downloads) and the [research library](README.md) for all 52 research topics and the 200-system catalog.
+This record follows the original Steam edition of Frostpunk and distinguishes public downloads from the development versions that established each result. The 27 December 2026 review covers FrostFramework 0.6 and FrostEditor 0.40.0 on macOS. FrostMapEditor remains at 0.4.0 for macOS. Windows packages retain their earlier experimental versions. See the [current downloads](../../README.md#source-and-downloads) and the [research library](README.md) for all 52 research topics and the 200-system catalog.
+
+## 25–27 December 2026
+
+| Area | Result | Evidence |
+| --- | --- | --- |
+| FrostLibrary 2.0 | The system review added seven specific results and seven areas with a mod change. The new inventory tracks 58 capabilities across eight areas. | The scored review covered 92 sessions. The index now holds 101. [Coverage and counts](../progress.md) |
+| FrostFramework 0.6 on macOS | One session can combine updates, gameplay data, world changes, campaigns and menus. The loader detects overlapping edits and prepares one supplement per archive family. | All 149 configuration templates passed offline with Frost162 enabled. A separate [day-one game test](play-tests.md#building-materials-after-a-reload) verified counters, a reload, menu switching and clean exit. |
+| Campaigns and blocks | Five campaign bases, branching events and a native block editor with 55 templates passed local checks. The authoring review separates applied changes from drafts. | [Campaign examples](campaigns.md#campaign-authoring) and [program tests](city.md#block-programs-and-project-review) explain which exports still need play tests. |
+| FrostEditor 0.40.0 on macOS | The 3D editor distinguishes 192 extraction plots and supports radial streets and arcs. The bilingual resource library indexed 40,408 entries on the reference installation. | Offline checks covered [22 street networks and 61 map variants](maps.md#streets-and-extraction-sites), [map exchange](maps.md#exchanging-map-revisions) and [library navigation](interface.md#the-local-resource-library). |
 
 ## Startup, configuration and mod loading
 
@@ -32,7 +41,7 @@ This record follows the original Steam edition of Frostpunk and distinguishes pu
 | FrostSimulator | A separate model exercised 1,000,000 campaign attempts and 98,304 Endless attempts. FrostEditor's TestCity runs selected city and mod behavior locally in minute steps. | The model runs and the editor simulation provide controlled evidence. Game sessions establish which effects and controls work in Liquid Engine. [Simulation](city.md#simulation) |
 | Frost162 | The community data update adapts selected Windows 1.6.2 resources to Steam macOS 1.6.1. Development checks included the Endless monument, selected localization and scenario corrections. | The public generator reconstructs a pinned update from local inputs. The official macOS game build remains Steam 1.6.1. [Update guide](../../FrostFramework/Updates/Frost162/) |
 | FrostTrainer | In-game tests exercised selected city HUD actions and inventory changes on macOS. The Windows utility prepares supported changes through a companion panel and local browser. | Windows utility tests covered companion panels and isolated preparation under CrossOver. [Trainer notes](tools.md#frosttrainer) |
-| FrostTrace and FrostLibrary | Session instrumentation supported analysis of construction, resource changes, scene transitions, objectives and saves. FrostLibrary relates those observations to 200 systems, 395 round-tripped configurations, 38 reconstructed scenes and 704 distinct Lua–C++ bridges. | Public notes summarize versioned evidence. The 87.35% composite research score measures discovery, understanding, tooling and play evidence. [Coverage and catalog](../progress.md) |
+| FrostTrace and FrostLibrary | Session instrumentation supported analysis of construction, resource changes, scene transitions, objectives and saves. FrostLibrary relates those observations to 200 systems, 395 round-tripped configurations, 38 reconstructed scenes and 704 distinct Lua–C++ bridges. | Public notes summarize versioned evidence. The 88.79% composite research score measures discovery, understanding, tooling and play evidence. [Coverage and catalog](../progress.md) |
 | FrostMultiplayer | The macOS alpha supports two independently running cities with session messaging and selected resource exchanges. A shared-city prototype explored a subset of city operations. | Local transport and selected operations were exercised. An end-to-end two-Mac playthrough and synchronized simulation remain open. [Multiplayer guide](../multiplayer.md) |
 
 ## Research coverage by subject

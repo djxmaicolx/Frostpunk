@@ -1,0 +1,17 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_campaign_route",
+  "operation": "campaign_route",
+  "category": "Campaña",
+  "messageEs": "Descubrir primero %1",
+  "inputs": [
+    {
+      "name": "VISIT",
+      "type": "Choice",
+      "default": "0"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

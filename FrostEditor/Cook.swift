@@ -47,7 +47,6 @@ extension ModWorkspace {
   }
   func staticTextures(_ folder: URL) throws -> [String: Data] {
     let ids = Set(extras.instances.filter(\.enabled).map(\.asset)).union(extras.typeAssets)
-    guard ids.count <= 8 else { throw Problem("Se admiten hasta ocho modelos activos por sesión.") }
     var result = [String: Data]()
     for id in ids.sorted() {
       guard let asset = extras.assets.first(where: { $0.id == id && !$0.png }),
@@ -64,7 +63,7 @@ extension ModWorkspace {
 
   private func encodeAlbedo(_ folder: URL, _ png: Data) throws -> Data {
     let fm = FileManager.default
-    let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let dir = EditorRuntime.temporary.appendingPathComponent(UUID().uuidString)
     try fm.createDirectory(at: dir, withIntermediateDirectories: false)
     defer { try? fm.removeItem(at: dir) }
     try png.write(to: dir.appendingPathComponent("albedo.png"), options: .withoutOverwriting)
@@ -72,7 +71,29 @@ extension ModWorkspace {
     return try Data(contentsOf: dir.appendingPathComponent("albedo.dds"))
   }
 
+  // A ZIP can cover multiple layers. Each FrostMapEditor revision specifies one variant.
+  func checkObjectLayers(_ engine:Engine,_ city:City,variant:String?=nil) throws {
+    let builders=city.preset == nil && (map.layout.rules?.mode ?? mode) == "Builders"
+    for o in map.layout.objects + extras.instances where o.enabled && o.previewType == nil {
+      let asset=engine.assets[o.asset]
+      if o.role != nil, let reason=asset?.restriction {
+        throw Problem(o.name+" · "+tr(reason))
+      }
+      if o.role==nil && asset != nil && !engine.exportableAssets.contains(o.asset) {continue}
+      if let warning=o.layerWarning(asset,builders,variant.map{city.id+"/"+$0}) {
+        throw Problem(o.name+" · "+warning)
+      }
+    }
+  }
+
   func cookFiles(_ engine: Engine, textures: [String: Data]? = nil, terrain: Data? = nil) throws -> [String: Data] {
+    try extras.campaign?.checkScope(self,engine)
+    if extras.mapOrigin?.blank == true {
+      throw Problem("El lienzo vacío requiere FrostMapEditor. Usa Mapa → FrostMapEditor → Guardar revisión para conservar las capas originales ocultas.")
+    }
+    if extras.systems != nil && extras.customGround != nil {
+      throw Problem("Exporta los sistemas por separado de la ciudad independiente FrostCity.")
+    }
     let placed=map.layout.objects+extras.instances
     if placed.contains(where:{$0.previewType != nil || $0.previewScenario != nil}) {
       var scene=map, data=extras
@@ -91,6 +112,14 @@ extension ModWorkspace {
       }
       let filtered=ModWorkspace(project:project,active:active,map:scene,mode:mode,extras:data,binaries:binaries)
       return try filtered.cookFiles(engine,textures:textures,terrain:terrain)
+    }
+    if let programs=extras.blockPrograms {
+      guard extras.customGround == nil else { throw Problem("Separa la lógica de otros mods de la ciudad independiente.") }
+      for (id,raw) in programs {
+        guard project.mods[id] != nil, id != active else { throw Problem("Revisa el mod del programa de bloques · "+id) }
+        try BuildingProfile.checkTargets(raw,scene:map.scene,objects:[],catalog:engine.catalog,types:[])
+        try BuildingProfile.validate(raw,scene:map.scene,objects:[])
+      }
     }
     if let raw = extras.behaviors {
       try BuildingProfile.checkTargets(raw,scene:map.scene,objects:extras.customGround == nil ? map.layout.objects + extras.instances : [],catalog:engine.catalog, types:extras.definitions)
@@ -114,14 +143,12 @@ extension ModWorkspace {
        modes[r.mode] == nil || r != InitialRules(scenario:"custom",mode:r.mode) {
       throw Problem("En Infinito solo se exporta el modo de la red. Guarda el proyecto y restaura las demás reglas de Inicio en una copia antes de exportar.")
     }
+    try checkObjectLayers(engine,city)
     let roles = (map.layout.objects + extras.instances).filter { $0.enabled && $0.role != nil }
     guard roles.filter({ $0.role?.kind == .generator }).count <= 1 else {
       throw Problem("Elige un único modelo para el generador central.")
     }
     for o in roles {
-      if let asset = engine.assets[o.asset], asset.parts.isEmpty {
-        throw Problem(o.name + " es un marcador. Elige un modelo con geometría.")
-      }
       switch o.role!.kind {
       case .housing, .building:
         guard o.lot(engine.construction.lots) != nil else {
@@ -142,7 +169,7 @@ extension ModWorkspace {
       default: break
       }
     }
-    var files = [String: Data]()
+    var files = try SystemRecipe.files(extras.systems,active,engine.folder)
     if let logic=extras.typeLogic, !logic.isEmpty {
       var docs=[String:Any]()
       if let raw=extras.behaviors { docs["main"]=try JSONSerialization.jsonObject(with:Data(raw.utf8)) }
@@ -155,6 +182,10 @@ extension ModWorkspace {
       }
       files["Behaviors/main.json"]=try JSONSerialization.data(withJSONObject:["schema":"FrostBehaviors/2","documents":docs],options:[.sortedKeys])
     } else if let raw = extras.behaviors { files["Behaviors/main.json"] = Data(raw.utf8) }
+    if let card = extras.mapOrigin?.endless {
+      guard extras.includesTerrain && extras.independent != true else {throw Problem("Conserva el relieve de la ficha de Infinito importada.")}
+      files["Maps/" + active + ".frostendless.json"] = try encode(card)
+    }
     if extras.independent == true {
       guard map.scene == Valley.base, extras.includesTerrain,
             extras.brushes.contains(where: { $0.field?.absolute == true }),
@@ -176,7 +207,7 @@ extension ModWorkspace {
       files["Menu/" + active + ".frostmenu.json"] = try JSONSerialization.data(withJSONObject: plan, options: [.sortedKeys, .withoutEscapingSlashes])
     }
     if extras.includesTerrain {
-      files["Maps/" + active + ".frostterrain"] = try terrain ?? TerrainPatch.encode(engine.folder,map,extras.brushes)
+      files["Maps/" + active + ".frostterrain"] = try terrain ?? terrainDelta(engine.folder)
     }
     if let trees = extras.trees {
       let data = Data(trees.utf8)
@@ -201,7 +232,7 @@ extension ModWorkspace {
       }
       if d == MapDesign() { scene = scene.compatible } else { scene.setDesign(d) }
     }
-    if scene.hasContent {
+    if scene.hasContent && extras.campaign == nil {
       let bytes = try encode(scene)
       _ = try engine.loadMap(bytes)
       files["Maps/" + active + scene.suffix] = bytes
@@ -252,8 +283,9 @@ extension ModWorkspace {
       throw Problem("Solo hay cambios locales en \(active) · " + excluded(engine).joined(separator: ", ")
         + ". Guarda el proyecto y añade un cambio compatible para probarlo o exportarlo.")
     }
+    if let draft=extras.campaign { return try draft.bundle(self,engine,files) }
     let bundles = try engine.bundleFiles(project, primary: active, title: extras.name,
-                                         author: extras.author, additions: files)
+                                         author: extras.author, additions: files, programs: extras.blockPrograms ?? [:])
     return Dictionary(uniqueKeysWithValues: bundles.map { ("Mods/" + $0.key, $0.value) })
   }
 }
@@ -262,7 +294,7 @@ func runCook(
 ) throws -> String {
   if action == .restore { return try editorTool(folder, ["restore"]) }
   let fm = FileManager.default
-  let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  let base = EditorRuntime.temporary.appendingPathComponent(UUID().uuidString)
   let stage = base.appendingPathComponent("Output")
   try fm.createDirectory(at: base, withIntermediateDirectories: false)
   defer { try? fm.removeItem(at: base) }
@@ -289,22 +321,38 @@ func runCook(
   return report
 }
 extension Studio {
+  private func failedCook(_ message:String) {
+    validationStamp=nil
+    validationFailed=true
+    validationSummary=message
+    report=message
+  }
   func cook(_ action: CookAction) {
     guard !busy else { return }
+    if action != .restore && extra.customGround != nil && extra.systems != nil {
+      failedCook("Exporta los sistemas por separado de la ciudad independiente FrostCity.")
+      return
+    }
+    if extra.campaign != nil && (action == .play || action == .scene) {
+      report="Valida y exporta la campaña en Guía. La instalación de campañas se hace aparte para proteger las partidas."
+      section = .guide; guideStep = 7; return
+    }
+    if action != .restore,extra.pendingBlocks > 0,
+       !dialog("Quedan borradores de bloques sin aplicar","Solo se incluirán los cambios ya aplicados. En Bloques revisa los destinos pendientes (\(extra.pendingBlocks)) y pulsa Aplicar al mod.","Continuar con lo aplicado") {return}
     if action == .play, let notice=developmentNotice { report=notice; return }
     let token = revision
     let snapshot = work
     let folder = engine.folder
     if action != .restore && snapshot.extras.customGround != nil {
       do { try finishCook(action,snapshot,nil) }
-      catch { report = error.localizedDescription }
+      catch { failedCook(error.localizedDescription) }
     } else if action != .restore && (snapshot.extras.includesTerrain || !snapshot.extras.typeAssets.isEmpty || snapshot.extras.instances.contains(where: { $0.enabled })) {
       busy = true
       report = snapshot.extras.includesTerrain ? "Calculando los cambios del terreno…" : "Generando mapas PBR, albedos y niveles de detalle…"
       DispatchQueue.global(qos: .userInitiated).async {
         let resources = Result { () -> ([String: Data],Data?) in
           let patch = snapshot.extras.includesTerrain
-            ? try TerrainPatch.encode(folder,snapshot.map,snapshot.extras.brushes) : nil
+            ? try snapshot.terrainDelta(folder) : nil
           return (try snapshot.staticTextures(folder),patch)
         }
         DispatchQueue.main.async {
@@ -314,12 +362,12 @@ extension Studio {
             let (atlas,patch) = try resources.get()
             try self.finishCook(action, snapshot, atlas, patch)
           }
-          catch { self.report = error.localizedDescription }
+          catch { self.failedCook(error.localizedDescription) }
         }
       }
     } else {
       do { try finishCook(action, snapshot, nil) }
-      catch { report = error.localizedDescription }
+      catch { failedCook(error.localizedDescription) }
     }
   }
 
@@ -331,7 +379,7 @@ extension Studio {
       let omitted = local.isEmpty ? "" : "\nSolo en el proyecto · " + local.joined(separator: ", ")
       let target = engine.maps.first { $0.id == snapshot.map.scene }
       let warning = (cityPlan != nil ? "" : snapshot.extras.independent == true ? Valley.warning : snapshot.extras.includesTerrain ? "\n" + (target?.terrainScope ?? "") : "")
-        + (action == .restore || snapshot.extras.definitions.isEmpty ? "" : "\nTipos experimentales · Frost162 en Mac · \(snapshot.extras.requiresDevelopmentProfile ? "perfil dev1, solo para validar y exportar. No instalar en el juego." : "FrostFramework 0.6 b7–b12 en Mac. Para Windows consulta el resultado de la exportación.")")
+        + (action == .restore || snapshot.extras.definitions.isEmpty ? "" : "\nTipos experimentales · Frost162 en Mac · \(snapshot.extras.requiresDevelopmentProfile ? "perfil dev1, solo para validar y exportar. No instalar en el juego." : "FrostFramework 0.6 en Mac. Para Windows consulta el resultado de la exportación.")")
         + (action == .restore ? "" : BuildingProfile.capabilityWarning(snapshot.extras.behaviors))
       if action == .play {
         guard
@@ -346,7 +394,15 @@ extension Studio {
         else { return }
       }
       var output: URL?
-      if action == .zip || action == .scene {
+      let native = action == .zip && snapshot.extras.campaign?.site == true
+      if native {
+        let picker = NSOpenPanel()
+        picker.canChooseFiles=false; picker.canChooseDirectories=true
+        picker.canCreateDirectories=true; picker.prompt="Crear copia"
+        picker.message="Elige la carpeta donde crear una copia de Site113. Conserva el ID de la beta. No instales ambas a la vez."
+        guard picker.runModal() == .OK, let url=picker.url else { return }
+        output = try SiteKit.destination(url)
+      } else if action == .zip || action == .scene {
         if (!omitted.isEmpty || !warning.isEmpty) && !dialog("Revisar el contenido del ZIP", warning + omitted, "Continuar") {
           return
         }
@@ -363,16 +419,28 @@ extension Studio {
       DispatchQueue.global(qos: .userInitiated).async {
         let result = Result {
           let output = try cityPlan?.compile(folder,snapshot) ?? files
-          return try runCook(
-            folder, output, action, dest,
+          let summary = try runCook(
+            folder, output, native ? .check : action, native ? nil : dest,
             scripts: cityPlan == nil ? snapshot.extras.rows.filter { $0.kind == .script }.map(\.field) : [])
+          if native, let dest {
+            try SiteKit.publish(output,to:dest)
+            return summary + "\nCopia verificada · " + dest.path
+          }
+          return summary
         }
         DispatchQueue.main.async {
           self.busy = false
           guard action == .play || action == .restore || token == self.revision else { return }
           do {
             let summary = try result.get()
-            if token == self.revision { self.report = summary + warning + omitted }
+            if token == self.revision {
+              self.report = summary + warning + omitted
+              if action == .check || action == .zip {
+                self.validationSummary = self.report
+                self.validationStamp = token
+                self.validationFailed = false
+              }
+            }
             if let dest { NSWorkspace.shared.activateFileViewerSelecting([dest]) }
             if action == .play {
               let url = EditorRuntime.app
@@ -386,7 +454,7 @@ extension Studio {
                 }
               }
             }
-          } catch { self.report = error.localizedDescription }
+          } catch { self.failedCook(error.localizedDescription) }
         }
       }
   }
@@ -400,69 +468,69 @@ struct PlayPane: View {
   @State private var monitor = false
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      Text("Probar en Frostpunk").font(.title.bold())
+      Text(tr("Probar en Frostpunk")).font(.title.bold())
       if s.extra.includesTerrain {
-        Label(s.extra.independent == true ? Valley.warning : s.city.terrainScope,systemImage:"mountain.2").foregroundStyle(amber)
+        Label(tr(s.extra.independent == true ? Valley.warning : s.city.terrainScope),systemImage:"mountain.2").foregroundStyle(amber)
       }
       if let notice=s.developmentNotice {
-        Text(notice).foregroundStyle(amber)
+        Text(tr(notice)).foregroundStyle(amber)
       } else {
         Text(
-          s.extra.customGround != nil ? CustomGround.notice : s.extra.independent == true ? "Selecciona Infinito y recorre las fichas. Para retirar la prueba, cierra Frostpunk y FrostShell." : "Cierra Frostpunk y FrostShell antes de preparar o retirar la prueba. Inicia una partida nueva de \(s.city.name(s.rules.mode)). Para usar la consola, deja el juego abierto."
-        ).foregroundStyle(dim)
+          tr(s.extra.customGround != nil ? CustomGround.notice : s.extra.independent == true ? "Selecciona Infinito y recorre las fichas. Para retirar la prueba, cierra Frostpunk y FrostShell." : "Cierra Frostpunk y FrostShell antes de preparar o retirar la prueba. Inicia una partida nueva de \(s.city.name(s.rules.mode)). Para usar la consola, deja el juego abierto."
+        )).foregroundStyle(dim)
       }
       let local = s.work.excluded(s.engine)
       if !local.isEmpty {
-        Text("Solo en el proyecto · " + local.joined(separator: ", ")).foregroundStyle(amber).lineLimit(2)
+        Text(tr("Solo en el proyecto · " + local.joined(separator: ", "))).foregroundStyle(amber).lineLimit(2)
       }
       HStack {
-        Button("Preparar y abrir…") { s.cook(.play) }.buttonStyle(.borderedProminent)
+        Button(tr("Preparar y abrir…")) { s.cook(.play) }.buttonStyle(.borderedProminent)
           .disabled(s.developmentNotice != nil)
-        Button("Retirar prueba") { s.cook(.restore) }
+        Button(tr("Retirar prueba")) { s.cook(.restore) }
         let runtime = gameFolder.appendingPathComponent("FrostFramework/Runtime")
         if FileManager.default.fileExists(atPath: runtime.appendingPathComponent("FrostEditor-Roles.json").path) {
-          Label("Se retirará solo la prueba de funciones", systemImage: "house").foregroundStyle(ice)
+          Label(tr("Se retirará solo la prueba de funciones"), systemImage: "house").foregroundStyle(ice)
         } else if FileManager.default.fileExists(atPath: runtime.appendingPathComponent("FrostEditor-Test.json").path) {
-          Label("Prueba pendiente de retirada", systemImage: "exclamationmark.triangle")
+          Label(tr("Prueba pendiente de retirada"), systemImage: "exclamationmark.triangle")
             .foregroundStyle(amber)
         }
       }.disabled(s.busy)
       Divider()
       HStack {
-        Text("FrostBridge").font(.title3.bold())
-        Button("Estado") { call(["status"]) }
-        Button("Registro") { call(["logs"]) }
-        Toggle("Seguir ConsoleOutput", isOn: $monitor)
+        Text(tr("FrostBridge")).font(.title3.bold())
+        Button(tr("Estado")) { call(["status"]) }
+        Button(tr("Registro")) { call(["logs"]) }
+        Toggle(tr("Seguir ConsoleOutput"), isOn: $monitor)
       }.disabled(s.busy)
       ScrollView {
         VStack(alignment: .leading, spacing: 10) {
           if !output.isEmpty { Text(verbatim: output) }
           if !history.isEmpty {
-            DisclosureGroup("Respuestas anteriores") { Text(verbatim: history).foregroundStyle(dim) }
+            DisclosureGroup(tr("Respuestas anteriores")) { Text(verbatim: history).foregroundStyle(dim) }
           }
           if monitor {
             Divider()
-            Text("ConsoleOutput · Puede corresponder a una sesión anterior").foregroundStyle(amber)
+            Text(tr("ConsoleOutput · Puede corresponder a una sesión anterior")).foregroundStyle(amber)
             Text(verbatim: log)
           }
         }.font(.system(.caption, design: .monospaced)).textSelection(.enabled)
           .frame(maxWidth: .infinity, alignment: .leading).padding(10)
       }.frame(maxWidth: .infinity, maxHeight: .infinity).card()
       HStack {
-        Menu("Ejemplos") {
+        Menu(tr("Ejemplos")) {
           ForEach(s.extra.rows.filter { $0.kind == .script }) { row in
-            Button(row.key) { command = row.field }
+            Button(tr(row.key)) { command = row.field }
           }
-          Button("Consultar motor") { command = "print(type(gLiquidEngine))" }
-          Button("Consultar cámara y clima") {
+          Button(tr("Consultar motor")) { command = "print(type(gLiquidEngine))" }
+          Button(tr("Consultar cámara y clima")) {
             command = "print(type(BaseCamera), type(SetWeather))"
           }
-          Button("Panel de depuración") { command = "ShowDebugButtonsPanel()" }
-          Button("Fijar 200 de madera") { command = "SetResource(\"Wood\", 200)" }
-          Button("Fijar 500 de carbón") { command = "SetResource(\"Coal\", 500)" }
+          Button(tr("Panel de depuración")) { command = "ShowDebugButtonsPanel()" }
+          Button(tr("Fijar 200 de madera")) { command = "SetResource(\"Wood\", 200)" }
+          Button(tr("Fijar 500 de carbón")) { command = "SetResource(\"Coal\", 500)" }
         }.fixedSize()
-        TextField("Lua local", text: $command)
-        Button("Ejecutar…") {
+        TextField(tr("Lua local"), text: $command)
+        Button(tr("Ejecutar…")) {
           if dialog(
             "¿Enviar Lua a la sesión actual?",
             "Solo en una ciudad de prueba activa. Los cambios pueden persistir. SetResource fija la cantidad y puede aumentar la capacidad.\n\n"
@@ -517,5 +585,18 @@ struct PlayPane: View {
         s.busy = false
       }
     }
+  }
+}
+
+
+extension Placed {
+  func layerWarning(_ model:MapAsset?,_ builders:Bool,_ variant:String?) -> String? {
+    if builders, polar == nil, role?.kind != .generator {
+      return tr("La capa de objetos libres está oculta en Constructores. Desactiva el objeto o cambia de modo.")
+    }
+    if role == nil, let variant, model?.mapHidden?.contains(variant)==true {
+      return tr("Este objeto está oculto en la variante actual. Elige la variante con recursos o desactívalo.")
+    }
+    return nil
   }
 }

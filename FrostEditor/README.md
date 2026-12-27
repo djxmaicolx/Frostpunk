@@ -1,14 +1,43 @@
-# FrostEditor 0.39.0
+# FrostEditor 0.40.0 for macOS
 
-The macOS application uses Swift, AppKit, WebKit and Metal. [Windows](Windows/) contains the x64 launcher and local browser editor. Both editions share editable project and mod export formats for supported data changes. See the [download and compatibility table](../README.md#source-and-downloads).
+FrostEditor is a standalone editor for the original Frostpunk. Build a mod in a project, try it in a simulated city, then export a ZIP for [FrostFramework](../FrostFramework/). The [Windows data editor](Windows/) remains at 0.39.0.
 
-## Run the macOS app
+[Download the Apple silicon app](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.40.0-macOS.zip) · [Verify the ZIP](../downloads/SHA256SUMS) · [Install FrostFramework](../docs/install.md) · [Research and tests](../docs/research/)
 
-Download [FrostEditor 0.39.0 for macOS](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-macOS.zip), extract the app and open it on an Apple silicon Mac with macOS 14 or later. Keep the Steam edition of Frostpunk installed and install Apple Command Line Tools with system Python 3.9 or later. The editor builds a local cache on first launch. The package uses an ad-hoc signature.
+## First launch
+
+1. Use an Apple silicon Mac with macOS 14 or later and Steam Frostpunk 1.6.1 installed. Install Apple Command Line Tools with Python 3.9 or later and FFmpeg. Keep at least 5 GiB free for preparation.
+2. Extract the application to a writable folder and keep the adjacent `FrostEditor Cache` folder with it. Back up existing projects before changing versions. The app has an ad hoc signature and is not notarized.
+3. Open the app and select the Steam copy of `Frostpunk.app` if detection fails. Leave the game closed while the editor prepares the local assets. First launch takes longer because it reads the local game and generates models, previews and an index.
+4. Choose English or Spanish in the editor. English is the default for a fresh profile. If you have an earlier preference, the editor keeps it.
+
+The **Library** lists the resources prepared on this Mac. A clean Steam cache test indexed 5,923 files and 1,902 model previews. One snow reference (`ENV_Train_005 snow`) had no corresponding model data. The [extended reference catalog](../docs/research/interface.md#the-local-resource-library) contains additional historical and Steam entries. The download contains the reader and the editor's own assets. Game files, editable projects and the extended catalog stay on their original machines.
+
+## Create and test a change
+
+- **Production.** Create a project, choose a recipe and edit its inputs and outputs. A useful test is a Cookhouse recipe with three raw food inputs and seven rations. Compare the simulated output with the original recipe.
+- **Blocks.** Choose the target before adding a rule. The [block catalog](packages/frost-blocks-core/) offers 55 templates, including seven for campaigns. Simulate a trigger against sample stocks, then apply the draft to the mod. A draft can remain separate from the exported revision.
+- **Systems.** Inspect the field and the supported range, choose a value, then apply it to the active mod. The [149 entries](Build/Systems.json) are configuration recipes. A successful export still needs an in-game check.
+- **Maps.** Inspect the selected variant in 3D. A pair of extraction plots may share a scene object. Moving just one plot can be saved in the project and tested in simulation. Move both for export. See [street and resource tests](../docs/research/maps.md#streets-and-extraction-sites) and [map exchange](../docs/research/maps.md#exchanging-map-revisions).
+- **Campaigns.** Start from a supported scenario, review the starting conditions and follow each branch in the editor. The [campaign tests](../docs/research/campaigns.md#campaign-authoring) distinguish data export from a complete playthrough.
+
+Before exporting, review the list of changes, apply wanted drafts, save the project and validate its current revision. Keep a backup before opening a project in an older editor. A scene placement can be removed independently of its source model.
+
+Install only supported exports with the [matching macOS framework](../docs/install.md#add-a-mod). Some validation and export paths require that installation. Keep editor-only building profiles out of the game. Use a disposable city to check placement, behavior, save and reload, then remove the mod with the game closed.
 
 ## Build inputs
 
-- macOS arm64 requires macOS 14 or later, Apple Command Line Tools, Python 3.12 and the local b7 and b8 framework contract archives. `python3.12 -B FrostEditor/build.py --help` lists the inputs, including the local Creator reference and a separate output app path. The historical contract archives and Creator reference are local build inputs.
-- The Windows data editor builder takes the [Windows b12 ZIP](../downloads/FrostFramework-0.6-b12-Windows.zip), a catalog generated from a compatible local game installation and a new output ZIP path. It uses Python and Zig. The [reader](Readers/catalog_export.py) reads the catalog from the game app selected with `FROSTPUNK_APP` and the prepared local index selected with `FROST_INDEX`.
+Close Frostpunk before compiling. From the repository root, use Apple Command Line Tools and Python 3.12. Choose an unused application path. Keep both macOS ZIPs in `downloads` and verify their checksums first.
 
-The macOS app uses local game resources at runtime. The Windows download is the data edition. The Windows and macOS tools have different native features.
+```sh
+python3 -B FrostFramework/check.py
+mkdir -p build
+python3.12 -B FrostEditor/build.py --output "$PWD/build/FrostEditor-0.40.0.app"
+codesign --verify --deep --strict build/FrostEditor-0.40.0.app
+```
+
+The [builder](build.py) compiles Swift and the behavior runtime, takes the compatibility profiles from the framework ZIP and imports the original Creator model, textures and tracks from the editor ZIP. The [bundle audit](Build/audit_bundle.py) checks the resource inventory. Keep the release ZIPs available for local rebuilds. Tests of the extended research catalog require additional local inputs.
+
+The [Windows builder](Windows/build.py) needs the [Windows b12 package](../downloads/FrostFramework-0.6-b12-Windows.zip), a catalog generated from a compatible local game installation, Python and Zig. The [catalog reader](Readers/catalog_export.py) reads the game app selected with `FROSTPUNK_APP` and the prepared local index selected with `FROST_INDEX`. The two platforms use different native tools and limits.
+
+[All downloads](../README.md#source-and-downloads)

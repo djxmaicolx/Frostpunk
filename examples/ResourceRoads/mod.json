@@ -1,0 +1,13 @@
+{
+  "id": "tier1_map_resources_roads",
+  "name": "Tier 1 - Map Resources & Polar Roads",
+  "version": "1.0.0",
+  "author": "FrostSDK Tier1",
+  "type": "bundle",
+  "gameVersion": "1.6.1",
+  "framework": ">=0.6",
+  "dependencies": [],
+  "content": {
+    "Maps/resources_roads.frostdesign.json": "91441019190c98a0e18eec14777c1c831013fafea33f6cc63787d43bcf2d35ea"
+  }
+}

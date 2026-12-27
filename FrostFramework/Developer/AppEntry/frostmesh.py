@@ -11,7 +11,6 @@ ALBEDO = 'Assets/Albedo.dds'
 LIMITS = {MESH: 9600000, ALBEDO: 12*1024*1024}
 SOURCE = struct.Struct('<8f')
 VERTEX = struct.Struct('<3f4h4hI2e')
-MAX_MODELS = 8
 ASSET = re.compile(r'Assets/(Static|Albedo|Material|Snow)(_[0-9a-f]{32})?\.(mesh|dds|json)')
 DIRECTORY = 'graphics/'
 CATALOG = 0xfdf27723
@@ -32,7 +31,7 @@ def models(content):
         snow = 'Assets/Snow'+suffix+'.json'
         if suffix and snow in assets:
             pairs['ff_static'+suffix] += (snow,)
-    require(assets=={file for pair in pairs.values() for file in pair} and len(pairs)<=MAX_MODELS,
+    require(assets=={file for pair in pairs.values() for file in pair},
             'MOD_STATIC_PAIR')
     return pairs
 
@@ -207,13 +206,32 @@ def template(base,guid,vertices,indices,prefix,tangents=None):
     return b''.join((head,data,struct.pack('<5I',triangles,0,0,0,len(indices)),indices,tail))
 
 
+def _detect_extended_catalog(table):
+    """Detectar automáticamente si templates/0xfdf27723 tiene cabecera ampliada 6304/6305 + 21873 (Frost162/1.6.2)."""
+    if len(table) < 8:
+        return False
+    magic, count = struct.unpack_from('<II', table)
+    if magic != 0xc0deeeef or count < 6304:
+        return False
+    pos = 8
+    for _ in range(count):
+        pos = table.index(0, pos) + 21
+    ext_at = pos + 21873
+    if ext_at + 4 <= len(table) and table[ext_at - 9:ext_at] == b'Graphics\0':
+        g_count = struct.unpack_from('<I', table, ext_at)[0]
+        return (count - g_count) in (6304, 6305)
+    return False
+
+
 def catalog(table, additions, kinds=None, *, windows=None):
-    if windows is None: windows=bool(api.platform_io)
+    if windows is None:
+        windows = bool(api.platform_io) or _detect_extended_catalog(table)
     """Catálogo verificado por el adaptador de plataforma. SimpleGUID::Cmp compara del byte 15 al 0."""
 
     magic,count=struct.unpack_from('<II',table)
-    base,offset=(6305,21873) if windows else (6292,21857)
-    require(magic==0xc0deeeef and base<=count<=65535,'MESH_CATALOG_PROFILE')
+    offset=21873 if windows else 21857
+    min_base=6304 if windows else 6292
+    require(magic==0xc0deeeef and min_base<=count<=65535,'MESH_CATALOG_PROFILE')
     records={}
     pos=8
     for _ in range(count):
@@ -222,10 +240,13 @@ def catalog(table, additions, kinds=None, *, windows=None):
         records[guid]=table[pos:end+20]
         pos=end+20
     tree,graphics=pos,pos+offset
-    require((count>base or tree==(268153 if windows else 267675)) and table[graphics-9:graphics]==b'Graphics\0' and
-            len(records)==count and list(records)==sorted(records,key=lambda g:g[::-1]),'MESH_CATALOG_ORDER')
     previous,=struct.unpack_from('<I',table,graphics)
-    require(previous==count-base,'MESH_CATALOG_DIRECTORY')
+    base=count-previous
+    valid_bases=(6304,6305) if windows else (6292,)
+    require(base in valid_bases,'MESH_CATALOG_DIRECTORY')
+    valid_trees=(268129,268153) if windows else (267675,)
+    require((count>base or tree in valid_trees) and table[graphics-9:graphics]==b'Graphics\0' and
+            len(records)==count and list(records)==sorted(records,key=lambda g:g[::-1]),'MESH_CATALOG_ORDER')
     start=graphics+4
     stop=start+16*previous
     existing=[table[i:i+16] for i in range(start,stop,16)]
@@ -242,12 +263,29 @@ def catalog(table, additions, kinds=None, *, windows=None):
                      table[tree:graphics],struct.pack('<I',previous+len(additions)),directory,table[stop:]))
 
 
-def compile_static(framework,packages,load,profile,result):
+def _check_supplement_budget(family, items, composer=None):
+    """Validar que la suma comprimida en *_001.dat cabe en el presupuesto global de la familia."""
+    import zlib
+    from gameplay_resources import slot_limit
+    limit = slot_limit(family + '_001.dat')
+    level = 6 if limit > 8 * 1024 * 1024 else 9
+    combined = {}
+    if composer is not None:
+        combined.update(composer.payload.get(family, {}))
+    combined.update(items)
+    total = 0
+    for body in combined.values():
+        codec = zlib.compressobj(level, zlib.DEFLATED, 31)
+        total += len(codec.compress(body) + codec.flush())
+        require(total <= limit, 'MESH_SLOT_LIMIT ' + family)
+    return total
+
+
+def compile_static(framework,packages,load,profile,result,*,composer=None,owners=None):
     """Registrar una vez por modelo y reutilizar las piezas de todas sus instancias."""
     from frostmaps import steel_templates
     from frost_ids import murmur2
     from gameplay_resources import ENTRY
-    require(sum(len(pairs) for _,_,pairs in packages.values())<=MAX_MODELS,'MESH_MODEL_LIMIT')
     base = steel_templates(load)[0x5dd5174d]
     index = (api.repository(framework)/'templates.idx').read_bytes()
     require(api.sha(index)==profile['indices']['templates'],'MESH_TEMPLATE_INDEX')
@@ -255,8 +293,12 @@ def compile_static(framework,packages,load,profile,result):
     meshes,images = {},{}
     additions,registered = [],{}
     for digest,(folder,content,pairs) in packages.items():
+        mod_owner = (owners or {}).get(digest) or folder.name
         assets,report = {},{}
+        owner_additions = []
         for asset,files in pairs.items():
+            if composer is not None:
+                composer.claim('world:mesh',f'{folder.name.lower()}/{asset}',mod_owner)
             mesh,albedo = files[:2]
             material = next((read(folder,content,k) for k in files[2:] if k.endswith('.dds')),None)
             recipe = next((read(folder,content,k) for k in files[2:] if k.endswith('.json')),None)
@@ -268,22 +310,32 @@ def compile_static(framework,packages,load,profile,result):
                 maps = textures(framework,None if snow else read(folder,content,albedo),prefix,
                                 None if snow else material,snow=snow)
                 require(images.keys().isdisjoint(maps),'MESH_TEXTURE_CONFLICT')
+                if composer is not None:
+                    for tex_key,tex_data in maps.items():
+                        composer.claim('vfs:new_member',f'textures-s3/{tex_key:08x}',mod_owner)
+                        composer.put_member('textures-s3',tex_key,tex_data,allow_replace=False,
+                                            owner=mod_owner,mode='FULL_REPLACE',is_new=True)
                 images.update(maps)
                 tangents = {} if material is not None and not snow else None
                 diagnostics = {}
                 refs,counts,hashes = [],[],{}
                 for i,(vertices,indices) in enumerate(parts(data,tangents,diagnostics),1):
-                    require(i<=(1 if snow else 2),'SNOW_PART_LIMIT' if snow else 'MESH_REQUIRES_MORE_THAN_TWO_PARTS')
                     name = 'ff_'+token[:24]+'_'+str(i)
                     guid = api.sha(name.encode())[:32]
                     key = murmur2((DIRECTORY+name+'.binarytemplate').encode())
                     require(key not in occupied and key not in meshes and guid not in profile['dependencies'],
                             'MESH_TEMPLATE_CONFLICT')
-                    meshes[key] = template(base,guid,vertices,indices,prefix,tangents)
-                    hashes[f'{key:08x}'] = api.sha(meshes[key])
+                    body = template(base,guid,vertices,indices,prefix,tangents)
+                    if composer is not None:
+                        composer.claim('vfs:new_member',f'templates/{key:08x}',mod_owner)
+                        composer.put_member('templates',key,body,allow_replace=False,
+                                            owner=mod_owner,mode='FULL_REPLACE',is_new=True)
+                    meshes[key] = body
+                    hashes[f'{key:08x}'] = api.sha(body)
                     refs.append((guid,name))
                     counts.append([len(vertices),len(indices)//6])
                 additions.extend(refs)
+                owner_additions.extend(refs)
                 return dict(diagnostics,source=api.sha(data),parts=counts,triangles=len(data)//96,
                             references=refs,templates=hashes,
                             textures={f'{k:08x}':api.sha(v) for k,v in maps.items()})
@@ -291,12 +343,23 @@ def compile_static(framework,packages,load,profile,result):
             model = register(raw,api.sha(identity))
             assets[asset] = list(model['references'])
             if recipe is not None:
-                cap = register(frostsnow.generate(raw,recipe),api.sha(identity+b'/Snow/1'),True)
-                cap['settings'] = frostsnow.settings(recipe)
+                snow_raw, snow_opts = frostsnow.compose(
+                    raw, recipe, composer=composer, owner=mod_owner, asset=asset
+                )
+                cap = register(snow_raw,api.sha(identity+b'/Snow/1'),True)
+                cap['settings'] = snow_opts
                 model['snow'] = cap
                 assets[asset].extend(cap['references'])
             report[asset] = model
+        if composer is not None and owner_additions:
+            composer.merge_template_catalog(owner_additions,None,mod_owner,lambda *_: load('fdf27723'),
+                                            windows=bool(api.platform_io))
         registered[digest] = assets,report
-    meshes[CATALOG] = catalog(load('fdf27723'),additions)
+    _check_supplement_budget('templates',meshes,composer=composer)
+    _check_supplement_budget('textures-s3',images,composer=composer)
+    if composer is not None:
+        meshes[CATALOG] = composer.get_member('templates',CATALOG,lambda *_: load('fdf27723'))
+    else:
+        meshes[CATALOG] = catalog(load('fdf27723'),additions)
     result.update({'templates':meshes,'textures-s3':images})
     return registered

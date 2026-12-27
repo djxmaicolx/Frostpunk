@@ -1,12 +1,12 @@
 # The 200-system catalog
 
-**Steam Frostpunk 1.6.1 for macOS · December 2026.** The same set of system IDs is classified along three independent axes. Each cell gives the strongest recorded category for that system in that column.
+**Steam Frostpunk 1.6.1 for macOS · 27 December 2026.** The 200 engine systems have three independent classifications. Each column gives the strongest recorded evidence for that system. The 149 configuration templates in FrostEditor are a separate inventory.
 
 - **Play evidence** ranges from a specific result to a recorded class registration. Editor-only entries belong to tools outside campaign play.
 - **Engine evidence** distinguishes a method observed in a session from statically traced relationships and class identification.
 - **Mod evidence** distinguishes a change observed in a game session from an offline or in-memory test and a read-only result. A mod can exercise several rows.
 
-[Coverage and methodology](../progress.md) · [Research library](README.md)
+The review found specific play results for **83 systems**, recorded a method for **62** and observed mod changes in **20**. For example, the housing and heat tests account for separate rows even though they came from the same city. [Housing and heating](city.md#building-authoring-and-instance-tests) · [Coverage and methodology](../progress.md) · [Research library](README.md)
 
 | ID | Engine class | Play evidence | Engine evidence | Mod evidence |
 | --- | --- | --- | --- | --- |
@@ -14,15 +14,15 @@
 | 001 | `FrostpunkVersionCompatibilitySystem` | Recorded execution | Observed method | Lab only |
 | 002 | `FrostpunkDifficultySystem` | Observed result | Observed method | Lab only |
 | 003 | `FrostpunkTimeSystem` | Observed result | Observed method | Lab only |
-| 004 | `FrostpunkCheatSystem` | Class registration | Traced relationships | Read only |
+| 004 | `FrostpunkCheatSystem` | Class registration | Traced relationships | Lab only |
 | 005 | `FrostpunkGameplayInputSystem` | Observed result | Observed method | Lab only |
-| 006 | `FrostpunkMainMenuInputSystem` | Observed result | Located class | Lab only |
+| 006 | `FrostpunkMainMenuInputSystem` | Observed result | Traced relationships | Lab only |
 | 007 | `FrostpunkGameplayCameraSystem` | Observed result | Traced relationships | Lab only |
 | 008 | `FrostpunkTimelapseCameraSystem` | Reported use | Traced relationships | Lab only |
 | 009 | `FrostpunkCameraEffectsSystem` | Reported use | Traced relationships | Lab only |
 | 010 | `FrostpunkSequenceSupportSystem` | Observed result | Traced relationships | Lab only |
-| 011 | `FrostpunkScenarioSystem` | Observed result | Traced relationships | Lab only |
-| 012 | `FrostpunkScene` | Observed result | Traced relationships | Lab only |
+| 011 | `FrostpunkScenarioSystem` | Observed result | Traced relationships | Observed in play |
+| 012 | `FrostpunkScene` | Observed result | Traced relationships | Observed in play |
 | 013 | `FrostpunkWeatherSystem` | Observed result | Traced relationships | Lab only |
 | 014 | `FrostpunkSoundManager` | State change | Traced relationships | Lab only |
 | 015 | `FrostpunkAmbientSystem` | Class registration | Traced relationships | Lab only |
@@ -37,9 +37,9 @@
 | 024 | `FrostpunkBlueprintSystem` | Observed result | Traced relationships | Observed in play |
 | 025 | `FrostpunkPolicySystem` | Observed result | Traced relationships | Lab only |
 | 026 | `FrostpunkPrincipleSystem` | State change | Traced relationships | Lab only |
-| 027 | `FrostpunkUnlocksSystem` | State change | Traced relationships | Lab only |
+| 027 | `FrostpunkUnlocksSystem` | Observed result | Traced relationships | Observed in play |
 | 028 | `FrostpunkTutorialSystem` | Observed result | Observed method | Lab only |
-| 029 | `FrostpunkAchievementsSystem` | Recorded execution | Observed method | Lab only |
+| 029 | `FrostpunkAchievementsSystem` | Observed result | Observed method | Lab only |
 | 030 | `FrostpunkDLCSystem` | Observed result | Observed method | Lab only |
 | 031 | `FrostpunkDiarySystem` | Class registration | Traced relationships | Lab only |
 | 032 | `FrostpunkPersistentNotificationSystem` | Class registration | Traced relationships | Lab only |
@@ -61,7 +61,7 @@
 | 048 | `FrostpunkJobSystem` | Observed result | Observed method | Read only |
 | 049 | `FrostpunkEnvLightSystem` | Class registration | Traced relationships | Lab only |
 | 050 | `FrostpunkPhotoModeSystem` | Recorded context | Traced relationships | Lab only |
-| 051 | `FrostpunkHousingAssignmentSystem` | Observed result | Traced relationships | Lab only |
+| 051 | `FrostpunkHousingAssignmentSystem` | Observed result | Traced relationships | Observed in play |
 | 052 | `FrostpunkWorkAssignmentSystem` | Recorded context | Traced relationships | Lab only |
 | 053 | `FrostpunkShelterAssignmentSystem` | Recorded context | Traced relationships | Lab only |
 | 054 | `FrostpunkTimelapseSystem` | Observed result | Observed method | Lab only |
@@ -84,8 +84,8 @@
 | 071 | `FrostpunkLinearMovementSystem` | State change | Traced relationships | Lab only |
 | 072 | `FrostpunkCustomRangeMarkerSystem` | Class registration | Traced relationships | Lab only |
 | 073 | `FrostpunkPathFindingSystem` | Observed result | Observed method | Lab only |
-| 074 | `FrostpunkCameraBoundsPointSystem` | Class registration | Located class | Lab only |
-| 075 | `FrostpunkSelectionSystem` | Observed result | Traced relationships | Lab only |
+| 074 | `FrostpunkCameraBoundsPointSystem` | Class registration | Traced relationships | Lab only |
+| 075 | `FrostpunkSelectionSystem` | Observed result | Traced relationships | Observed in play |
 | 076 | `FrostpunkUIEntityTrackerSystem` | State change | Traced relationships | Lab only |
 | 077 | `FrostpunkCompoundElementReplacerSystem` | State change | Traced relationships | Lab only |
 | 078 | `FrostpunkAnimationSystem` | Observed result | Observed method | Lab only |
@@ -105,7 +105,7 @@
 | 092 | `FrostpunkTemperatureSystem` | State change | Traced relationships | Lab only |
 | 093 | `FrostpunkEnvironmentGradientsSystem` | Class registration | Traced relationships | Lab only |
 | 094 | `FrostpunkWorldMapAppearanceSystem` | Recorded execution | Observed method | Lab only |
-| 095 | `FrostpunkWorldMapSystem` | Observed result | Observed method | Lab only |
+| 095 | `FrostpunkWorldMapSystem` | Observed result | Observed method | Observed in play |
 | 096 | `FrostpunkWorldMapMarkerSystem` | Class registration | Traced relationships | Lab only |
 | 097 | `FrostpunkWorldMapSightSystem` | State change | Traced relationships | Lab only |
 | 098 | `FrostpunkWorldMapRandomizationSystem` | Recorded execution | Observed method | Lab only |
@@ -121,7 +121,7 @@
 | 108 | `FrostpunkSurvivorGroupSystem` | Observed result | Observed method | Lab only |
 | 109 | `FrostpunkWorldMapStormSystem` | Cross-checked identity | Traced relationships | Lab only |
 | 110 | `FrostpunkArtifactSystem` | Class registration | Traced relationships | Lab only |
-| 111 | `FrostpunkPlaceActivitySystem` | Recorded execution | Observed method | Lab only |
+| 111 | `FrostpunkPlaceActivitySystem` | Observed result | Observed method | Lab only |
 | 112 | `FrostpunkPlaceDeteriorationSystem` | Observed component | Traced relationships | Lab only |
 | 113 | `FrostpunkPlaceMalfunctionSystem` | Observed result | Traced relationships | Lab only |
 | 114 | `FrostpunkPlaceMalfunctionRepairSystem` | Observed result | Traced relationships | Lab only |
@@ -153,13 +153,13 @@
 | 140 | `FrostpunkBuildingWorkSystem` | Observed result | Observed method | Observed in play |
 | 141 | `FrostpunkBuildingWorkAppearanceSystem` | Class registration | Traced relationships | Lab only |
 | 142 | `FrostpunkGeneratorSystem` | Observed result | Traced relationships | Observed in play |
-| 143 | `FrostpunkSteamSystem` | Observed result | Located class | Lab only |
+| 143 | `FrostpunkSteamSystem` | Observed result | Traced relationships | Lab only |
 | 144 | `FrostpunkPassiveEffectsSystem` | State change | Traced relationships | Lab only |
 | 145 | `FrostpunkPlaceEntranceSystem` | State change | Traced relationships | Lab only |
 | 146 | `FrostpunkVisitorStatisticsSystem` | State change | Traced relationships | Lab only |
 | 147 | `FrostpunkMonumentSystem` | Class registration | Located class | Lab only |
 | 148 | `FrostpunkHeatAppearanceSystem` | Cross-checked identity | Traced relationships | Lab only |
-| 149 | `FrostpunkHeatSystem` | Observed result | Traced relationships | Lab only |
+| 149 | `FrostpunkHeatSystem` | Observed result | Traced relationships | Observed in play |
 | 150 | `FrostpunkHeatSensorSystem` | Cross-checked identity | Traced relationships | Lab only |
 | 151 | `FrostpunkHeatSensorAppearanceSystem` | Cross-checked identity | Traced relationships | Lab only |
 | 152 | `FrostpunkCitizenAppearanceSystem` | State change | Traced relationships | Lab only |
@@ -168,10 +168,10 @@
 | 155 | `FrostpunkAutomatonSystem` | Observed result | Traced relationships | Lab only |
 | 156 | `FrostpunkAutomatonIdleSpotsSystem` | State change | Traced relationships | Lab only |
 | 157 | `FrostpunkCitizenFamilySystem` | State change | Traced relationships | Lab only |
-| 158 | `FrostpunkCitizenActionSubsystem` | Recorded execution | Observed method | Lab only |
+| 158 | `FrostpunkCitizenActionSubsystem` | Observed result | Observed method | Lab only |
 | 159 | `FrostpunkSocialCommentsSystem` | State change | Traced relationships | Lab only |
 | 160 | `FrostpunkRiotSystem` | Class registration | Traced relationships | Lab only |
-| 161 | `FrostpunkSocialProblemSystem` | Recorded execution | Observed method | Lab only |
+| 161 | `FrostpunkSocialProblemSystem` | Observed result | Observed method | Lab only |
 | 162 | `FrostpunkCitizenWarmthSystem` | State change | Traced relationships | Lab only |
 | 163 | `FrostpunkCitizenSafetySystem` | State change | Traced relationships | Lab only |
 | 164 | `FrostpunkCitizenNutritionSystem` | Cross-checked identity | Traced relationships | Lab only |
@@ -184,14 +184,14 @@
 | 171 | `FrostpunkAutomatonMaintenanceSystem` | Observed result | Traced relationships | Lab only |
 | 172 | `FrostpunkAgentStateSystem` | Observed result | Observed method | Lab only |
 | 173 | `FrostpunkAgentLabelsSystem` | Observed result | Observed method | Lab only |
-| 174 | `FrostpunkCitizenDebugLogSystem` | State change | Located class | Lab only |
-| 175 | `FrostpunkAgentAISystem` | Recorded execution | Observed method | Lab only |
+| 174 | `FrostpunkCitizenDebugLogSystem` | State change | Traced relationships | Lab only |
+| 175 | `FrostpunkAgentAISystem` | Observed result | Observed method | Lab only |
 | 176 | `FrostpunkPlaceForAgentSystem` | Observed result | Observed method | Lab only |
 | 177 | `FrostpunkAISystem` | Observed result | Observed method | Lab only |
 | 178 | `FrostpunkMovementSystem` | Observed result | Observed method | Lab only |
 | 179 | `FrostpunkCitizenMovementSystem` | Observed result | Observed method | Lab only |
 | 180 | `FrostpunkAutomatonMovementSystem` | State change | Traced relationships | Lab only |
-| 181 | `FrostpunkLostAgentSystem` | Recorded execution | Observed method | Lab only |
+| 181 | `FrostpunkLostAgentSystem` | Observed result | Observed method | Lab only |
 | 182 | `FrostpunkAbsentCitizenSystem` | Observed result | Traced relationships | Lab only |
 | 183 | `FrostpunkResourceSourceSystem` | Observed result | Traced relationships | Lab only |
 | 184 | `FrostpunkResourceSourceAppearanceSystem` | State change | Traced relationships | Lab only |

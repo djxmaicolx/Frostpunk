@@ -1,0 +1,18 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_hud",
+  "operation": "hud",
+  "category": "Interfaz",
+  "messageEs": "Panel FrostUI v4 con prefijo %1",
+  "inputs": [
+    {
+      "type": "Text",
+      "name": "VALUE",
+      "shadowBlock": "ff_text",
+      "default": "FFCIUDAD"
+    }
+  ],
+  "target": "Lua",
+  "verificationStatus": "experimental",
+  "tier": "advanced"
+}

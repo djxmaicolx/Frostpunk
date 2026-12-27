@@ -14,7 +14,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 MOD = "FrostMapEditor"
-FRAMEWORK_SHA = "5e2ed74635fc633cca4a78341c3db068f44b2a954c725f4afce4a715c8a7786d"
+FRAMEWORK_SHA = "53c736403c4d86309b15aaa4aba53cceb9694490a2fbe43ac9abe33369222c4f"
 PATCH_SHA = "d94980a97191c3abc355a12d1c3d8853cc980fb347cf8a0ba2cae4873f92e9ab"
 DEFAULT_GAME = Path.home() / "Library/Application Support/Steam/steamapps/common/Frostpunk"
 
@@ -27,10 +27,10 @@ def check_framework(game):
     fw = game / "FrostFramework"
     manifest = fw / "Tools/Package.json"
     if not manifest.is_file() or manifest.is_symlink():
-        raise ValueError("Install the public FrostFramework 0.6 b12 macOS package first.")
+        raise ValueError("Install the public FrostFramework 0.6 macOS package first.")
     raw = manifest.read_bytes()
     if fingerprint(raw) != FRAMEWORK_SHA:
-        raise ValueError("Install the public FrostFramework 0.6 b12 macOS package first.")
+        raise ValueError("Install the public FrostFramework 0.6 macOS package first.")
     # Verify the pinned framework files before importing its Python modules.
     files = json.loads(raw)["files"]
     for name, record in files.items():
@@ -113,7 +113,7 @@ def build(fw, work):
     out = native.compile_module(work, report, files, "My maps")
     spec, _, _ = mods.package(out, native.UUID)
     (out / "mod.dylib").rename(folder / "mod.dylib")
-    spec.update(name="FrostMapEditor", description="In-game map editor for FrostFramework 0.6 b12 and Frost162 1.0.0",
+    spec.update(name="FrostMapEditor", description="In-game map editor for FrostFramework 0.6 and Frost162 1.0.0",
                 mapEditor=api.file_record(session)["sha256"],
                 localFiles={name: api.file_record(local / name)["sha256"]
                             for name in ("Story/textures-s3.dat", "Story/textures-s3.idx")},

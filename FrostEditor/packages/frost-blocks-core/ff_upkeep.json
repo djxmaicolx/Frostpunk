@@ -1,0 +1,29 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_upkeep",
+  "operation": "upkeep",
+  "category": "Economía",
+  "messageEs": "Mantener %1 con %2 = %3",
+  "inputs": [
+    {
+      "type": "Building",
+      "name": "BUILDING",
+      "default": "AirScrubber"
+    },
+    {
+      "type": "Resource",
+      "name": "RESOURCE",
+      "dependsOn": "BUILDING",
+      "default": "coal"
+    },
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 25.0
+    }
+  ],
+  "target": "FrostGameplay/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

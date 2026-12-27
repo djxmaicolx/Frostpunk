@@ -1,0 +1,23 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_if_counter",
+  "operation": "if_counter",
+  "category": "Control",
+  "tier": "basic",
+  "verificationStatus": "offline_verified",
+  "messageEs": "Si el contador es al menos %1 %2",
+  "target": "BehaviorLab",
+  "inputs": [
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 10
+    },
+    {
+      "type": "Statements",
+      "name": "BODY",
+      "default": ""
+    }
+  ]
+}

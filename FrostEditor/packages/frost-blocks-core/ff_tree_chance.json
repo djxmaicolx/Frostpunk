@@ -1,0 +1,23 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_tree_chance",
+  "operation": "tree_chance",
+  "category": "Historias",
+  "messageEs": "Probabilidad de %1 %2 %",
+  "inputs": [
+    {
+      "name": "EVENT",
+      "type": "Choice",
+      "default": "b09effaf93fa399d224380443422279e"
+    },
+    {
+      "name": "VALUE",
+      "type": "Number",
+      "default": 50,
+      "shadowBlock": "ff_number"
+    }
+  ],
+  "target": "FrostProject/1",
+  "verificationStatus": "offline_verified",
+  "tier": "basic"
+}

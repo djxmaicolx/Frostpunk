@@ -18,7 +18,11 @@ struct Sector: Codable, Equatable {
         ring < other.end && other.ring < end && arcOverlap(start,span,other.start,other.span)
     }
 }
-func degrees(_ a:Double) -> Double { a - 360 * floor(a/360) }
+func degrees(_ a:Double) -> Double {
+    // A point due east can reproject to a small negative angle. Normalize 360 to 0 for FrostMaps.
+    let value=a-360*floor(a/360)
+    return value==360 ? 0:value
+}
 func arcOverlap(_ a:Double,_ w:Double,_ b:Double,_ h:Double) -> Bool {
     abs(degrees(a+w/2-b-h/2+180)-180) < (w+h)/2 - 0.0001
 }
@@ -327,8 +331,9 @@ extension Polar {
     var contacts:Int {
         objects.compactMap(\.polar).filter{lot in roads.contains{$0.touches(lot)}}.count
     }
-    func validateStreets() throws {
-        if plans.isEmpty {return}
+    func validateStreets(appending candidate:StreetPlan?=nil) throws {
+        if plans.isEmpty && candidate==nil {return}
+        let roads=candidate.map { Street.network(net.roads,plans+[$0]) } ?? self.roads
         let solids=piles+objects.filter{$0.solid && $0.polar==nil}.map(\.corners)
         let areas=occupied+objects.compactMap(\.polar)
         for i in net.roads.count..<roads.count {
@@ -378,7 +383,25 @@ extension Polar {
             let delta=degrees(b-a+180)-180
             return StreetPlan(inner:r,outer:r,start:delta<0 ? b:a,span:abs(delta))
         }
-        return StreetPlan(inner:min(r,t),outer:max(r,t),start:r>t ? a:b,span:0)
+        // Include the selected inner endpoint when extending a radial and limit snapping to 1.6 m.
+        let inner=min(r,t),outer=max(r,t),origin=r>t ? b:a
+        var heading=r>t ? a:b
+        if inner>0 && abs(degrees(origin-heading+180)-180) * .pi / 180 * radius(outer)<1.6,
+           roads.contains(where:{$0.outer==inner && $0.containsAngle(origin) && !$0.containsAngle(heading)}) {
+            heading=origin
+        }
+        return StreetPlan(inner:inner,outer:outer,start:heading,span:0)
+    }
+
+    // Preview and final click use identical snapping and network data.
+    func streetPreview(_ from:[Double],_ to:[Double],arc:Bool)->(plan:StreetPlan?,issue:String) {
+        guard let stroke=trace(from,to,arc:arc),stroke.valid else {
+            return (nil,arc ? "Dibuja al menos 1° sobre un anillo exterior." : "Arrastra entre dos anillos distintos.")
+        }
+        do {
+            try validateStreets(appending:stroke)
+            return (stroke,"")
+        } catch {return (stroke,error.localizedDescription)}
     }
 
     // Una vía central y un arco por fila contigua. Si hay obstáculos, no

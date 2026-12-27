@@ -37,7 +37,7 @@ def read_projects(profile,paths):
     require(len(paths)<=len(profile['cities']),'MAP_TOO_MANY_FILES')
     projects={}
     for path in paths:
-        raw,record=api.read_verified(path,max_bytes=1048576)
+        raw,record=api.read_verified(path,max_bytes=api.DOCUMENT_BYTES)
         if isinstance(paths,dict) and paths[path] is not None:
             require(paths[path]==record['sha256'],'MAP_CHANGED '+path.name)
         doc=api.parse_json(raw)
@@ -55,7 +55,7 @@ def read_projects(profile,paths):
         if design:
             d=doc['design']
             require(type(d) is dict and {'anchors','objects'}<=set(d)<={'anchors','objects','zones','rules','streets'}
-                    and type(d['anchors']) is dict and type(d['objects']) is list and len(d['objects'])<=1500,
+                    and type(d['anchors']) is dict and type(d['objects']) is list,
                     'MAP_INVALID_DESIGN')
         projects[scene]=(doc,record['sha256'])
     return projects
@@ -240,9 +240,8 @@ class Scene:
                 sector(item,at,self.items[center],self.root,False)
 
     def zones(self,zones,source):
-        require(type(zones) is list and 1<=len(zones)<=128 and
-                all(type(r) is list and 3<=len(r)<=2048 for r in zones)
-                and sum(map(len,zones))<=8192,'MAP_ZONE_LIMIT')
+        require(type(zones) is list and bool(zones) and
+                all(type(r) is list and 3<=len(r) for r in zones),'MAP_ZONE_LIMIT')
         original=self.city['rings']
         bounds=original_bounds(self)
         for n,ring in enumerate(zones):
@@ -578,7 +577,7 @@ def street_graph(body,net,streets):
             edges.append((a,b))
             neighbors.setdefault(a,set()).add(b)
             neighbors.setdefault(b,set()).add(a)
-    require(len(edges)==len(set(edges)) and len(edges)<=4096,'MAP_STREET_DUPLICATE_OR_LIMIT')
+    require(len(edges)==len(set(edges)),'MAP_STREET_DUPLICATE')
     reached={u for u in neighbors if u[0]==0}
     queue=list(reached)
     while queue:
@@ -594,17 +593,14 @@ def street_graph(body,net,streets):
 def build_streets(scene,net,center,occupied,piles,design,info):
     streets=design['streets']
     require(net['id'] not in design['anchors'] and list(center)==net['center'] and
-            type(streets) is list and 1<=len(streets)<=256,'MAP_STREET_NETWORK')
+            type(streets) is list and bool(streets),'MAP_STREET_NETWORK')
     roads=list(net['roads'])
-    budget=0
     for s in streets:
         require(type(s) is dict and set(s)=={'inner','outer','start','span'},'MAP_STREET_FORMAT')
         r,t=integer(s['inner'],128),integer(s['outer'],128)
         a,b=s['start'],s['span']
         require(number(a,0,360) and a<360 and number(b,0,360) and
                 ((b==0 and r<t) or (1<=b<=180 and r==t and r>0)),'MAP_STREET_SHAPE')
-        budget+=max(t-r,1)
-        require(budget<=2048,'MAP_STREET_LIMIT')
         for other in roads:
             if b and other['span']:
                 require(r!=other['inner'] or not arc_overlap(a,b,other['start'],other['span']),'MAP_STREET_OVERLAP')
@@ -777,7 +773,7 @@ def objects(scene,profile,source,design,info,moves,parts=(),roles=None):
 
     reverse={v[3]:k for k,v in profile['assets'].items() if v and v[2]=='city' and v[1] in profile['cities'][v[0]]['areas']}
     reverse.update({v[0]:k for k,v in variants.items()})
-    require(sum(integer(n) for n in counts.values())+len(seen)<=1500,'MAP_BUILDING_LIMIT')
+    require(sum(integer(n) for n in counts.values())+len(seen)<=65535,'MAP_BUILDING_LIMIT')
     for template,n in sorted(counts.items()):
         if not n:
             continue
@@ -862,36 +858,78 @@ def paths(framework):
                   p.name.lower().endswith(('.frostmap.json','.frostdesign.json')))
 
 
-def payloads(framework,members,project=None,files=None,external=None,changes=None):
+def payloads(framework,members,project=None,files=None,external=None,changes=None,*,composer=None,owners=None):
     if files is None:
         files=[project] if project is not None else paths(framework)
     if not files:
         return {},{}
     profile=api.read_json(Path(__file__).with_name('MapProfile.json'))
     projects=read_projects(profile,files)
+    base_cache={}
     cache={}
     donors={}
+
+    def load_base(key):
+        if key not in base_cache:
+            family=profile['members'][key][0]
+            if composer is not None:
+                base_cache[key]=composer.get_base_member(
+                    family,int(key,16),
+                    lambda fam,ident,k=key: members(framework,profile,{k:[]})[fam][ident])
+            else:
+                base_cache[key]=members(framework,profile,{key:[]})[family][int(key,16)]
+        return base_cache[key]
 
     def load(key):
         if key not in cache:
             family=profile['members'][key][0]
-            cache[key]=members(framework,profile,{key:[]})[family][int(key,16)]
+            if composer is not None:
+                cache[key]=composer.get_member(family,int(key,16),lambda *_: load_base(key))
+            else:
+                cache[key]=load_base(key)
         return cache[key]
 
     def source(key):
         if key not in donors:
-            donors[key]=Scene(load(key),profile['cities'][key])
+            donors[key]=Scene(load_base(key),profile['cities'][key])
         return donors[key]
 
+    def owner_for(scene_id,digest):
+        if isinstance(owners,dict):
+            if digest in owners:
+                return owners[digest]
+            if scene_id in owners:
+                return owners[scene_id]
+        return 'frostmaps'
+
     result,info,edits={},{},{}
-    roles=frostroles.Roles(framework,profile,load,result,changes or {})
+    roles=frostroles.Roles(framework,profile,load_base,result,changes or {})
     registered={}
-    require(sum(1 for doc,_ in projects.values() for o in doc.get('design',{}).get('objects',[])
-                if isinstance(o,dict) and 'role' in o and o.get('enabled'))<=1500,'ROLE_LIMIT')
+    mesh_members=set()
     if external:
         require(external.keys()<={digest for _,digest in projects.values()},'MESH_MISSING_MAP')
-        registered=frostmesh.compile_static(framework,external,load,profile,result)
+        mesh_owners={digest: owner_for(key,digest) for key,(_,digest) in projects.items()
+                     if digest in external and owners and (digest in owners or key in owners)}
+        registered=frostmesh.compile_static(framework,external,load_base,profile,result,
+                                             composer=composer,owners=mesh_owners)
+
+        mesh_members={(family,ident) for family,data in result.items() for ident in data}
     for key,(doc,digest) in projects.items():
+        owner=owner_for(key,digest)
+        if composer is not None:
+            for point_guid in doc['moves']:
+                composer.claim('world:move',f'{key}:{point_guid}',owner)
+            if 'design' in doc:
+                d_claim=doc['design']
+                for anchor_guid in d_claim['anchors']:
+                    composer.claim('world:anchor',f'{key}:{anchor_guid}',owner)
+                if d_claim.get('zones') is not None:
+                    composer.claim('world:zones',key,owner)
+                if 'streets' in d_claim:
+                    composer.claim('world:streets',key,owner)
+                for obj in d_claim['objects']:
+                    if type(obj) is dict and obj.get('enabled'):
+                        composer.claim('world:object',f'{key}:{validate_object(obj)}',owner)
         stats=info[key]=dict(moves=len(doc['moves']),sha256=digest)
         raw=move_resources(load(key),profile['points'][key],doc['moves'])
         parts={}
@@ -915,16 +953,28 @@ def payloads(framework,members,project=None,files=None,external=None,changes=Non
             objects(scene,profile,source,d,stats,doc['moves'],parts,roles)
             stats.update(anchors=len(d['anchors']),zones=len(d.get('zones') or []),rules=bool(city['campaign'] and d.get('rules') is not None))
             if stats.get('landship') and 0xe6e18f50 not in result.get('templates',{}):
-                result.setdefault('templates',{}).update(steel_templates(load))
+                result.setdefault('templates',{}).update(steel_templates(load_base))
             preload(scene,profile,load,result,stats)
             raw=scene.encode()
         stats['scene_sha256']=api.sha(raw)
         if raw!=load(key):
             result.setdefault('scenes',{})[int(key,16)]=raw
-    roles.finish()
+    if composer is not None and roles.additions:
+        result['templates'][frostmesh.CATALOG]=composer.merge_template_catalog(
+            roles.additions,{guid:1281 for guid,_ in roles.additions},'frostmaps',
+            lambda *_: load_base('fdf27723'),windows=bool(api.platform_io))
+        mesh_members.add(('templates',frostmesh.CATALOG))
+    else:
+        roles.finish()
     if edits:
         result['common']=apply_rules(edits,load)
     require(result,'MAP_NO_GAME_CHANGES')
+    if composer is not None:
+        for family,data in result.items():
+            for ident,body in data.items():
+                if (family,ident) in mesh_members:
+                    continue
+                composer.put_member(family,ident,body,allow_replace=True,owner='frostmaps',mode='STRUCTURAL_CODEC')
     return result,info
 
 

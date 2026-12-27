@@ -2,8 +2,8 @@ FrostFramework 0.6 for Frostpunk 1.6.1 on Steam for macOS
 
 For FrostCity/1 and FrostCity/2, close the game and FrostShell and put one
 universal ZIP directly in Mods. Older extracted folders still work. Keep only
-one copy. Remove the ZIP after exit to disable it. In b12 you can also use
-single-mod data ZIPs directly (64 MiB each, 128 MiB expanded per session).
+one copy. Remove the ZIP after exit to disable it. You can also use
+single-mod data ZIPs directly. Archive budgets depend on physical memory.
 Extract multi-mod packs and native modules. Do not install editor-only dev1 files.
 At startup the loader checks the scene against the SHA-256 in mod.json and validates
 its structure. Use trusted mods. The checksum does not authenticate the author.
@@ -23,7 +23,7 @@ weather transitions and object elevation are separate. Remove the mod after exit
 
 Optional Snow_<uuid>.json adds a static snow cap per model. The same cover appears in every season. Weather and terrain remain unchanged.
 
-Static models use independent template IDs and textures. Test in new cities only. Up to eight models per session, subject to compressed archive limits. Use one design per map.
+Static models use independent template IDs and textures. Test in new cities only. Resource budgets depend on available physical memory. Use one design per map.
 
 FrostMaps temporarily applies steel textures and neutral material settings to both original dreadnought meshes when the object is enabled. This can also affect the Winterhome sequence during that session. Test in a new city. Keep saves from this test separate.
 

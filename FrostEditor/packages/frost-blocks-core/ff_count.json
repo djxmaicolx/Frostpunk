@@ -1,0 +1,18 @@
+{
+  "templateVersion": 1,
+  "blockId": "ff_count",
+  "operation": "count",
+  "category": "Acciones",
+  "tier": "basic",
+  "verificationStatus": "offline_verified",
+  "messageEs": "Sumar %1 al contador",
+  "target": "BehaviorLab",
+  "inputs": [
+    {
+      "type": "Number",
+      "name": "VALUE",
+      "shadowBlock": "ff_number",
+      "default": 1
+    }
+  ]
+}

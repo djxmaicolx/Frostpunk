@@ -5,7 +5,7 @@ Frost162 is an independent community update for Steam Frostpunk 1.6.1 on macOS. 
 ## Get and install the patch
 
 1. Open [FrostFramework and FrostEditor on Nexus Mods](https://www.nexusmods.com/frostpunk/mods/18?tab=files). Under **Update files**, select **Frostpunk V1.6.2 macOS**, version **1.0.0**.
-2. Install [FrostFramework 0.6 b12 for macOS](../../../docs/install.md#macos--steam-frostpunk-161) and use AUTO mode. Quit Frostpunk and FrostShell before adding the update.
+2. Install [FrostFramework 0.6 for macOS](../../../docs/install.md#macos--steam-frostpunk-161) and use AUTO mode. Quit Frostpunk and FrostShell before adding the update.
 3. Extract the ZIP and place the complete `v1.6.2` folder under `FrostFramework/updates`. Check that `FrostFramework/updates/v1.6.2/update.json` exists. Keep a single update with ID `frost162`.
 4. Start Frostpunk through Steam. Select the version label in the lower-left corner to read the update notes.
 

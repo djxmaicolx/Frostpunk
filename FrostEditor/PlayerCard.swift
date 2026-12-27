@@ -284,19 +284,19 @@ struct PlayerCard:View {
     @ViewBuilder var previewSwitches:some View {
         if owner==nil && !session.closed {
             if !hasWork && plan?.street==true && routeName==source.panel {
-                Toggle("Simular conexión a calle",isOn:$session.street).controlSize(.small)
+                Toggle(tr("Simular conexión a calle"),isOn:$session.street).controlSize(.small)
             }
             if declaredSwitches.contains("UI-SETTLEMENT_TRANSPORT") {
-                Toggle("Vista de transporte de asentamiento",isOn:Binding(
+                Toggle(tr("Vista de transporte de asentamiento"),isOn:Binding(
                     get:{session.settlementTransport},set:session.transport)).trialTarget("Transporte de asentamiento")
             }
             if declaredSwitches.contains("UI-BUILDING_WORK_SITE") {
-                Button(hasWork ? "Volver a la ficha terminada":"Previsualizar ficha de obra") {
+                Button(tr(hasWork ? "Volver a la ficha terminada":"Previsualizar ficha de obra")) {
                     session.work(!hasWork)
                 }.trialTarget("Cambiar obra")
             }
             if session.visited && routeName=="FULL_SETTLEMENT_SUBPANEL_NEW" {
-                Button("Restablecer exploración del banco") {session.explore(false)}.controlSize(.small)
+                Button(tr("Restablecer exploración del banco")) {session.explore(false)}.controlSize(.small)
             }
         }
     }
@@ -369,35 +369,35 @@ struct PlayerCard:View {
             selector.frame(width:348,height:560,alignment:.center).clipped()
             if let live,let owner {
                 if owner.trialLots[key] != nil {
-                    Text("Huella estimada a partir del modelo").font(.caption).foregroundStyle(dim)
+                    Text(tr("Huella estimada a partir del modelo")).font(.caption).foregroundStyle(dim)
                 }
                 if !live.logic.isEmpty && doc?["sheet"] == nil {
                     if let raw {custom(raw)}
                 }
             }
-            Text("Simulación local · "+String(unit.prefix(8))+" · "+variant.label)
+            Text(tr("Simulación local · "+String(unit.prefix(8))+" · "+variant.label))
                 .foregroundStyle(dim).font(.caption)
             previewSwitches
             if let owner,let live,!hasWork,live.finishedTemplate==nil,live.shifts.count>1,
                !(route?.handles("BUTTON_RIGOR","OnWorkRigorButtonSelectionChanged") ?? false) {
-                Picker("Simular turno",selection:Binding(get:{live.shift},set:{owner.order(unit,.shift($0))})) {
-                    ForEach(live.shifts,id:\.self) {Text($0).tag($0)}
+                Picker(tr("Simular turno"),selection:Binding(get:{live.shift},set:{owner.order(unit,.shift($0))})) {
+                    ForEach(live.shifts,id:\.self) {Text(tr($0)).tag($0)}
                 }.controlSize(.small)
             }
-            if !session.detail.isEmpty { Text(session.detail).font(.caption).foregroundStyle(ice) }
-            DisclosureGroup("Receta y controles por verificar") {
+            if !session.detail.isEmpty { Text(tr(session.detail)).font(.caption).foregroundStyle(ice) }
+            DisclosureGroup(tr("Receta y controles por verificar")) {
                 VStack(alignment:.leading,spacing:4) {
-                    Text(routeName+" · "+tab)
-                    if source.components.contains("Building") && plan==nil {Text("Sin perfil de simulación para esta variante").foregroundStyle(amber)}
+                    Text(tr(routeName+" · "+tab))
+                    if source.components.contains("Building") && plan==nil {Text(tr("Sin perfil de simulación para esta variante")).foregroundStyle(amber)}
                     if let info=route?.registration {
-                        Text(info.owner+" · "+info.site)
+                        Text(tr(info.owner+" · "+info.site))
                     }
-                    Text(variant.access)
-                    ForEach(variant.requirements.indices,id:\.self){ Text(variant.requirements[$0]) }
-                    ForEach(variant.facts.indices,id:\.self){ Text(variant.facts[$0]) }
-                    ForEach(variant.actions.indices,id:\.self){ Text(variant.actions[$0]+" · habilidad declarada, activación no verificada") }
+                    Text(tr(variant.access))
+                    ForEach(variant.requirements.indices,id:\.self){ Text(tr(variant.requirements[$0])) }
+                    ForEach(variant.facts.indices,id:\.self){ Text(tr(variant.facts[$0])) }
+                    ForEach(variant.actions.indices,id:\.self){ Text(tr(variant.actions[$0]+" · habilidad declarada, activación no verificada")) }
                     ForEach(unbound,id:\.self){ Text($0+" · enlace pendiente").foregroundStyle(amber) }
-                    Text("Simulación parcial. Disposición y transiciones pendientes de contraste.")
+                    Text(tr("Simulación parcial. Disposición y transiciones pendientes de contraste."))
                 }.font(.caption).textSelection(.enabled)
             }
         }.frame(width:348).fixedSize(horizontal:false,vertical:true)
@@ -405,23 +405,23 @@ struct PlayerCard:View {
     func custom(_ raw:String)->some View {
         let panel=doc?["panel"] as? [String:Any]
         return VStack(alignment:.leading,spacing:8) {
-            Text(panel?["title"] as? String ?? "").bold()
+            Text(tr(panel?["title"] as? String ?? "")).bold()
             let lines=live?.lines ?? session.lines
-            ForEach(lines.indices,id:\.self){Text(lines[$0])}
+            ForEach(lines.indices,id:\.self){Text(tr(lines[$0]))}
             ForEach(panel?["buttons"] as? [[String:String]] ?? [],id:\.self){ b in
-                Button(b["label"] ?? ""){
+                Button(tr(b["label"] ?? "")){
                     if let owner,let event=b["event"] {owner.order(unit,.event(event))}
                     else {session.simulate(raw,id:unit,scene:scene,event:b["event"])}
                 }.trialTarget(b["label"] ?? "")
             }
             if let owner {
-                Button("Reiniciar lógica de esta unidad"){owner.order(unit,.reset)}
+                Button(tr("Reiniciar lógica de esta unidad")){owner.order(unit,.reset)}
             } else { HStack {
-                Button("+5 min"){session.simulate(raw,id:unit,scene:scene,minutes:5)}
-                Button("Reiniciar banco"){session.history=[];session.simulate(raw,id:unit,scene:scene)}
+                Button(tr("+5 min")){session.simulate(raw,id:unit,scene:scene,minutes:5)}
+                Button(tr("Reiniciar banco")){session.history=[];session.simulate(raw,id:unit,scene:scene)}
             }.controlSize(.small) }
             if session.busy { ProgressView().controlSize(.small) }
-            if !session.failure.isEmpty {Text(session.failure).foregroundStyle(amber)}
+            if !session.failure.isEmpty {Text(tr(session.failure)).foregroundStyle(amber)}
         }.buttonStyle(.bordered).controlSize(.small).disabled(session.busy).onAppear { guard owner==nil else {return};if session.history.isEmpty || session.program != raw { session.simulate(raw,id:unit,scene:scene) } }
     }
 }

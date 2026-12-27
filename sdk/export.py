@@ -1,4 +1,4 @@
-"""Check and combine JSON presets or export trusted Lua scripts for the English 0.6 b12 preview."""
+"""Check and combine JSON presets or export trusted Lua scripts for the current macOS 0.6 package."""
 import argparse
 import ctypes as ct
 import hashlib
@@ -133,7 +133,7 @@ def export_plan(destination, plan):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--luajit", type=Path, help="Trusted local LuaJIT 2.1 library")
-    parser.add_argument("--framework", type=Path, required=True, help="Original English preview ZIP")
+    parser.add_argument("--framework", type=Path, required=True, help="Original FrostFramework 0.6 macOS ZIP")
     parser.add_argument("--output", type=Path, help="New file. Lua exports default to Gameplay.json")
     parser.add_argument("--plans", nargs="+", type=Path, help="Check JSON together without running Lua. Add --output to save a merged preset")
     parser.add_argument("scripts", nargs="*", type=Path)
@@ -143,10 +143,10 @@ def main():
             parser.error("Use --plans separately from Lua input")
     elif not args.luajit or not args.scripts:
         parser.error("Provide --plans or a LuaJIT library and at least one script")
-    digest = "6ef365cd68fa7479267209df802c6e4ef876cc46ba5b16dbbd0d519eec467832"
+    digest = "ec7ef7974f6055cc89f3c4f5e54a33dd7cf8c38bd7a63555efebb36934057d1f"
     with args.framework.open("rb") as stream:
         if hashlib.sha256(stream.read()).hexdigest() != digest:
-            parser.error("Expected the English FrostFramework 0.6 b12 preview ZIP")
+            parser.error("Expected the current FrostFramework 0.6 macOS ZIP")
         stream.seek(0)
         with zipfile.ZipFile(stream) as archive:
             lua = archive.read("FrostFramework/Core/Content.lua").decode()
