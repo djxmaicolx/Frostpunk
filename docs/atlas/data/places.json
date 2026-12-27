@@ -1,0 +1,1970 @@
+{
+  "places": [
+    {
+      "id": "new-london",
+      "x": 2570,
+      "y": 1620,
+      "cell": "24522",
+      "game": "FP2",
+      "type": "city",
+      "en": "New London",
+      "es": "Nueva Londres",
+      "region": "New London Crater",
+      "tipEn": "Use the crater as your starting point. The Old Dreadnought lies to the left and Winterhome to the right, both six cells higher.",
+      "tipEs": "Toma el cráter como referencia. El Viejo Acorazado queda a la izquierda e Invernia a la derecha, ambos seis celdas más arriba."
+    },
+    {
+      "id": "steel-fortitude",
+      "x": 2920,
+      "y": 1730,
+      "cell": "32351",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Fortitude steel",
+      "es": "Acero de Fortitude",
+      "region": "Fortitude Plain",
+      "tipEn": "Follow the route up and right from Fortitude Base. This is the first of three steel sites on that stretch.",
+      "tipEs": "Sigue la ruta que sale de la Base Fortitude hacia arriba y a la derecha. Es el primero de tres puntos de acero en ese tramo."
+    },
+    {
+      "id": "steel-plain",
+      "x": 3030,
+      "y": 1860,
+      "cell": "34802",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Plains steel",
+      "es": "Acero de la llanura",
+      "region": "Central Desert Plain",
+      "tipEn": "On the line from Fortitude Base, look between the two steel outposts. The food outpost is ten cells to the right.",
+      "tipEs": "En la línea que sale de la Base Fortitude, busca entre los dos puestos de acero. El puesto de alimentos queda diez celdas a la derecha."
+    },
+    {
+      "id": "steel-outer",
+      "x": 3200,
+      "y": 1950,
+      "cell": "38601",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Outer steel outpost",
+      "es": "Puesto de acero exterior",
+      "region": "Outer Desert Plain",
+      "tipEn": "This end of the supply line lies below and to the right of Winterhome. Trace it back past two more steel sites to Fortitude Base.",
+      "tipEs": "Este extremo de la ruta queda abajo y a la derecha de Invernia. Sigue el trazado por otros dos puntos de acero hasta la Base Fortitude."
+    },
+    {
+      "id": "hot-springs",
+      "x": 2790,
+      "y": 1260,
+      "cell": "29486",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Hot Springs",
+      "es": "Aguas Termales",
+      "region": "Thermal Valley",
+      "tipEn": "Trace the line from Frozen Bay through Outpost 11. The springs mark its upper end, just left of the population marker.",
+      "tipEs": "Sigue la línea desde la Bahía Helada por el Puesto 11. Las aguas marcan su extremo superior, a la izquierda del punto de población."
+    },
+    {
+      "id": "food-road",
+      "x": 1970,
+      "y": 1880,
+      "cell": "11056",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Roadside food",
+      "es": "Alimentos junto al camino",
+      "region": "Deep Coast",
+      "tipEn": "Look halfway across the gap between the coastal goods and the Royal Vault. The recorded routes do not reach this marker.",
+      "tipEs": "Busca a medio camino entre los bienes de la costa y la Cámara real. Las rutas registradas no llegan hasta este punto."
+    },
+    {
+      "id": "food-sea",
+      "x": 2140,
+      "y": 1270,
+      "cell": "14925",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Frozen Sea food",
+      "es": "Alimentos del mar helado",
+      "region": "Frozen Sea",
+      "tipEn": "Find the Frozen Whales, then move twelve cells up and four right. The atlas places this marker on sea ice.",
+      "tipEs": "Desde las ballenas congeladas, sube doce celdas y avanza cuatro a la derecha. El atlas sitúa este punto sobre hielo marino."
+    },
+    {
+      "id": "food-lowlands",
+      "x": 2310,
+      "y": 2030,
+      "cell": "18657",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Lowland food",
+      "es": "Alimentos de las tierras bajas",
+      "region": "Western Lowlands",
+      "tipEn": "Look below and to the left of the IEC Smelter. Hobbleton Camp is on the same row, much farther right.",
+      "tipEs": "Busca abajo y a la izquierda de la Fundición de la CIE. El Campamento Hobbleton está en la misma fila, mucho más a la derecha."
+    },
+    {
+      "id": "food-long-shore",
+      "x": 2400,
+      "y": 1280,
+      "cell": "20748",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Long Shore food",
+      "es": "Alimentos de la costa larga",
+      "region": "Long Shore",
+      "tipEn": "Drop nine cells from Shipwreck Camp and move five left. The cores along the shore lie just above and to the left.",
+      "tipEs": "Baja nueve celdas desde el Campamento del Naufragio y avanza cinco a la izquierda. Los núcleos de la costa quedan arriba a la izquierda."
+    },
+    {
+      "id": "food-bay",
+      "x": 2480,
+      "y": 1500,
+      "cell": "22518",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Frozen Bay food",
+      "es": "Alimentos de la bahía",
+      "region": "Frozen Bay",
+      "tipEn": "Three route segments meet here. Follow the upper branch to Outpost 11 or the left branch toward the Old Dreadnought.",
+      "tipEs": "Aquí coinciden tres tramos. Sigue el ramal superior hacia el Puesto 11 o el de la izquierda hacia el Viejo Acorazado."
+    },
+    {
+      "id": "food-eastern-lowlands",
+      "x": 2700,
+      "y": 2130,
+      "cell": "27383",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Eastern lowland food",
+      "es": "Alimentos de la llanura oriental",
+      "region": "Eastern Lowlands",
+      "tipEn": "Below Hobbleton Camp, look for a pair of markers on the same row. Food is on the left and cores on the right.",
+      "tipEs": "Bajo el Campamento Hobbleton hay dos puntos en la misma fila. Los alimentos quedan a la izquierda y los núcleos a la derecha."
+    },
+    {
+      "id": "food-bone-mountains",
+      "x": 2820,
+      "y": 1460,
+      "cell": "30138",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Mountain food",
+      "es": "Alimentos de montaña",
+      "region": "Bone Mountains",
+      "tipEn": "The Forsaken Coal Mine is ten cells left and three down. The cores in these mountains are eleven cells straight up.",
+      "tipEs": "La mina abandonada queda diez celdas a la izquierda y tres abajo. Para llegar a los núcleos de estas montañas, sube once celdas."
+    },
+    {
+      "id": "food-endless-plain",
+      "x": 2870,
+      "y": 1190,
+      "cell": "31285",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Endless Plain food",
+      "es": "Alimentos de la llanura infinita",
+      "region": "Endless Plain",
+      "tipEn": "From Hot Springs, move eight cells right and seven up. The next goods marker sits farther up the plain.",
+      "tipEs": "Desde Aguas Termales, ve ocho celdas a la derecha y siete arriba. El siguiente punto de bienes queda más arriba en la llanura."
+    },
+    {
+      "id": "food-wide-pass",
+      "x": 3040,
+      "y": 1320,
+      "cell": "35080",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Wide Pass food",
+      "es": "Alimentos del paso ancho",
+      "region": "Wide Pass",
+      "tipEn": "Use the cores directly above Winterhome as a guide. This marker is ten cells up and ten right from them.",
+      "tipEs": "Toma como referencia los núcleos justo encima de Invernia. Desde allí, sube diez celdas y avanza otras diez a la derecha."
+    },
+    {
+      "id": "food-desert",
+      "x": 3130,
+      "y": 1860,
+      "cell": "37042",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Desert food",
+      "es": "Alimentos del desierto",
+      "region": "Central Desert Plain",
+      "tipEn": "Start at the middle steel marker on the route from Fortitude Base and move ten cells right along the same row.",
+      "tipEs": "Desde el punto de acero intermedio de la ruta de la Base Fortitude, avanza diez celdas a la derecha en la misma fila."
+    },
+    {
+      "id": "food-cirque",
+      "x": 3260,
+      "y": 1350,
+      "cell": "40005",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Cirque food",
+      "es": "Alimentos del circo glaciar",
+      "region": "Eastern Cirque",
+      "tipEn": "This is the rightmost food marker in the campaign. Look above and to the left of the easternmost huts.",
+      "tipEs": "Es el punto de alimentos más a la derecha de la campaña. Busca arriba y a la izquierda de las chozas del extremo oriental."
+    },
+    {
+      "id": "food-lake",
+      "x": 1670,
+      "y": 1250,
+      "cell": "4399",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Lakeside food",
+      "es": "Alimentos de la orilla",
+      "region": "Lake Shore",
+      "tipEn": "At the far left of the campaign, find the lakeside cores. Food lies ten cells down and five left over the reconstructed ice.",
+      "tipEs": "En el extremo izquierdo de la campaña, busca los núcleos de la orilla. Los alimentos quedan diez celdas abajo y cinco a la izquierda sobre el hielo reconstruido."
+    },
+    {
+      "id": "frozen-whales",
+      "x": 2100,
+      "y": 1390,
+      "cell": "14017",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Frozen Whales",
+      "es": "Ballenas congeladas",
+      "region": "Western Isthmus",
+      "tipEn": "Follow the route to the left from Frozen Bay. The whale site marks its far end on the ice.",
+      "tipEs": "Sigue la ruta hacia la izquierda desde la Bahía Helada. Las ballenas señalan el extremo del trazado sobre el hielo."
+    },
+    {
+      "id": "fortitude-base",
+      "x": 2840,
+      "y": 1800,
+      "cell": "30552",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Fortitude Base",
+      "es": "Base Fortitude",
+      "region": "Fortitude Plain",
+      "tipEn": "Two supply lines meet at the base. One runs back toward New London and the other passes three steel sites.",
+      "tipEs": "En la base coinciden dos líneas de suministro. Una vuelve hacia Nueva Londres y la otra pasa por tres puntos de acero."
+    },
+    {
+      "id": "goods-plain",
+      "x": 2840,
+      "y": 1010,
+      "cell": "30631",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Goods on the plain",
+      "es": "Bienes de la llanura",
+      "region": "Endless Plain",
+      "tipEn": "Follow the column through Fortitude Base upward, past Hot Springs on your left, to this goods marker.",
+      "tipEs": "Sube por la columna de la Base Fortitude. Deja Aguas Termales a la izquierda y continúa hasta este punto de bienes."
+    },
+    {
+      "id": "goods-coast",
+      "x": 1830,
+      "y": 1800,
+      "cell": "7928",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Coastal goods",
+      "es": "Bienes de la costa",
+      "region": "Deep Coast",
+      "tipEn": "Look twenty cells below the coal on the broken floes and four cells left. The roadside food marker lies to the lower right.",
+      "tipEs": "Busca veinte celdas por debajo del carbón de los témpanos y cuatro a la izquierda. Los alimentos junto al camino quedan abajo a la derecha."
+    },
+    {
+      "id": "hobbleton-camp",
+      "x": 2780,
+      "y": 2030,
+      "cell": "29185",
+      "game": "FP2",
+      "type": "community",
+      "en": "Hobbleton Camp",
+      "es": "Campamento Hobbleton",
+      "region": "Tech Duinn",
+      "tipEn": "The camp sits between the colony site and the prefabs of Tech Duinn. The lowland cores lie ten cells below and two left.",
+      "tipEs": "El campamento queda entre el emplazamiento de colonia y los prefabricados de Tech Duinn. Los núcleos de la llanura están diez celdas abajo y dos a la izquierda."
+    },
+    {
+      "id": "barons-camp",
+      "x": 2630,
+      "y": 1290,
+      "cell": "25899",
+      "game": "FP2",
+      "type": "community",
+      "en": "Baron Camp",
+      "es": "Campamento del Barón",
+      "region": "Snake Passage",
+      "tipEn": "This is a separate camp, eighteen cells right and ten down from Shipwreck Camp. Outpost 11 is below it.",
+      "tipEs": "Es un campamento distinto al del Naufragio. Desde este último, ve dieciocho celdas a la derecha y diez abajo. El Puesto 11 queda más abajo."
+    },
+    {
+      "id": "shipwreck-camp",
+      "x": 2450,
+      "y": 1190,
+      "cell": "21877",
+      "game": "FP2",
+      "type": "community",
+      "en": "Shipwreck Camp",
+      "es": "Campamento del Naufragio",
+      "region": "Snake Passage",
+      "tipEn": "Of the two camps in Snake Passage, this is the upper left one. Baron Camp is farther down and to the right.",
+      "tipEs": "De los dos campamentos del paso de la Serpiente, este es el de arriba a la izquierda. El del Barón queda más abajo y a la derecha."
+    },
+    {
+      "id": "coal-isthmus",
+      "x": 2250,
+      "y": 1340,
+      "cell": "17382",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Isthmus coal",
+      "es": "Carbón del istmo",
+      "region": "Western Isthmus",
+      "tipEn": "The coal lies in the same column as the Old Dreadnought, twenty-two cells higher and just right of the Frozen Whales.",
+      "tipEs": "El carbón está en la columna del Viejo Acorazado, veintidós celdas más arriba y a la derecha de las ballenas congeladas."
+    },
+    {
+      "id": "coal-tesla",
+      "x": 2380,
+      "y": 1830,
+      "cell": "20245",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Tesla coal",
+      "es": "Carbón de Tesla",
+      "region": "Tesla Basin",
+      "tipEn": "Follow the line from the IEC Smelter toward New London. This coal outpost sits at the junction below Tesla City.",
+      "tipEs": "Sigue la línea desde la Fundición de la CIE hacia Nueva Londres. El puesto de carbón queda en el cruce bajo Ciudad Tesla."
+    },
+    {
+      "id": "coal-mountains",
+      "x": 3070,
+      "y": 1140,
+      "cell": "35770",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Highland coal",
+      "es": "Carbón de las cumbres",
+      "region": "New Mountains",
+      "tipEn": "Look above the food marker at Wide Pass. The prefabs in these mountains are six cells right and fifteen higher.",
+      "tipEs": "Busca por encima de los alimentos del paso ancho. Los prefabricados de estas montañas están seis celdas a la derecha y quince arriba."
+    },
+    {
+      "id": "coal-floes",
+      "x": 1870,
+      "y": 1600,
+      "cell": "8844",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Coal on the floes",
+      "es": "Carbón de los témpanos",
+      "region": "Broken Floes",
+      "tipEn": "Move left and slightly up from the freighter. The coastal goods lie below this point on the edge of the reconstructed ice.",
+      "tipEs": "Ve a la izquierda y un poco arriba desde el carguero. Los bienes de la costa quedan por debajo de este punto junto al hielo reconstruido."
+    },
+    {
+      "id": "freighter",
+      "x": 2040,
+      "y": 1670,
+      "cell": "12645",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Freighter",
+      "es": "Carguero",
+      "region": "Broken Floes",
+      "tipEn": "Follow the line from the lower left of the Old Dreadnought to the freighter. The two ships occupy different sites.",
+      "tipEs": "Sigue el trazado que sale de la parte inferior izquierda del Viejo Acorazado hasta el carguero. Los dos barcos ocupan lugares distintos."
+    },
+    {
+      "id": "huts-meadow",
+      "x": 2200,
+      "y": 1730,
+      "cell": "16223",
+      "game": "FP2",
+      "type": "community",
+      "en": "Meadow huts",
+      "es": "Chozas de la pradera",
+      "region": "High Meadow",
+      "tipEn": "Seven cells directly below the oil marker, these huts lie between the freighter and the Heart of Tesla.",
+      "tipEs": "Siete celdas justo debajo del petróleo, estas chozas quedan entre el carguero y el Corazón de Tesla."
+    },
+    {
+      "id": "huts-sea",
+      "x": 2200,
+      "y": 1140,
+      "cell": "16282",
+      "game": "FP2",
+      "type": "community",
+      "en": "Icebound huts",
+      "es": "Chozas del mar helado",
+      "region": "Frozen Sea",
+      "tipEn": "Look below and left of the Great Kiln. The huts share a column with the oil site much farther down.",
+      "tipEs": "Busca abajo y a la izquierda del Gran horno. Las chozas comparten columna con el punto de petróleo, mucho más abajo."
+    },
+    {
+      "id": "huts-crater",
+      "x": 2490,
+      "y": 1630,
+      "cell": "22729",
+      "game": "FP2",
+      "type": "community",
+      "en": "Crater huts",
+      "es": "Chozas del cráter",
+      "region": "New London Crater",
+      "tipEn": "From New London, move eight cells left and one down. The atlas shows ice here, but the coastline is an estimate.",
+      "tipEs": "Desde Nueva Londres, avanza ocho celdas a la izquierda y una abajo. El atlas muestra hielo en este punto y la línea de costa es aproximada."
+    },
+    {
+      "id": "huts-winterhome",
+      "x": 2960,
+      "y": 1650,
+      "cell": "33255",
+      "game": "FP2",
+      "type": "community",
+      "en": "Winterhome huts",
+      "es": "Chozas de Invernia",
+      "region": "Winterhome Valley",
+      "tipEn": "The huts sit nine cells below Winterhome and two to the right. Continue down and left to the first steel outpost.",
+      "tipEs": "Las chozas quedan nueve celdas por debajo de Invernia y dos a la derecha. Sigue abajo y a la izquierda para llegar al primer puesto de acero."
+    },
+    {
+      "id": "huts-cirque",
+      "x": 3390,
+      "y": 1500,
+      "cell": "42902",
+      "game": "FP2",
+      "type": "community",
+      "en": "Cirque huts",
+      "es": "Chozas del circo glaciar",
+      "region": "Eastern Cirque",
+      "tipEn": "This is the rightmost campaign marker. Head up and left on the map to find the food outpost in the same cirque.",
+      "tipEs": "Es el punto más a la derecha de la campaña. Sube y gira a la izquierda en el mapa para encontrar los alimentos del mismo circo glaciar."
+    },
+    {
+      "id": "tesla-city",
+      "x": 2370,
+      "y": 1610,
+      "cell": "20043",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Tesla City",
+      "es": "Ciudad Tesla",
+      "region": "Tesla Basin",
+      "tipEn": "Look twenty cells left and one up from New London. The Heart of Tesla has its own marker below and to the left.",
+      "tipEs": "Desde Nueva Londres, avanza veinte celdas a la izquierda y una arriba. El Corazón de Tesla tiene su propio punto abajo a la izquierda."
+    },
+    {
+      "id": "community-moors",
+      "x": 2550,
+      "y": 1500,
+      "cell": "24086",
+      "game": "FP2",
+      "type": "community",
+      "en": "Moorland community",
+      "es": "Comunidad del páramo",
+      "region": "Endless Moors",
+      "tipEn": "Look seven cells right of the food junction in Frozen Bay. New London lies almost directly below this community.",
+      "tipEs": "Busca siete celdas a la derecha del cruce de alimentos de la Bahía Helada. Nueva Londres queda casi en vertical bajo la comunidad."
+    },
+    {
+      "id": "community-crookhorns",
+      "x": 2580,
+      "y": 1780,
+      "cell": "24730",
+      "game": "FP2",
+      "type": "community",
+      "en": "Crookhorns community",
+      "es": "Comunidad de Crookhorns",
+      "region": "Crookhorns",
+      "tipEn": "Follow the column of Outpost 11 down past New London. Look just to the right of the nearby prefabs.",
+      "tipEs": "Baja por la columna del Puesto 11 y pasa junto a Nueva Londres. La comunidad queda a la derecha de los prefabricados cercanos."
+    },
+    {
+      "id": "heart-of-tesla",
+      "x": 2300,
+      "y": 1770,
+      "cell": "18459",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Heart of Tesla",
+      "es": "Corazón de Tesla",
+      "region": "Tesla Basin",
+      "tipEn": "This site sits on the route from the Royal Vault, seven cells left and sixteen down from Tesla City.",
+      "tipEs": "Este lugar está en la ruta que sale de la Cámara real, siete celdas a la izquierda y dieciséis abajo de Ciudad Tesla."
+    },
+    {
+      "id": "royal-vault",
+      "x": 2130,
+      "y": 1860,
+      "cell": "14642",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Royal Vault",
+      "es": "Cámara real",
+      "region": "Coastal Mountains",
+      "tipEn": "Trace the route up and right to the Heart of Tesla. The coastal mountain cores are nearly straight below the vault.",
+      "tipEs": "Sigue la ruta hacia arriba y a la derecha hasta el Corazón de Tesla. Los núcleos de los montes costeros quedan casi en vertical bajo la cámara."
+    },
+    {
+      "id": "colony-site",
+      "x": 2590,
+      "y": 2000,
+      "cell": "24932",
+      "game": "FP2",
+      "type": "exploration",
+      "en": "Colony site",
+      "es": "Emplazamiento de colonia",
+      "region": "Central Lowlands",
+      "tipEn": "Look almost straight below New London, to the right of the IEC Smelter. This marker identifies a potential colony site.",
+      "tipEs": "Busca casi en vertical por debajo de Nueva Londres, a la derecha de la Fundición de la CIE. El punto indica un lugar para una posible colonia."
+    },
+    {
+      "id": "weather-station",
+      "x": 2740,
+      "y": 1560,
+      "cell": "28336",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Weather Station",
+      "es": "Estación meteorológica",
+      "region": "Forked Gorge",
+      "tipEn": "The station is on the same row as Winterhome, twenty cells to its left. The route here also passes the Forsaken Coal Mine.",
+      "tipEs": "La estación comparte fila con Invernia, veinte celdas a su izquierda. La ruta que pasa por aquí también llega a la mina abandonada."
+    },
+    {
+      "id": "hidden-passage",
+      "x": 2670,
+      "y": 1390,
+      "cell": "26785",
+      "game": "FP2",
+      "type": "exploration",
+      "en": "Hidden Passage",
+      "es": "Paso oculto",
+      "region": "Hidden Passage",
+      "tipEn": "Two routes meet here, nine cells right and one up from Outpost 11. The campaign marks an event without identifying its outcome.",
+      "tipEs": "Aquí se cruzan dos rutas, nueve celdas a la derecha y una arriba del Puesto 11. El punto señala un suceso sin especificar su desenlace."
+    },
+    {
+      "id": "explore-bay",
+      "x": 2410,
+      "y": 1520,
+      "cell": "20948",
+      "game": "FP2",
+      "type": "exploration",
+      "en": "Bay crossing",
+      "es": "Cruce de la bahía",
+      "region": "Frozen Bay",
+      "tipEn": "Follow the route from the Old Dreadnought toward Frozen Bay. This marker lies seven cells left and two below the food junction.",
+      "tipEs": "Sigue la ruta del Viejo Acorazado hacia la Bahía Helada. Este punto queda siete celdas a la izquierda y dos abajo del cruce de alimentos."
+    },
+    {
+      "id": "explore-black-mountains",
+      "x": 2460,
+      "y": 1080,
+      "cell": "22112",
+      "game": "FP2",
+      "type": "exploration",
+      "en": "Black Mountains",
+      "es": "Montañas Negras",
+      "region": "Black Mountains",
+      "tipEn": "Look eleven cells above Shipwreck Camp and one to the right. The Great Kiln lies farther left along the mountains.",
+      "tipEs": "Busca once celdas por encima del Campamento del Naufragio y una a la derecha. El Gran horno queda más a la izquierda en la cordillera."
+    },
+    {
+      "id": "explore-lowlands",
+      "x": 2660,
+      "y": 2240,
+      "cell": "26476",
+      "game": "FP2",
+      "type": "exploration",
+      "en": "Lowland survey",
+      "es": "Exploración de las tierras bajas",
+      "region": "Eastern Lowlands",
+      "tipEn": "This is the lowest campaign marker on the map. The food and core sites above it share a row.",
+      "tipEs": "Es el punto de campaña más bajo del mapa. Los alimentos y los núcleos que quedan arriba comparten fila."
+    },
+    {
+      "id": "explore-gorge",
+      "x": 2780,
+      "y": 1620,
+      "cell": "29226",
+      "game": "FP2",
+      "type": "exploration",
+      "en": "Gorge junction",
+      "es": "Cruce del desfiladero",
+      "region": "Forked Gorge",
+      "tipEn": "From New London, move twenty-one cells right along the same row. A short branch of the route runs down from here.",
+      "tipEs": "Desde Nueva Londres, recorre veintiuna celdas a la derecha en la misma fila. Desde aquí sale un ramal corto hacia abajo."
+    },
+    {
+      "id": "iec-smelter",
+      "x": 2440,
+      "y": 1920,
+      "cell": "21580",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "IEC Smelter",
+      "es": "Fundición de la CIE",
+      "region": "Central Lowlands",
+      "tipEn": "The two recorded stretches meet at the smelter. The upper one bends toward the coal outpost below Tesla City.",
+      "tipEs": "Dos tramos coinciden en la fundición. El superior gira hacia el puesto de carbón que queda bajo Ciudad Tesla."
+    },
+    {
+      "id": "great-kiln",
+      "x": 2260,
+      "y": 1030,
+      "cell": "17637",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Great Kiln",
+      "es": "Gran horno",
+      "region": "Black Mountains",
+      "tipEn": "The kiln lies almost straight above the Old Dreadnought. Look down and left for the huts on the frozen sea.",
+      "tipEs": "El horno queda casi en vertical por encima del Viejo Acorazado. Busca abajo a la izquierda las chozas del mar helado."
+    },
+    {
+      "id": "winterhome",
+      "x": 2940,
+      "y": 1560,
+      "cell": "32816",
+      "game": "FP2",
+      "type": "city",
+      "en": "Winterhome",
+      "es": "Invernia",
+      "region": "Winterhome Valley",
+      "tipEn": "Look thirty-seven cells right and six up from New London. The Weather Station and the Old Dreadnought share Winterhome’s row.",
+      "tipEs": "Desde Nueva Londres, ve treinta y siete celdas a la derecha y seis arriba. La Estación meteorológica y el Viejo Acorazado comparten fila con Invernia."
+    },
+    {
+      "id": "wood-far-mountains",
+      "x": 2630,
+      "y": 1150,
+      "cell": "25913",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Mountain timber",
+      "es": "Madera de montaña",
+      "region": "Far Mountains",
+      "tipEn": "From Baron Camp, go fourteen cells straight up. The mixed supplies lie above and to the right.",
+      "tipEs": "Desde el Campamento del Barón, sube catorce celdas sin cambiar de columna. Los recursos variados quedan arriba a la derecha."
+    },
+    {
+      "id": "wood-eastern-wastes",
+      "x": 3160,
+      "y": 1530,
+      "cell": "37747",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Timber outpost",
+      "es": "Puesto de madera",
+      "region": "Eastern Wastes",
+      "tipEn": "Look right of Winterhome. The timber outpost shares a column with prefabs above and cores below.",
+      "tipEs": "Busca a la derecha de Invernia. El puesto de madera comparte columna con los prefabricados de arriba y los núcleos de abajo."
+    },
+    {
+      "id": "abandoned-coal-mine",
+      "x": 2720,
+      "y": 1490,
+      "cell": "27895",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Forsaken Coal Mine",
+      "es": "Mina de carbón abandonada",
+      "region": "Endless Moors",
+      "tipEn": "Three route segments meet at the mine. Trace them toward New London, Winterhome and Hidden Passage.",
+      "tipEs": "En la mina coinciden tres tramos. Sigue sus trazados hacia Nueva Londres, Invernia y el Paso oculto."
+    },
+    {
+      "id": "cores-coast",
+      "x": 2120,
+      "y": 2040,
+      "cell": "14400",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Coastal cores",
+      "es": "Núcleos de la costa",
+      "region": "Coastal Mountains",
+      "tipEn": "Move eighteen cells down and one left from the Royal Vault. The western lowland food marker lies to the right.",
+      "tipEs": "Desde la Cámara real, baja dieciocho celdas y avanza una a la izquierda. Los alimentos de las tierras bajas occidentales quedan a la derecha."
+    },
+    {
+      "id": "cores-meadow",
+      "x": 2230,
+      "y": 1800,
+      "cell": "16888",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Meadow cores",
+      "es": "Núcleos de la pradera",
+      "region": "High Meadow",
+      "tipEn": "These cores are equally far from the meadow huts and the Heart of Tesla in a straight line.",
+      "tipEs": "Los núcleos están a la misma distancia en línea recta de las chozas de la pradera y del Corazón de Tesla."
+    },
+    {
+      "id": "cores-lowlands",
+      "x": 2260,
+      "y": 2130,
+      "cell": "17527",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Lowland cores",
+      "es": "Núcleos de las tierras bajas",
+      "region": "Western Lowlands",
+      "tipEn": "This marker lines up with the Great Kiln far above. The nearest food outpost sits ten cells up and five right.",
+      "tipEs": "El punto está en la misma columna que el Gran horno, mucho más arriba. El puesto de alimentos más cercano queda diez celdas arriba y cinco a la derecha."
+    },
+    {
+      "id": "cores-dreadnought",
+      "x": 2280,
+      "y": 1480,
+      "cell": "18040",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Dreadnought cores",
+      "es": "Núcleos del Acorazado",
+      "region": "Dreadnought Coast",
+      "tipEn": "Start at the Old Dreadnought and go eight cells up and three right. The isthmus coal lies farther up the map.",
+      "tipEs": "Desde el Viejo Acorazado, sube ocho celdas y avanza tres a la derecha. El carbón del istmo queda más arriba."
+    },
+    {
+      "id": "cores-long-shore",
+      "x": 2340,
+      "y": 1260,
+      "cell": "19406",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Long Shore cores",
+      "es": "Núcleos de la costa larga",
+      "region": "Long Shore",
+      "tipEn": "Look six cells left and two up from the food marker on Long Shore. Hot Springs lies much farther right on the same row.",
+      "tipEs": "Busca seis celdas a la izquierda y dos arriba de los alimentos de la costa larga. Aguas Termales queda mucho más a la derecha en la misma fila."
+    },
+    {
+      "id": "cores-moors",
+      "x": 2610,
+      "y": 1540,
+      "cell": "25426",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Moorland cores",
+      "es": "Núcleos del páramo",
+      "region": "Endless Moors",
+      "tipEn": "The route from the Forsaken Coal Mine passes this spot four cells right and eight above New London.",
+      "tipEs": "La ruta que sale de la mina abandonada pasa por este punto, cuatro celdas a la derecha y ocho arriba de Nueva Londres."
+    },
+    {
+      "id": "cores-eastern-lowlands",
+      "x": 2760,
+      "y": 2130,
+      "cell": "28727",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Eastern lowland cores",
+      "es": "Núcleos de la llanura oriental",
+      "region": "Eastern Lowlands",
+      "tipEn": "Move six cells right from the food marker on the same row. Hobbleton Camp is just above and to the right.",
+      "tipEs": "Avanza seis celdas a la derecha desde los alimentos de la misma fila. El Campamento Hobbleton queda justo arriba y a la derecha."
+    },
+    {
+      "id": "cores-bone-mountains",
+      "x": 2820,
+      "y": 1350,
+      "cell": "30149",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Bone Mountain cores",
+      "es": "Núcleos de los montes de Hueso",
+      "region": "Bone Mountains",
+      "tipEn": "Follow the column of the mountain food outpost eleven cells up. Hot Springs is just above and slightly left.",
+      "tipEs": "Sube once celdas desde el puesto de alimentos de montaña sin cambiar de columna. Aguas Termales queda arriba y un poco a la izquierda."
+    },
+    {
+      "id": "cores-wide-pass",
+      "x": 2940,
+      "y": 1420,
+      "cell": "32830",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Wide Pass cores",
+      "es": "Núcleos del paso ancho",
+      "region": "Wide Pass",
+      "tipEn": "These cores lie fourteen cells directly above Winterhome. The food marker in the pass is farther up and to the right.",
+      "tipEs": "Estos núcleos quedan catorce celdas justo encima de Invernia. Los alimentos del paso se encuentran más arriba a la derecha."
+    },
+    {
+      "id": "cores-outer",
+      "x": 3110,
+      "y": 2040,
+      "cell": "36576",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Outer plain cores",
+      "es": "Núcleos del llano exterior",
+      "region": "Outer Desert Plain",
+      "tipEn": "From the last steel outpost on the Fortitude route, move nine cells left and nine down.",
+      "tipEs": "Desde el último puesto de acero en la ruta de Fortitude, avanza nueve celdas a la izquierda y nueve abajo."
+    },
+    {
+      "id": "cores-desert",
+      "x": 3160,
+      "y": 1640,
+      "cell": "37736",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Desert cores",
+      "es": "Núcleos del desierto",
+      "region": "Central Desert Plain",
+      "tipEn": "Look eleven cells directly below the timber outpost. The huts near Winterhome are twenty cells to the left and one lower.",
+      "tipEs": "Busca once celdas justo debajo del puesto de madera. Las chozas de Invernia quedan veinte celdas a la izquierda y una abajo."
+    },
+    {
+      "id": "cores-lake",
+      "x": 1720,
+      "y": 1150,
+      "cell": "5529",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Lakeside cores",
+      "es": "Núcleos de la orilla",
+      "region": "Lake Shore",
+      "tipEn": "At the left edge of the campaign, move five cells right and ten up from the food marker near the lake.",
+      "tipEs": "En el extremo izquierdo de la campaña, avanza cinco celdas a la derecha y diez arriba desde los alimentos de la orilla."
+    },
+    {
+      "id": "oil-dreadnought",
+      "x": 2200,
+      "y": 1660,
+      "cell": "16230",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Oil",
+      "es": "Petróleo",
+      "region": "Dreadnought Coast",
+      "tipEn": "Look ten cells below the Old Dreadnought and five left. The meadow huts lie seven cells directly below this oil marker.",
+      "tipEs": "Busca diez celdas por debajo del Viejo Acorazado y cinco a la izquierda. Las chozas de la pradera quedan siete celdas justo debajo del petróleo."
+    },
+    {
+      "id": "population-springs",
+      "x": 2830,
+      "y": 1280,
+      "cell": "30380",
+      "game": "FP2",
+      "type": "community",
+      "en": "People near the springs",
+      "es": "Población junto a las aguas",
+      "region": "Thermal Valley",
+      "tipEn": "This marker sits four cells right and two down from Hot Springs. The two sites are close enough to overlap when zoomed out.",
+      "tipEs": "Este punto está cuatro celdas a la derecha y dos abajo de Aguas Termales. Al alejarte, los dos lugares pueden superponerse."
+    },
+    {
+      "id": "prefabs-crookhorns",
+      "x": 2510,
+      "y": 1750,
+      "cell": "23165",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Crookhorns prefabs",
+      "es": "Prefabricados de Crookhorns",
+      "region": "Crookhorns",
+      "tipEn": "Look seven cells left and three above the Crookhorns community, on the lower left side of New London.",
+      "tipEs": "Busca siete celdas a la izquierda y tres arriba de la comunidad de Crookhorns, abajo a la izquierda de Nueva Londres."
+    },
+    {
+      "id": "prefabs-tech-duinn",
+      "x": 2910,
+      "y": 2020,
+      "cell": "32098",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Tech Duinn prefabs",
+      "es": "Prefabricados de Tech Duinn",
+      "region": "Tech Duinn",
+      "tipEn": "These prefabs are thirteen cells right and one above Hobbleton Camp. The colony site lies farther left.",
+      "tipEs": "Estos prefabricados quedan trece celdas a la derecha y una arriba del Campamento Hobbleton. El emplazamiento de colonia está más a la izquierda."
+    },
+    {
+      "id": "prefabs-winterhome",
+      "x": 3050,
+      "y": 1480,
+      "cell": "35288",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Prefabs near Winterhome",
+      "es": "Prefabricados junto a Invernia",
+      "region": "Eastern Wastes",
+      "tipEn": "From Winterhome, move eleven cells right and eight up. The timber outpost is farther right and slightly lower.",
+      "tipEs": "Desde Invernia, avanza once celdas a la derecha y ocho arriba. El puesto de madera queda más a la derecha y un poco más abajo."
+    },
+    {
+      "id": "prefabs-mountains",
+      "x": 3130,
+      "y": 990,
+      "cell": "37129",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Highland prefabs",
+      "es": "Prefabricados de las cumbres",
+      "region": "New Mountains",
+      "tipEn": "This is the highest campaign marker on the page. The coal outpost is fifteen cells lower and six to the left.",
+      "tipEs": "Es el punto de campaña más arriba en el mapa. El puesto de carbón está quince celdas abajo y seis a la izquierda."
+    },
+    {
+      "id": "prefabs-eastern-wastes",
+      "x": 3160,
+      "y": 1310,
+      "cell": "37769",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Eastern prefabs",
+      "es": "Prefabricados orientales",
+      "region": "Eastern Wastes",
+      "tipEn": "The timber outpost lies twenty-two cells straight down. Look left to find the food in Wide Pass.",
+      "tipEs": "El puesto de madera queda veintidós celdas justo debajo. Busca a la izquierda los alimentos del paso ancho."
+    },
+    {
+      "id": "outpost-11",
+      "x": 2580,
+      "y": 1400,
+      "cell": "24768",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Outpost 11",
+      "es": "Puesto 11",
+      "region": "Pioneer Peaks",
+      "tipEn": "Look one cell right and twenty-two up from New London. The route to Hot Springs passes this former military warehouse.",
+      "tipEs": "Desde Nueva Londres, avanza una celda a la derecha y veintidós arriba. La ruta hacia Aguas Termales pasa por este antiguo almacén militar."
+    },
+    {
+      "id": "nansens-watch",
+      "x": 2510,
+      "y": 1340,
+      "cell": "23206",
+      "game": "FP2",
+      "type": "outpost",
+      "en": "Nansen Storm Watch",
+      "es": "Puesto de Nansen",
+      "region": "Pioneer Peaks",
+      "tipEn": "From Outpost 11, move seven cells left and six up. Baron Camp is above and to the right of this watch post.",
+      "tipEs": "Desde el Puesto 11, ve siete celdas a la izquierda y seis arriba. El Campamento del Barón queda arriba a la derecha de este puesto de vigilancia."
+    },
+    {
+      "id": "supplies-mountains",
+      "x": 2720,
+      "y": 1080,
+      "cell": "27936",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Mountain supplies",
+      "es": "Recursos de montaña",
+      "region": "Far Mountains",
+      "tipEn": "This mixed supply site shares a column with the Forsaken Coal Mine forty-one cells below. The mountain timber is down and left.",
+      "tipEs": "Este punto de recursos variados comparte columna con la mina abandonada, cuarenta y una celdas más abajo. La madera de montaña queda abajo a la izquierda."
+    },
+    {
+      "id": "supplies-lake",
+      "x": 1760,
+      "y": 1500,
+      "cell": "6390",
+      "game": "FP2",
+      "type": "resource",
+      "en": "Lakeside supplies",
+      "es": "Recursos de la orilla",
+      "region": "Lake Shore",
+      "tipEn": "Look near the left edge of the campaign. The coal on the floes is eleven cells to the right and ten down.",
+      "tipEs": "Busca en el borde izquierdo de la campaña. El carbón de los témpanos queda once celdas a la derecha y diez abajo."
+    },
+    {
+      "id": "old-dreadnought",
+      "x": 2250,
+      "y": 1560,
+      "cell": "17360",
+      "game": "FP2",
+      "type": "city",
+      "en": "Old Dreadnought",
+      "es": "Viejo Acorazado",
+      "region": "Dreadnought Coast",
+      "tipEn": "From New London, move thirty-two cells left and six up. This is the FP2 ship site. The freighter lies farther left and lower.",
+      "tipEs": "Desde Nueva Londres, ve treinta y dos celdas a la izquierda y seis arriba. Aquí está el barco de FP2. El carguero queda más a la izquierda y más abajo."
+    },
+    {
+      "id": "the-arks",
+      "x": 2851.802,
+      "y": 496.221,
+      "cell": null,
+      "game": "FP1",
+      "type": "scenario",
+      "en": "The Arks",
+      "es": "Las Arcas",
+      "region": "The Arks",
+      "tipEn": "The atlas places the seed vaults near the upper edge, to the right of New Manchester. Their distance from New London is uncertain.",
+      "tipEs": "El atlas sitúa las arcas de semillas cerca del borde superior, a la derecha de Nueva Mánchester. Su distancia a Nueva Londres es incierta."
+    },
+    {
+      "id": "the-refugees",
+      "x": 1485.047,
+      "y": 640.768,
+      "cell": null,
+      "game": "FP1",
+      "type": "scenario",
+      "en": "The Refugees",
+      "es": "Los Refugiados",
+      "region": "The Refugees",
+      "tipEn": "Look for the island in the upper left. Its outline and its position relative to the campaign are both interpretations.",
+      "tipEs": "Busca la isla de arriba a la izquierda. Tanto el contorno como la posición respecto a la campaña son interpretaciones."
+    },
+    {
+      "id": "site-113",
+      "x": 1926.282,
+      "y": 2796.169,
+      "cell": null,
+      "game": "FP1",
+      "type": "scenario",
+      "en": "Site 113",
+      "es": "Sitio 113",
+      "region": "The Last Autumn",
+      "tipEn": "The Last Autumn is placed on the lower coast. Use this proposed harbour to compare the two possible locations of each nearby site.",
+      "tipEs": "El Último Otoño se sitúa en la costa inferior. Usa este puerto propuesto para comparar las dos posibles ubicaciones de cada lugar cercano."
+    },
+    {
+      "id": "new-manchester",
+      "x": 2720.834,
+      "y": 524.366,
+      "cell": null,
+      "game": "FP1",
+      "type": "city",
+      "en": "New Manchester",
+      "es": "Nueva Mánchester",
+      "region": "The Arks",
+      "tipEn": "Look just left and slightly below The Arks. The map keeps these settlements close, but their placement in the wider region is hypothetical.",
+      "tipEs": "Busca a la izquierda de Las Arcas y un poco más abajo. El mapa mantiene cerca estas poblaciones, cuya posición en la región es hipotética."
+    },
+    {
+      "id": "site-120-a",
+      "x": 2104.617,
+      "y": 2682.081,
+      "cell": null,
+      "game": "FP1",
+      "type": "exploration",
+      "en": "Site 120 · A",
+      "es": "Sitio 120 · A",
+      "region": "The Last Autumn",
+      "tipEn": "Look above and right of Site 113, near convoy B. Compare this proposed position with Site 120 B, left of the harbour.",
+      "tipEs": "Una posible ubicación arriba y a la derecha del Sitio 113, cerca del convoy B. Compárala con la variante B a la izquierda del puerto."
+    },
+    {
+      "id": "site-120-b",
+      "x": 1642.668,
+      "y": 2829.384,
+      "cell": null,
+      "game": "FP1",
+      "type": "exploration",
+      "en": "Site 120 · B",
+      "es": "Sitio 120 · B",
+      "region": "The Last Autumn",
+      "tipEn": "This alternative places Site 120 left of the harbour, above Site 107 A. A and B represent the same site.",
+      "tipEs": "Esta alternativa sitúa el 120 a la izquierda del puerto, por encima del Sitio 107 A. Las variantes A y B representan el mismo lugar."
+    },
+    {
+      "id": "site-107-a",
+      "x": 1620.784,
+      "y": 2926.817,
+      "cell": null,
+      "game": "FP1",
+      "type": "exploration",
+      "en": "Site 107 · A",
+      "es": "Sitio 107 · A",
+      "region": "The Last Autumn",
+      "tipEn": "The first candidate is down and left of Site 113, close to Site 120 B. The alternative lies almost directly below the harbour.",
+      "tipEs": "La primera propuesta queda abajo a la izquierda del Sitio 113, cerca del Sitio 120 B. La alternativa está casi justo debajo del puerto."
+    },
+    {
+      "id": "site-107-b",
+      "x": 1920.31,
+      "y": 3045.822,
+      "cell": null,
+      "game": "FP1",
+      "type": "exploration",
+      "en": "Site 107 · B",
+      "es": "Sitio 107 · B",
+      "region": "The Last Autumn",
+      "tipEn": "This alternative lies almost directly below Site 113, just right of convoy A. Both positions refer to Site 107.",
+      "tipEs": "La segunda propuesta queda casi justo debajo del Sitio 113, a la derecha del convoy A. Ambos puntos son alternativas para un mismo lugar."
+    },
+    {
+      "id": "convoy-a",
+      "x": 1816.357,
+      "y": 3022.459,
+      "cell": null,
+      "game": "FP1",
+      "type": "exploration",
+      "en": "Convoy · A",
+      "es": "Convoy · A",
+      "region": "The Last Autumn",
+      "tipEn": "This proposed position is below and left of Site 113. Compare it with the other possible location above and to the right of the harbour.",
+      "tipEs": "Esta propuesta queda abajo y a la izquierda del Sitio 113. Compárala con la otra ubicación posible, arriba y a la derecha del puerto."
+    },
+    {
+      "id": "convoy-b",
+      "x": 2165.305,
+      "y": 2681.109,
+      "cell": null,
+      "game": "FP1",
+      "type": "exploration",
+      "en": "Convoy · B",
+      "es": "Convoy · B",
+      "region": "The Last Autumn",
+      "tipEn": "This alternative lies just right of Site 120 A. The position is uncertain and the route onward to Winterhome is unknown.",
+      "tipEs": "Esta alternativa queda a la derecha del Sitio 120 A. La ubicación es incierta y se desconoce el trazado del viaje hasta Invernia."
+    }
+  ],
+  "routes": [
+    [
+      [
+        2720,
+        1490
+      ],
+      [
+        2710,
+        1490
+      ],
+      [
+        2700,
+        1500
+      ],
+      [
+        2670,
+        1500
+      ],
+      [
+        2640,
+        1530
+      ],
+      [
+        2620,
+        1530
+      ],
+      [
+        2610,
+        1540
+      ],
+      [
+        2620,
+        1550
+      ],
+      [
+        2600,
+        1570
+      ],
+      [
+        2600,
+        1580
+      ],
+      [
+        2590,
+        1590
+      ]
+    ],
+    [
+      [
+        2100,
+        1390
+      ],
+      [
+        2160,
+        1390
+      ],
+      [
+        2190,
+        1420
+      ],
+      [
+        2200,
+        1420
+      ],
+      [
+        2210,
+        1430
+      ],
+      [
+        2340,
+        1430
+      ],
+      [
+        2350,
+        1440
+      ],
+      [
+        2370,
+        1440
+      ],
+      [
+        2410,
+        1480
+      ],
+      [
+        2460,
+        1480
+      ],
+      [
+        2540,
+        1560
+      ],
+      [
+        2570,
+        1560
+      ],
+      [
+        2580,
+        1570
+      ],
+      [
+        2590,
+        1570
+      ],
+      [
+        2600,
+        1580
+      ],
+      [
+        2590,
+        1590
+      ]
+    ],
+    [
+      [
+        2380,
+        1830
+      ],
+      [
+        2380,
+        1750
+      ],
+      [
+        2410,
+        1720
+      ],
+      [
+        2410,
+        1690
+      ],
+      [
+        2420,
+        1680
+      ],
+      [
+        2420,
+        1670
+      ],
+      [
+        2440,
+        1650
+      ],
+      [
+        2440,
+        1640
+      ],
+      [
+        2450,
+        1630
+      ],
+      [
+        2470,
+        1650
+      ],
+      [
+        2500,
+        1650
+      ],
+      [
+        2510,
+        1640
+      ],
+      [
+        2510,
+        1630
+      ],
+      [
+        2520,
+        1620
+      ]
+    ],
+    [
+      [
+        2280,
+        1560
+      ],
+      [
+        2300,
+        1560
+      ],
+      [
+        2310,
+        1550
+      ],
+      [
+        2320,
+        1550
+      ],
+      [
+        2330,
+        1540
+      ],
+      [
+        2340,
+        1540
+      ],
+      [
+        2370,
+        1510
+      ],
+      [
+        2400,
+        1510
+      ],
+      [
+        2410,
+        1520
+      ],
+      [
+        2420,
+        1510
+      ],
+      [
+        2470,
+        1510
+      ],
+      [
+        2480,
+        1500
+      ]
+    ],
+    [
+      [
+        2840,
+        1800
+      ],
+      [
+        2830,
+        1790
+      ],
+      [
+        2830,
+        1780
+      ],
+      [
+        2820,
+        1770
+      ],
+      [
+        2820,
+        1760
+      ],
+      [
+        2800,
+        1740
+      ],
+      [
+        2790,
+        1740
+      ],
+      [
+        2770,
+        1720
+      ],
+      [
+        2760,
+        1730
+      ],
+      [
+        2750,
+        1720
+      ],
+      [
+        2730,
+        1720
+      ],
+      [
+        2720,
+        1710
+      ],
+      [
+        2650,
+        1710
+      ],
+      [
+        2630,
+        1690
+      ],
+      [
+        2590,
+        1690
+      ],
+      [
+        2580,
+        1680
+      ],
+      [
+        2550,
+        1680
+      ],
+      [
+        2510,
+        1640
+      ],
+      [
+        2510,
+        1630
+      ],
+      [
+        2520,
+        1620
+      ]
+    ],
+    [
+      [
+        2130,
+        1860
+      ],
+      [
+        2160,
+        1860
+      ],
+      [
+        2170,
+        1850
+      ],
+      [
+        2210,
+        1850
+      ],
+      [
+        2270,
+        1790
+      ],
+      [
+        2270,
+        1780
+      ],
+      [
+        2280,
+        1770
+      ],
+      [
+        2300,
+        1770
+      ],
+      [
+        2310,
+        1780
+      ],
+      [
+        2330,
+        1760
+      ],
+      [
+        2360,
+        1760
+      ],
+      [
+        2370,
+        1750
+      ],
+      [
+        2380,
+        1750
+      ]
+    ],
+    [
+      [
+        2440,
+        1920
+      ],
+      [
+        2440,
+        1870
+      ],
+      [
+        2400,
+        1830
+      ],
+      [
+        2380,
+        1830
+      ]
+    ],
+    [
+      [
+        2580,
+        1960
+      ],
+      [
+        2560,
+        1940
+      ],
+      [
+        2560,
+        1930
+      ],
+      [
+        2530,
+        1900
+      ],
+      [
+        2530,
+        1890
+      ],
+      [
+        2510,
+        1870
+      ],
+      [
+        2480,
+        1870
+      ],
+      [
+        2450,
+        1900
+      ],
+      [
+        2450,
+        1910
+      ],
+      [
+        2440,
+        1920
+      ]
+    ],
+    [
+      [
+        2790,
+        1260
+      ],
+      [
+        2790,
+        1270
+      ],
+      [
+        2770,
+        1290
+      ],
+      [
+        2760,
+        1290
+      ],
+      [
+        2730,
+        1320
+      ],
+      [
+        2730,
+        1350
+      ],
+      [
+        2720,
+        1360
+      ],
+      [
+        2710,
+        1360
+      ],
+      [
+        2700,
+        1370
+      ],
+      [
+        2690,
+        1370
+      ],
+      [
+        2670,
+        1390
+      ],
+      [
+        2660,
+        1380
+      ],
+      [
+        2650,
+        1390
+      ],
+      [
+        2590,
+        1390
+      ],
+      [
+        2580,
+        1400
+      ],
+      [
+        2570,
+        1400
+      ],
+      [
+        2560,
+        1410
+      ],
+      [
+        2550,
+        1410
+      ],
+      [
+        2510,
+        1450
+      ],
+      [
+        2510,
+        1480
+      ],
+      [
+        2490,
+        1500
+      ],
+      [
+        2480,
+        1500
+      ]
+    ],
+    [
+      [
+        2040,
+        1670
+      ],
+      [
+        2100,
+        1610
+      ],
+      [
+        2200,
+        1610
+      ],
+      [
+        2220,
+        1590
+      ]
+    ],
+    [
+      [
+        2220,
+        1590
+      ],
+      [
+        2240,
+        1610
+      ],
+      [
+        2250,
+        1610
+      ],
+      [
+        2260,
+        1600
+      ],
+      [
+        2280,
+        1600
+      ],
+      [
+        2290,
+        1590
+      ],
+      [
+        2290,
+        1570
+      ],
+      [
+        2280,
+        1560
+      ]
+    ],
+    [
+      [
+        2930,
+        1580
+      ],
+      [
+        2930,
+        1590
+      ],
+      [
+        2920,
+        1600
+      ],
+      [
+        2800,
+        1600
+      ],
+      [
+        2780,
+        1620
+      ],
+      [
+        2770,
+        1610
+      ],
+      [
+        2760,
+        1610
+      ],
+      [
+        2750,
+        1600
+      ],
+      [
+        2750,
+        1570
+      ],
+      [
+        2740,
+        1560
+      ],
+      [
+        2740,
+        1540
+      ],
+      [
+        2730,
+        1530
+      ],
+      [
+        2740,
+        1520
+      ],
+      [
+        2740,
+        1510
+      ],
+      [
+        2720,
+        1490
+      ]
+    ],
+    [
+      [
+        3200,
+        1950
+      ],
+      [
+        3160,
+        1910
+      ],
+      [
+        3150,
+        1910
+      ],
+      [
+        3140,
+        1920
+      ],
+      [
+        3080,
+        1920
+      ],
+      [
+        3030,
+        1870
+      ],
+      [
+        3030,
+        1860
+      ],
+      [
+        3010,
+        1840
+      ],
+      [
+        3010,
+        1820
+      ],
+      [
+        2920,
+        1730
+      ],
+      [
+        2890,
+        1730
+      ],
+      [
+        2850,
+        1770
+      ],
+      [
+        2850,
+        1790
+      ],
+      [
+        2840,
+        1800
+      ]
+    ],
+    [
+      [
+        2580,
+        1680
+      ],
+      [
+        2590,
+        1680
+      ],
+      [
+        2600,
+        1670
+      ],
+      [
+        2600,
+        1660
+      ],
+      [
+        2620,
+        1640
+      ],
+      [
+        2620,
+        1630
+      ],
+      [
+        2610,
+        1620
+      ],
+      [
+        2610,
+        1610
+      ],
+      [
+        2580,
+        1580
+      ],
+      [
+        2580,
+        1570
+      ],
+      [
+        2570,
+        1560
+      ],
+      [
+        2530,
+        1600
+      ],
+      [
+        2530,
+        1610
+      ],
+      [
+        2520,
+        1620
+      ]
+    ],
+    [
+      [
+        2450,
+        1630
+      ],
+      [
+        2440,
+        1630
+      ],
+      [
+        2430,
+        1620
+      ],
+      [
+        2420,
+        1620
+      ],
+      [
+        2410,
+        1610
+      ],
+      [
+        2390,
+        1610
+      ],
+      [
+        2380,
+        1600
+      ],
+      [
+        2370,
+        1610
+      ],
+      [
+        2360,
+        1600
+      ],
+      [
+        2360,
+        1590
+      ],
+      [
+        2350,
+        1580
+      ],
+      [
+        2360,
+        1570
+      ],
+      [
+        2360,
+        1560
+      ],
+      [
+        2350,
+        1550
+      ],
+      [
+        2310,
+        1550
+      ],
+      [
+        2300,
+        1560
+      ]
+    ],
+    [
+      [
+        2780,
+        1620
+      ],
+      [
+        2780,
+        1710
+      ],
+      [
+        2770,
+        1720
+      ]
+    ],
+    [
+      [
+        2720,
+        1490
+      ],
+      [
+        2690,
+        1460
+      ],
+      [
+        2690,
+        1450
+      ],
+      [
+        2660,
+        1420
+      ],
+      [
+        2660,
+        1410
+      ],
+      [
+        2670,
+        1400
+      ],
+      [
+        2670,
+        1390
+      ]
+    ]
+  ]
+}

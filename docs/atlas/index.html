@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#12212d" />
+    <meta
+      name="description"
+      content="Explore 86 Frostpunk and Frostpunk 2 locations in a fan-made 3D atlas. Find resources, mark a starting point and share directions."
+    />
+    <title>Frostland · Frostpunk Atlas</title>
+    <link rel="icon" href="compass.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="atlas.js"></script>
+  </head>
+  <body>
+    <main>
+      <div id="map" tabindex="0" aria-label="Map">
+        <canvas id="flat"></canvas><canvas id="relief" hidden></canvas> <canvas id="lines"></canvas>
+        <div id="shade"></div>
+        <div id="markers"></div>
+      </div>
+      <div id="loader" role="status">
+        <img width="66" src="compass.svg" alt="" /><span>Frostland</span>
+        <noscript
+          >Enable JavaScript to explore the map.
+          <a href="https://github.com/djxmaicolx/Frostpunk/tree/main/Frostland"
+            >View still maps</a
+          ></noscript
+        >
+      </div>
+      <nav id="controls" aria-label="Map controls">
+        <div id="tools">
+          <button id="layers" class="glass" aria-controls="layerPanel" aria-expanded="false"></button>
+          <button id="pin" class="glass" aria-pressed="false"></button>
+        </div>
+        <div id="rail">
+          <button class="glass" id="north"><img src="compass.svg" width="38" alt="" /></button>
+          <div class="glass stack">
+            <button id="plus"></button><button id="minus"></button><button id="home"></button>
+          </div>
+          <button class="glass" id="mode"></button>
+          <button class="glass" id="night"></button>
+        </div>
+        <button id="inset" class="glass"><canvas id="locator"></canvas><span></span></button>
+        <div class="glass" id="climates"></div>
+        <div id="scale"></div>
+      </nav>
+      <section id="layerPanel" class="glass panel" hidden></section>
+      <article id="detail" class="glass panel" hidden></article>
+      <div id="notice" role="status" hidden></div>
+      <header>
+        <button id="brand">
+          <img src="compass.svg" width="46" alt="" /><span
+            ><b>Frostland</b><small>Frostpunk Atlas</small></span
+          >
+        </button>
+        <div id="searchBox">
+          <div id="inputWrap">
+            <button id="find"></button>
+            <input
+              id="query"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              aria-controls="results"
+              placeholder="Search the atlas"
+            />
+            <button id="clear" hidden></button><kbd>/</kbd>
+          </div>
+          <section id="results" class="glass panel" hidden></section>
+        </div>
+        <div id="actions">
+          <button id="share"></button><button id="lang"></button><button id="info"></button>
+        </div>
+      </header>
+      <dialog id="guide" class="glass panel"></dialog>
+      <dialog id="link" class="glass panel"></dialog>
+    </main>
+  </body>
+</html>

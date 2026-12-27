@@ -10,11 +10,13 @@ Create a city, change a recipe or write a campaign for the original **Frostpunk*
 
 ## Frostland atlas
 
-[![Frostland with New London, Winterhome and the Old Dreadnought](Frostland/maps/atlas.jpg)](Frostland/)
+[Open the interactive map](https://djxmaicolx.github.io/Frostpunk/atlas/) to search 86 places, mark a starting point and share directions. Explore seven settlements in 3D or switch to the flat map. The viewer runs in a desktop or mobile browser.
+
+[![Frostland with New London, Winterhome and the Old Dreadnought](Frostland/maps/atlas.jpg)](https://djxmaicolx.github.io/Frostpunk/atlas/)
 
 Explore the same landscape before the Great Frost, during heavy snowfall and under continuous pack ice. This unofficial reconstruction follows the *Frostpunk 2* campaign in the center and draws on the first game's terrain farther out. The standalone Python kit rebuilds five maps and 57 layers without a game installation.
 
-[Open the atlas](Frostland/) · [How elevation shapes the landscape](Frostland/METHOD.md) · [Download the offline viewer and Python kit](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/Frostland-Atlas.zip)
+[Explore in 3D](https://djxmaicolx.github.io/Frostpunk/atlas/) · [Open in Spanish](https://djxmaicolx.github.io/Frostpunk/atlas/?lang=es) · [Web viewer source](docs/atlas/) · [Offline atlas](Frostland/) · [How elevation shapes the landscape](Frostland/METHOD.md) · [Download the offline viewer and Python kit](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/Frostland-Atlas.zip)
 
 ## What's new on macOS
 
