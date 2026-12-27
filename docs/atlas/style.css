@@ -1021,19 +1021,6 @@ dialog input {
     display: none;
   }
 }
-#source:has(#population) span {
-  display: none;
-}
-#source:has(#population) button {
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 4px 8px;
-  flex: 1;
-}
-#source:has(#population) {
-  margin-top: 8px;
-}
-
 #library summary {
   color: var(--gold);
   cursor: pointer;

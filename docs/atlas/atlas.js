@@ -1,4 +1,4 @@
-import { createMap, clamp, WIDTH, HEIGHT } from './world.js';
+import { createMap, clamp, WIDTH, HEIGHT } from './world.js?v=start-1';
 import { icon } from './icons.js';
 import { anchors as models } from './terrain.js';
 import { scenes } from './scenes.js';
@@ -110,10 +110,7 @@ function togglePin(on) {
   pinning = on;
   $('map').classList.toggle('pinning', on);
   $('pin').setAttribute('aria-pressed', String(on));
-  notice(
-    on ? t('Tap the map to set your starting point', 'Toca el mapa para marcar tu posición') : '',
-    true
-  );
+  notice(on ? t('Tap the map to set your starting point', 'Toca el mapa para marcar tu posición') : '', true);
 }
 function toggleLayers(open) {
   $('layers').setAttribute('aria-expanded', String(open));
@@ -137,10 +134,7 @@ function showDetail(p) {
   const dx = (p.x - ref.x) / 10,
     dy = (p.y - ref.y) / 10;
   const number = (v) => (Math.round(Math.abs(v) * 10) / 10).toLocaleString(es ? 'es-ES' : 'en-GB');
-  const delta = [
-    dx ? number(dx) + (dx > 0 ? ' →' : ' ←') : '',
-    dy ? number(dy) + (dy > 0 ? ' ↓' : ' ↑') : '',
-  ]
+  const delta = [dx ? number(dx) + (dx > 0 ? ' →' : ' ←') : '', dy ? number(dy) + (dy > 0 ? ' ↓' : ' ↑') : '']
     .filter(Boolean)
     .join('  ·  ');
   const nearby = places.filter((q) => q !== p && visible(q)).sort((a, b) => dist(p, a) - dist(p, b))[0];
@@ -150,8 +144,7 @@ function showDetail(p) {
     ? t('Choose a destination to measure from this point.', 'Elige un destino para medir desde aquí.')
     : p[es ? 'tipEs' : 'tipEn'];
   const hasModel = !p.custom && three;
-  const meta =
-    (p.cell ? cellName + ' ' + p.cell + '   ·   ' : p.custom ? '' : approx + '   ·   ') + coord(p);
+  const meta = (p.cell ? cellName + ' ' + p.cell + '   ·   ' : p.custom ? '' : approx + '   ·   ') + coord(p);
   panel.innerHTML =
     '<div class="between"><div><small>' +
     context +
@@ -183,9 +176,13 @@ function showDetail(p) {
     '</button>' +
     '<button id="visit" class="action primary">' +
     icon(hasModel ? 'look' : 'search') +
-    (hasModel ? t('Explore in 3D', 'Explorar en 3D') : t('Zoom in', 'Acercar')) +
+    (hasModel
+      ? models.includes(p.id)
+        ? t('Explore in 3D', 'Explorar en 3D')
+        : t('Explore terrain', 'Ver terreno')
+      : t('Zoom in', 'Acercar')) +
     '</button></div>' +
-    (hasModel && s.mode && s.zoom > 3 ? orbitControls : '') +
+    (hasModel && s.mode && s.zoom > 2.65 ? orbitControls : '') +
     (nearby
       ? '<button class="extra" id="near">' +
         t('Nearby · ', 'Cerca · ') +
@@ -209,7 +206,7 @@ function showDetail(p) {
     if (hasModel) {
       s.mode = true;
       modeLabel();
-      go3D(p, 'center');
+      go3D(p, 'center', true);
       addOrbit(p);
     } else view.focus(p, Math.min(s.zoom * 2.7, 14));
   };
@@ -223,29 +220,38 @@ function addOrbit(p) {
     bindOrbit(p);
   }
 }
-function go3D(p, kind) {
+function go3D(p, kind, entering = false) {
   const city = ['new-manchester', 'tesla-city'].includes(p.id);
   const wide = {
-    'new-london': 53,
-    winterhome: 48,
-    'outpost-11': 42,
-    'site-113': 44,
-    'old-dreadnought': 36,
-    'the-arks': 54,
-    'the-refugees': 70,
+    'new-london': 37,
+    winterhome: 36,
+    'outpost-11': 29,
+    'site-113': 31,
+    'old-dreadnought': 30,
+    'the-arks': 28,
+    'the-refugees': 38,
   };
   const extent = wide[p.id] || (city ? 40 : 19);
-  const width =
-    kind === 'around' ? Math.max(58, extent * 2.35) : kind === 'inside' ? extent * 0.46 : extent;
+  const width = kind === 'around' ? Math.max(58, extent * 2.35) : kind === 'inside' ? extent * 0.36 : extent;
   const zoom = Math.max(
     2.85,
-    Math.min(
-      innerWidth * (innerWidth < 760 ? 0.72 : 0.66),
-      innerHeight * (innerWidth < 760 ? 0.38 : 0.66)
-    ) / width
+    Math.min(innerWidth * (innerWidth < 760 ? 0.72 : 0.66), innerHeight * (innerWidth < 760 ? 0.38 : 0.66)) /
+      width
   );
-  const angle = p.id === 'old-dreadnought' && Math.abs(s.angle) < 0.01 ? -0.42 : s.angle;
-  view.focus(p, zoom, angle, kind === 'around' ? 0.6 : kind === 'inside' ? 1.09 : 0.81);
+  // Use the site's own bearing on entry. A close-up must clear the crater rim.
+  const bearing = {
+    'old-dreadnought': -0.42,
+    'new-london': -0.35,
+    winterhome: 0.35,
+    'outpost-11': -0.46,
+    'the-arks': 0.3,
+    'the-refugees': -0.32,
+    'site-113': 0.25,
+  };
+  const angle = entering ? (bearing[p.id] ?? 0) : s.angle;
+  const tilt = kind === 'around' ? 0.49 : kind === 'inside' ? 0.73 : 0.6;
+  const limit = { 'the-arks': 0.45, 'outpost-11': 0.58, 'the-refugees': 0.6, winterhome: 0.43 };
+  view.focus(p, zoom, angle, p.id === 'old-dreadnought' ? tilt + 0.15 : Math.min(tilt, limit[p.id] ?? tilt));
 }
 function sceneStatus(kind, p) {
   if (kind === 'progress') {
@@ -260,15 +266,15 @@ function sceneStatus(kind, p) {
   if (kind === 'failed')
     notice(
       t(
-        'Scene unavailable. Showing the lightweight view.',
-        'Escenario no disponible. Se muestra la vista ligera.'
+        'Could not load the 3D model. Select Retry to try again.',
+        'No se pudo cargar el modelo 3D. Pulsa Reintentar.'
       )
     );
   if (kind === 'invalid')
     notice(
       t(
-        'File does not match this scene. Showing the lightweight view.',
-        'El archivo no corresponde a esta escena. Se muestra la vista ligera.'
+        'File does not match this scene. Loading the built-in model.',
+        'El archivo no corresponde a esta escena. Se cargará el modelo integrado.'
       )
     );
   if (kind === 'error')
@@ -282,52 +288,58 @@ function sceneStatus(kind, p) {
   if (!label || !selected) return;
   const id = selected.id,
     detail = view.detail;
-  const local = detail?.loaded(id),
-    active = detail?.local(id);
-  const labelText = local
-    ? detail.files.has(id)
+  label.replaceChildren();
+  const caption = document.createElement('span');
+  label.append(caption);
+  if (!models.includes(id)) {
+    caption.textContent = t('Regional terrain', 'Terreno regional');
+    return;
+  }
+  const action = (title, fn) => {
+    const button = document.createElement('button');
+    button.textContent = title;
+    button.onclick = fn;
+    label.append(button);
+    return button;
+  };
+  if (detail.failed(id)) {
+    caption.textContent = t('3D model unavailable', 'Modelo 3D no disponible');
+    action(t('Retry', 'Reintentar'), () => {
+      detail.retry(id);
+      go3D(selected, 'center');
+      sceneStatus('switch');
+    });
+  } else if (detail.loaded(id)) {
+    const ship = id === 'old-dreadnought';
+    caption.textContent = detail.files.has(id)
       ? t('Local model', 'Modelo local')
-      : t('Full 3D model', 'Modelo 3D completo')
-    : active
-      ? detail.files.has(id)
-        ? t('Opening local model…', 'Abriendo modelo local…')
-        : detail.progress(id) === 100
-          ? t('Preparing 3D…', 'Preparando 3D…')
-          : t('Loading 3D', 'Cargando 3D') + ' <b id="sceneProgress">' + detail.progress(id) + ' %</b>'
-      : id === 'old-dreadnought'
-        ? t('Lightweight model', 'Modelo ligero')
-        : models.includes(id) && id !== 'new-london'
-          ? t('Illustrated reconstruction', 'Reconstrucción ilustrativa')
-          : t('Blender layout', 'Distribución de Blender');
-  label.innerHTML = '<span>' + labelText + '</span>';
-  if (models.includes(id)) {
-    const b = document.createElement('button');
-    b.textContent = detail?.available(id)
-      ? active
-        ? t('Lightweight', 'Vista ligera')
-        : detail.files.has(id)
-          ? t('Local view', 'Vista local')
-          : t('Full 3D', '3D completo')
-      : t('Open local GLB', 'Abrir GLB local');
-    b.onclick = () => {
-      if (detail.available(id)) {
-        detail.toggle(id, !active);
-        sceneStatus('switch');
-      } else showScenes();
-    };
-    label.append(b);
-    if (local && id === 'new-london') {
-      const city = document.createElement('button');
-      city.id = 'population';
-      city.textContent = detail.populated()
-        ? t('Hide homes', 'Ocultar barrio')
-        : t('Show homes', 'Ver barrio');
-      city.onclick = () => {
-        detail.toggleCity();
-        sceneStatus('switch');
-      };
-      label.append(city);
+      : ship
+        ? t('Full ship', 'Acorazado completo')
+        : t('Starting layout', 'Inicio de partida');
+    if (!ship) {
+      const light = detail.lightweight(id);
+      const button = action(
+        light ? t('Full terrain', 'Relieve completo') : t('Light terrain', 'Relieve ligero'),
+        () => {
+          detail.toggleGround(id);
+          sceneStatus('switch');
+        }
+      );
+      button.title = t('Change terrain detail only', 'Cambiar solo el detalle del terreno');
+      button.setAttribute('aria-pressed', String(light));
     }
+  } else if (!detail.focused(id)) {
+    caption.textContent = t('Zoom in to see the model', 'Acércate para ver el modelo');
+  } else if (detail.files.has(id)) {
+    caption.textContent = t('Opening local model…', 'Abriendo modelo local…');
+  } else if (detail.progress(id) === 100) {
+    caption.textContent = t('Preparing 3D…', 'Preparando 3D…');
+  } else {
+    caption.textContent = t('Loading 3D', 'Cargando 3D') + ' ';
+    const meter = document.createElement('b');
+    meter.id = 'sceneProgress';
+    meter.textContent = detail.progress(id) + ' %';
+    caption.append(meter);
   }
 }
 function bindOrbit(p) {
@@ -388,8 +400,7 @@ function addMarker(p) {
   b.dataset.id = p.id;
   b.className = 'mark';
   b.tabIndex = -1;
-  b.innerHTML =
-    '<span class="emblem">' + icon(glyph(p)) + '</span><span class="tag">' + name(p) + '</span>';
+  b.innerHTML = '<span class="emblem">' + icon(glyph(p)) + '</span><span class="tag">' + name(p) + '</span>';
   b.title = name(p);
   b.setAttribute('aria-label', name(p));
   b.onclick = (e) => {
@@ -406,7 +417,8 @@ function paint({ w, h, lines, project, state }) {
   $('scale').textContent = interval + ' ' + (interval === 1 ? cellName.toLowerCase() : cells);
   $('scale').style.width = interval * 10 * z + 'px';
   $('inset').lastElementChild.textContent = coord(state);
-  if (paths && z > 0.28 && z < 4) {
+  const inScene = state.mode && selected && view.detail?.loaded(selected.id);
+  if (!inScene && paths && z > 0.28 && z < 4) {
     lines.globalAlpha = clamp(4 - z, 0, 1);
     lines.lineCap = 'round';
     lines.lineJoin = 'round';
@@ -428,7 +440,7 @@ function paint({ w, h, lines, project, state }) {
     lines.stroke();
     lines.globalAlpha = 1;
   }
-  if (origin && selected && origin !== selected && z < 5) {
+  if (!inScene && origin && selected && origin !== selected && z < 5) {
     lines.beginPath();
     lines.moveTo(...project(origin.x, origin.y));
     lines.lineTo(...project(selected.x, selected.y));
@@ -456,7 +468,7 @@ function paint({ w, h, lines, project, state }) {
     const r = rank(p),
       main = r < 8,
       land = r < 19;
-    const near = state.mode && !p.custom && (models.includes(p.id) || p === selected) && z > 2.65;
+    const near = state.mode && models.includes(p.id) && view.detail?.loaded(p.id) && z > 2.65;
     if (near) {
       b.hidden = true;
       continue;
@@ -624,8 +636,8 @@ function showGuide() {
     '</p><hr>' +
     '<p class="meta">' +
     t(
-      'Unofficial fan atlas by djxmaicolx. Six scenarios use Frostpunk geometry and textures. The surrounding terrain, inhabited district, climate and 10 FP1 locations are interpretations. The 76 FP2 points follow the campaign grid. Frostpunk and Frostpunk 2 are by 11 bit studios.',
-      'Atlas no oficial de djxmaicolx. Seis escenarios usan la geometría y las texturas de Frostpunk. El terreno circundante, el barrio habitado, los climas y las 10 posiciones de FP1 son interpretaciones. Los 76 puntos de FP2 siguen la cuadrícula de campaña. Frostpunk y Frostpunk 2 son obras de 11 bit studios.'
+      'Unofficial fan atlas by djxmaicolx. Six scenarios use Frostpunk geometry and textures. Each scenario opens with its starting structures. The surrounding terrain, climate and 10 FP1 locations are interpretations. The 76 FP2 points follow the campaign grid. Frostpunk and Frostpunk 2 are by 11 bit studios.',
+      'Atlas no oficial de djxmaicolx. Seis escenarios usan la geometría y las texturas de Frostpunk. Cada escenario se abre con sus construcciones iniciales. El terreno circundante, los climas y las 10 posiciones de FP1 son interpretaciones. Los 76 puntos de FP2 siguen la cuadrícula de campaña. Frostpunk y Frostpunk 2 son obras de 11 bit studios.'
     ) +
     '</p>' +
     '<a href="https://github.com/djxmaicolx/Frostpunk/tree/main/Frostland" target="_blank" rel="noopener">' +
@@ -643,7 +655,9 @@ function shareUrl() {
   if (selected) q.set('place', selected.id);
   if (origin) q.set('from', origin.custom ? [origin.x, origin.y].join(',') : origin.id);
   q.set('width', innerWidth);
-  q.set('view', [s.x, s.y, s.zoom, s.angle, s.tilt].map((n) => Number(n.toFixed(3))).join(','));
+  // A link copied during a flight should open at its destination.
+  const { x, y, zoom, angle, tilt } = view.destination;
+  q.set('view', [x, y, zoom, angle, tilt].map((n) => Number(n.toFixed(3))).join(','));
   q.set('mode', s.mode ? '3d' : '2d');
   if (s.night) q.set('night', '1');
   if (three) q.set('light', s.realistic ? 'real' : 'fast');
@@ -764,7 +778,12 @@ function bindControls() {
   button('minus', 'minus', t('Zoom out', 'Alejar'), () => view.zoomBy(1 / 1.55));
   button('home', 'home', t('Center on New London', 'Centrar en Nueva Londres'), home);
   caption('north', t('Reset orientation', 'Restablecer orientación'));
-  $('north').onclick = () => view.fly({ angle: 0, tilt: 0.65 });
+  $('north').onclick = () => {
+    const { zoom, tilt } = view.destination;
+    if (s.mode && selected && models.includes(selected.id) && zoom > 2.65)
+      view.focus(selected, zoom, 0, Math.min(tilt, 0.65));
+    else view.fly({ angle: 0, tilt: 0.65 });
+  };
   $('mode').onclick = () => {
     s.mode = !s.mode;
     modeLabel();
@@ -839,15 +858,16 @@ async function init() {
   s.night = params.get('night') === '1';
   const pos = (params.get('view') || '').split(',').map(Number);
   const shared = pos.length === 5 && pos.every((n) => isFinite(n) && Math.abs(n) < 10000);
+  let reframe = false;
   if (shared) {
     [s.x, s.y, s.zoom, s.angle, s.tilt] = pos;
     const oldWidth = Number(params.get('width'));
     if (selected && oldWidth > 0 && Math.abs(oldWidth - innerWidth) > 130) {
+      const close = s.zoom > 2.65 && models.includes(selected.id) && params.get('mode') !== '2d';
+      s.zoom = clamp((s.zoom * innerWidth) / oldWidth, close ? 2.85 : 0.2, close ? 88 : 16);
       s.x = selected.x;
       s.y = selected.y;
-      s.zoom = clamp((s.zoom * innerWidth) / oldWidth, 0.2, 16);
-      if (s.zoom > 3 && innerWidth <= 760)
-        s.y += (innerHeight * 0.09) / (s.zoom * Math.cos(clamp(s.tilt, 0.2, 1.14)));
+      reframe = close;
     }
   } else if (selected) {
     s.x = selected.x;
@@ -874,6 +894,7 @@ async function init() {
       three = true;
       if (params.has('light')) s.realistic = params.get('light') === 'real';
       s.mode = params.get('mode') !== '2d';
+      if (reframe) view.focus(selected, s.zoom, s.angle, s.tilt, false);
       modeLabel();
       showDetail(selected);
       if (params.get('close') === '1' && selected && !selected.custom && s.mode) $('visit').click();
@@ -915,8 +936,8 @@ function showScenes(skipped = 0) {
     '</div>' +
     '<p>' +
     t(
-      'Choose a destination. Its 3D model loads automatically as you approach. Only one scenario is active at a time.',
-      'Elige un destino. Su modelo 3D se carga automáticamente al acercarte. Solo se mantiene activo un escenario a la vez.'
+      'Choose a scenario to see its starting layout, or visit the Old Dreadnought. Only the selected model loads.',
+      'Elige un escenario para verlo al inicio de la partida o visita el Viejo Acorazado. Solo se carga el modelo seleccionado.'
     ) +
     '</p>' +
     '<div class="destinations"></div><details ' +
@@ -967,7 +988,7 @@ function showScenes(skipped = 0) {
     b.onclick = () => {
       dialog.close();
       choose(p, false);
-      if (d.available(id) && !d.local(id)) d.toggle(id, true);
+      if (d.failed(id)) d.retry(id);
       $('visit').click();
     };
     list.append(b);

@@ -80,29 +80,18 @@ const stone = [
   [0.521, 0.655, 0.724],
   [0.704, 0.798, 0.845],
 ];
-const wood = [
-  [0.13, 0.099, 0.075],
-  [0.17, 0.129, 0.099],
-  [0.22, 0.167, 0.128],
-  [0.066, 0.042, 0.032],
-  [1, 0.42, 0.055],
-  [0.48, 0.68, 0.8],
-  [0.112, 0.135, 0.15],
-  [0.19, 0.7, 1],
-];
 // Each batch has two 32-bit counts, signed 16-bit XYZ, 16-bit triangle indices and one palette index per face.
-export function batch(T, bytes, offset = 0, base = null) {
-  const d = new DataView(bytes, offset);
+export function batch(T, bytes, base) {
+  const d = new DataView(bytes);
   const vertices = d.getUint32(0, true),
     faces = d.getUint32(4, true);
-  const scale = base ? 48 : 512,
-    palette = base ? stone : wood;
+  const scale = 48;
   const xyz = new Float32Array(vertices * 3);
   const idx = 8 + xyz.length * 2;
   for (let i = 0; i < xyz.length; i++) xyz[i] = d.getInt16(8 + i * 2, true) / scale;
   const indices = new Uint16Array(faces * 3);
   for (let i = 0; i < indices.length; i++) indices[i] = d.getUint16(idx + i * 2, true);
-  if (base) {
+  {
     // Re-seat each separate ice or rock formation on the display elevation.
     const last = new Uint16Array(vertices);
     for (let i = 0; i < indices.length; i += 3) {
@@ -140,7 +129,7 @@ export function batch(T, bytes, offset = 0, base = null) {
     colors = new Uint8Array(faces * 9);
   for (let j = 0; j < indices.length; j++) {
     const source = indices[j] * 3;
-    const rgb = palette[d.getUint8(idx + faces * 6 + Math.floor(j / 3))];
+    const rgb = stone[d.getUint8(idx + faces * 6 + Math.floor(j / 3))];
     for (let k = 0; k < 3; k++) {
       positions[j * 3 + k] = xyz[source + k];
       colors[j * 3 + k] = Math.round(rgb[k] * 255);
@@ -151,9 +140,8 @@ export function batch(T, bytes, offset = 0, base = null) {
   geo.computeVertexNormals();
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   const obj = new T.Mesh(geo, material);
-  obj.castShadow = !base;
   obj.receiveShadow = true;
-  if (base) obj.position.set(base.x, 0, base.z);
+  obj.position.set(base.x, 0, base.z);
   return obj;
 }
 export function dispose(group) {

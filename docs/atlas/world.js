@@ -1,5 +1,5 @@
 import { heightFields, makeGround } from './terrain.js';
-import { makeDetail } from './detail.js';
+import { makeDetail } from './detail.js?v=start-1';
 
 export const WIDTH = 4608,
   HEIGHT = 3200;
@@ -341,20 +341,23 @@ export function createMap(paint, tap, status) {
     } else Object.assign(state, to);
     update();
   }
-  function focus(p, zoom, angle = state.angle, tilt = state.tilt) {
+  function focus(p, zoom, angle = state.angle, tilt = state.tilt, animate = true) {
     const compact = matchMedia('(max-width:760px),(max-height:560px)').matches && h > 560;
     const left = compact ? 0 : Math.min(w * 0.17, 175);
     const row = compact ? Math.min(h * 0.105, 96) : -22;
     const z = clamp(zoom, 0.08, 88);
     const a = -left / z,
       b = row / (z * (state.mode ? Math.cos(tilt) : 1));
-    fly({
-      x: p.x + Math.cos(angle) * a + Math.sin(angle) * b,
-      y: p.y - Math.sin(angle) * a + Math.cos(angle) * b,
-      zoom: z,
-      angle,
-      tilt,
-    });
+    fly(
+      {
+        x: p.x + Math.cos(angle) * a + Math.sin(angle) * b,
+        y: p.y - Math.sin(angle) * a + Math.cos(angle) * b,
+        zoom: z,
+        angle,
+        tilt,
+      },
+      animate
+    );
   }
   function reset() {
     fly({ x: 2570, y: 1580, angle: 0, tilt: 0.65, zoom: homeZoom() });
@@ -427,8 +430,7 @@ export function createMap(paint, tap, status) {
     } else move(old.x - x, old.y - y);
   });
   map.addEventListener('pointerup', (e) => {
-    if (pointers.delete(e.pointerId) && !dragged && e.button === 0)
-      tap(pressed, point(e.clientX, e.clientY));
+    if (pointers.delete(e.pointerId) && !dragged && e.button === 0) tap(pressed, point(e.clientX, e.clientY));
   });
   map.addEventListener('lostpointercapture', (e) => pointers.delete(e.pointerId));
   map.addEventListener('dblclick', (e) => {
@@ -445,6 +447,9 @@ export function createMap(paint, tap, status) {
   basis();
   return {
     state,
+    get destination() {
+      return { ...state, ...tween?.to };
+    },
     update,
     fly,
     move,
@@ -452,7 +457,7 @@ export function createMap(paint, tap, status) {
     focus,
     rotateAround(p, radians) {
       // Keep the intended framing when the user turns during a flight.
-      const { zoom, angle, tilt } = { ...state, ...tween?.to };
+      const { zoom, angle, tilt } = this.destination;
       focus(p, Math.max(2.85, zoom), angle + radians, tilt);
     },
     reset,
