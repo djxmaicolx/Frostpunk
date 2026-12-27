@@ -2,6 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#12212d" />
     <meta
@@ -33,6 +37,7 @@
         <div id="tools">
           <button id="layers" class="glass" aria-controls="layerPanel" aria-expanded="false"></button>
           <button id="pin" class="glass" aria-pressed="false"></button>
+          <button id="scenes" class="glass" hidden></button>
         </div>
         <div id="rail">
           <button class="glass" id="north"><img src="compass.svg" width="38" alt="" /></button>
@@ -74,6 +79,8 @@
           <button id="share"></button><button id="lang"></button><button id="info"></button>
         </div>
       </header>
+      <input type="file" id="sceneFiles" multiple accept=".glb" hidden />
+      <dialog id="library" class="glass panel"></dialog>
       <dialog id="guide" class="glass panel"></dialog>
       <dialog id="link" class="glass panel"></dialog>
     </main>

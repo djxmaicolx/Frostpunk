@@ -924,3 +924,112 @@ dialog input {
     max-height: calc(100dvh - var(--top) - 70px);
   }
 }
+.orbit {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.orbit .row {
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.orbit .action {
+  padding: 7px;
+  min-height: 34px;
+}
+.orbit .action[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: #eec58a66;
+}
+#source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 25px;
+  gap: 4px;
+}
+#source button {
+  font-size: 12px;
+  color: var(--gold);
+  min-height: 28px;
+}
+#detail:has(.orbit) .bearing,
+#detail:has(.orbit) #near {
+  display: none;
+}
+#detail:has(.orbit) #visit {
+  display: none;
+}
+#detail:has(.orbit) #use {
+  min-height: 32px;
+}
+#library {
+  width: min(94vw, 535px);
+}
+.destinations {
+  margin-bottom: 16px;
+}
+.destinations button {
+  padding: 8px 6px;
+  gap: 14px;
+  text-align: left;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+}
+.destinations button > span {
+  flex: 1;
+}
+.destinations .meta {
+  display: block;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.destinations small {
+  letter-spacing: 0.8px;
+}
+.destinations button > svg:first-child {
+  color: var(--gold);
+}
+@media (max-width: 760px), (max-height: 560px) {
+  #tools #scenes {
+    width: var(--touch);
+    padding: 0;
+  }
+  #scenes span {
+    display: none;
+  }
+  #detail:has(.orbit) > p,
+  #detail:has(.orbit) #use,
+  #detail:has(.orbit) > .meta {
+    display: none;
+  }
+  #tools {
+    gap: 6px;
+  }
+  .orbit .action {
+    min-height: 38px;
+  }
+  #library p {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  #tools #pin {
+    width: var(--touch);
+  }
+  #pin span {
+    display: none;
+  }
+}
+#source:has(#population) span {
+  display: none;
+}
+#source:has(#population) button {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 8px;
+  flex: 1;
+}
+#source:has(#population) {
+  margin-top: 8px;
+}

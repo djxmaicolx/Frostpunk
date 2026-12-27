@@ -1,6 +1,6 @@
 // Architectural sketches for the atlas. All dimensions use map coordinates.
 // Each town is built once. Geometry is batched by surface, never by building.
-export function buildSettlements(THREE, places, heightAt) {
+export function buildSettlements(THREE, places, heightAt, plans = null, inhabited = false) {
   const group = new THREE.Group();
   group.name = 'Settlements';
   const pi = Math.PI,
@@ -38,7 +38,7 @@ export function buildSettlements(THREE, places, heightAt) {
     polygonOffsetUnits: -2,
   });
   const batch = () => ({ xyz: [], rgb: [] });
-  const light = batch();
+  let light = batch();
   let stone, shade, terrain, site, seed;
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -53,6 +53,9 @@ export function buildSettlements(THREE, places, heightAt) {
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, material);
     mesh.name = name;
+    mesh.userData.site = site.id;
+    mesh.castShadow = material === walls;
+    mesh.receiveShadow = material === walls;
     mesh.updateMatrix();
     mesh.matrixAutoUpdate = false;
     group.add(mesh);
@@ -657,6 +660,73 @@ export function buildSettlements(THREE, places, heightAt) {
     }
     gantry(-13.09, 0, pi / 2, 3.44, 3.16, true);
   }
+  // Cabin footprints, lamps and pedestrian positions follow the authored Blender layout.
+  // Placeholders for library buildings are constructed entirely from the primitives above.
+  function populate(sites) {
+    const london = site.id === 'new-london';
+    if (london) {
+      if (!inhabited) smelter(0, 0, 0.79);
+      for (const r of [3.39, 6.1, 8.86, 11.81, 14.97, 18.24]) ringRoad(r, 0.44, timber, 0.043);
+      for (let j = 0; j < 8; j++) {
+        const a = (tau * j) / 8;
+        road(polar(1.8, a), polar(21, a), 0.5);
+      }
+    }
+    for (const [kind, x, z, a, size] of sites) {
+      const p = frame(x, z, a),
+        w = size * 0.86;
+      if (['minero', 'obrero', 'ciudadana'].includes(kind)) {
+        const c = kind === 'minero' ? rust : kind === 'obrero' ? slate : timber;
+        box(p, iron, -0.033, 0, 0, 0.05, 0.15, 0.06);
+        box(p, iron, 0.033, 0, 0, 0.05, 0.15, 0.06);
+        drum(p, c, 0.082, 0.14, 0.16, 0.069, 6);
+        drum(p, soot, 0.054, 0.3, 0.087, 0.048, 6);
+        box(p, brass, 0, 0.31, 0.05, 0.06, 0.02, 0.02);
+      } else if (kind === 'generador') smelter(x, z, 0.62);
+      else if (kind === 'torre' || kind === 'baliza') {
+        gantry(x, z, a, w, 3.8, true);
+        drum(p, copper, 0.38, 3.4, 0.51);
+        drum(p, hot, 0.3, 3.94, 0.37);
+      } else if (['madera', 'carbon'].includes(kind)) {
+        for (let j = 0; j < 4; j++)
+          box(p, kind === 'carbon' ? soot : timber, 0.06 * j, 0.19 * j, 0, w, 0.19, w * 0.66, snow);
+      } else if (kind === 'deposito' || kind === 'invernadero') {
+        drum(p, iron, w * 0.52, -0.2, 0.53);
+        drum(p, kind === 'deposito' ? copper : glass, w * 0.49, 0.33, w * 0.52, w * 0.44, 12);
+        drum(p, snow, w * 0.45, 0.33 + w * 0.52, w * 0.18, 0.12, 12);
+        for (let j = 0; j < 10; j++)
+          bar(
+            beam,
+            p(Math.cos((tau * j) / 10) * w * 0.48, 0.18, Math.sin((tau * j) / 10) * w * 0.48),
+            p(0, 0.35 + w * 0.7, 0),
+            0.062
+          );
+        drum(p, brass, 0.2, 0.33 + w * 0.7, 0.19);
+      } else {
+        const tent = kind === 'tienda',
+          ruin = kind.startsWith('ruina');
+        const h = tent
+          ? 0.23
+          : ruin
+            ? 0.35 + random() * 0.66
+            : kind === 'casa2'
+              ? 1.56
+              : kind === 'barracon'
+                ? 0.96
+                : 1.13;
+        cabin(x, z, a, w * 0.93, w * 0.78, h, tent ? 'tent' : ruin ? 'ruin' : 'house');
+        if (!tent && !ruin) {
+          box(p, soot, w * 0.31, h * 0.56, -w * 0.22, 0.19, h * 0.62 + 0.69, 0.21, slate);
+          box(p, rust, w * 0.31, h * 1.18 + 0.64, -w * 0.22, 0.23, 0.09, 0.26, soot);
+          if (['fabrica', 'taller', 'mina', 'fundicion'].includes(kind)) {
+            stacks(x + w * 0.33, z - w * 0.17, 2.7 + random() * 1.7, 0.34);
+            for (const sign of [-1, 1])
+              box(p, iron, sign * w * 0.45, -0.04, 0, 0.12, h + 0.25, w * 0.87, beam);
+          }
+        }
+      }
+    }
+  }
   const builders = new Map([
     ['new-london', () => districts(false)],
     ['winterhome', () => districts(true)],
@@ -667,10 +737,12 @@ export function buildSettlements(THREE, places, heightAt) {
     ['site-113', shipyard],
   ]);
   for (const place of places) {
-    const build = builders.get(place.id);
+    const layout = plans?.[place.id]?.[2];
+    const build = layout ? () => populate(layout) : builders.get(place.id);
     if (!build) continue;
     site = place;
     terrain = (x, z) => heightAt(site.x + x, site.y + z);
+    light = batch();
     stone = batch();
     shade = batch();
     seed = 472;
@@ -678,7 +750,7 @@ export function buildSettlements(THREE, places, heightAt) {
     build();
     finish(stone, walls, place.id);
     finish(shade, tint, place.id + '-shade');
+    finish(light, lamps, place.id + '-lights');
   }
-  finish(light, lamps, 'Windows and beacons');
   return group;
 }

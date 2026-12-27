@@ -1,11 +1,12 @@
-import { buildSettlements } from './settlements.js';
+import { heightFields, makeGround } from './terrain.js';
+import { makeDetail } from './detail.js';
 
 export const WIDTH = 4608,
   HEIGHT = 3200;
 export const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
 const TAU = 2 * Math.PI;
 const canvas = (id) => document.getElementById(id);
-export function createMap(paint, tap) {
+export function createMap(paint, tap, status) {
   const map = canvas('map'),
     flat = canvas('flat'),
     relief = canvas('relief');
@@ -20,6 +21,8 @@ export function createMap(paint, tap) {
     tilt: 0.65,
     zoom: 1,
     night: false,
+    realistic: true,
+    selected: null,
     mode: false,
     climate: 'terrain',
   };
@@ -35,7 +38,14 @@ export function createMap(paint, tap) {
     request = 0;
   let ca, sa, ct, st, center;
   const pointers = new Map();
-  let dragged, pressed, started;
+  let dragged, pressed, started, motionTimer;
+  function moving() {
+    clearTimeout(motionTimer);
+    motionTimer = setTimeout(() => {
+      motionTimer = null;
+      update();
+    }, 145);
+  }
   function size() {
     w = map.clientWidth;
     h = map.clientHeight;
@@ -54,20 +64,7 @@ export function createMap(paint, tap) {
     return Math.max(0.31, Math.min(1.7, w / (w < 700 ? 920 : 1390), h / 785));
   }
   function height(x, y) {
-    if (!elevation) return 0;
-    const u = clamp(x / WIDTH, 0, 0.9999999) * 768,
-      v = clamp(y / HEIGHT, 0, 0.9999999) * 534;
-    const i = Math.floor(u),
-      j = Math.floor(v),
-      a = u - i,
-      b = v - j;
-    const n = j * 769 + i;
-    return (
-      (((elevation[n] * (1 - a) + elevation[n + 1] * a) * (1 - b) +
-        (elevation[n + 769] * (1 - a) + elevation[n + 770] * a) * b) *
-        110) /
-      65535
-    );
+    return elevation ? elevation.height(x, y) : 0;
   }
   function basis() {
     const tilt = state.mode ? state.tilt : 0;
@@ -75,7 +72,11 @@ export function createMap(paint, tap) {
     sa = Math.sin(state.angle);
     ct = Math.cos(tilt);
     st = Math.sin(tilt);
-    center = height(state.x, state.y);
+    const p = state.selected;
+    const anchored = p && state.mode && state.zoom >= 2.6 && Math.hypot(p.x - state.x, p.y - state.y) < 100;
+    center = anchored
+      ? elevation.platform(p.x, p.y) + (p.id === 'old-dreadnought' ? 2.1 : 1.2)
+      : height(state.x, state.y);
   }
   function project(x, y) {
     const dx = x - state.x,
@@ -106,7 +107,7 @@ export function createMap(paint, tap) {
     state.y = clamp(state.y, 0, HEIGHT);
     state.angle %= TAU;
     state.tilt = clamp(state.tilt, 0.2, 1.14);
-    state.zoom = clamp(state.zoom, Math.min(w / WIDTH, h / HEIGHT) * 0.92, 36);
+    state.zoom = clamp(state.zoom, Math.min(w / WIDTH, h / HEIGHT) * 0.92, 88);
     basis();
   }
   function update() {
@@ -128,6 +129,10 @@ export function createMap(paint, tap) {
     if (!image) return;
     flat.hidden = state.mode;
     relief.hidden = !state.mode;
+    if (!state.mode && engine?.active) {
+      engine.detail.release();
+      engine.active = false;
+    }
     if (state.mode) engine.draw();
     else {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -184,13 +189,16 @@ export function createMap(paint, tap) {
     update();
   }
   async function enable3D(places, lost) {
-    const [THREE, response] = await Promise.all([
+    const [THREE, response, ridges] = await Promise.all([
       import('./vendor/three.module.min.js'),
       fetch('./data/height.bin'),
+      fetch('./data/ridges.bin'),
     ]);
-    if (!response.ok) throw Error('Elevation unavailable');
-    elevation = new Uint16Array(await response.arrayBuffer());
-    if (elevation.length !== 769 * 535) throw Error('Invalid terrain size');
+    if (!response.ok || !ridges.ok) throw Error('Elevation unavailable');
+    const base = new Uint16Array(await response.arrayBuffer()),
+      near = new Uint16Array(await ridges.arrayBuffer());
+    if (base.length !== 769 * 535 || near.length !== 7 * 129 * 129) throw Error('Invalid terrain size');
+    elevation = heightFields(places, base, near);
     const renderer = new THREE.WebGLRenderer({
       canvas: relief,
       alpha: true,
@@ -203,12 +211,16 @@ export function createMap(paint, tap) {
       sky = new THREE.HemisphereLight();
     sun.position.set(-5, 9, -4);
     const coarse = w < 820 || navigator.hardwareConcurrency <= 4;
-    const grid = new THREE.PlaneGeometry(WIDTH, HEIGHT, coarse ? 384 : 768, coarse ? 267 : 534);
-    grid.rotateX(-Math.PI / 2);
-    grid.translate(WIDTH / 2, 0, HEIGHT / 2);
-    const pos = grid.attributes.position;
-    for (let i = 0; i < pos.count; i++) pos.setY(i, height(pos.getX(i), pos.getZ(i)));
-    grid.computeVertexNormals();
+    state.realistic = !coarse;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    sun.shadow.mapSize.setScalar(coarse ? 768 : 1536);
+    Object.assign(sun.shadow.camera, { left: -43, right: 43, top: 43, bottom: -43, near: 1, far: 240 });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias = 0.026;
+    sun.shadow.bias = -0.00015;
+    scene.add(sky, sun, sun.target);
     const snow = new THREE.MeshLambertMaterial();
     // A tile of wind-scoured snow adds close-up detail without loading a second large map.
     const tile = new Uint8Array(256 * 256);
@@ -242,14 +254,29 @@ export function createMap(paint, tap) {
         `
         );
     };
-    const terrain = new THREE.Mesh(grid, snow);
-    const towns = buildSettlements(THREE, places, height);
-    scene.add(sky, sun, terrain, towns);
     const tex = new THREE.Texture();
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     snow.map = tex;
+    const ground = makeGround(THREE, elevation, snow, coarse);
+    scene.add(ground.root);
+    const detail = makeDetail(
+      THREE,
+      scene,
+      ground,
+      places,
+      elevation,
+      update,
+      status,
+      coarse,
+      tex,
+      grain,
+      strength
+    );
+    let previousShadows = false;
     engine = {
+      detail,
+      active: false,
       texture() {
         tex.image = image;
         tex.needsUpdate = true;
@@ -273,7 +300,26 @@ export function createMap(paint, tap) {
         sky.groundColor.set(night ? 0x152846 : 0xa8bdd8);
         sky.intensity = night ? 0.48 : 1.95;
         strength.value = clamp((zoom - 1.6) / 5, 0, 1);
-        towns.visible = zoom > 0.27;
+        this.active = true;
+        const navigating = !!(motionTimer || tween);
+        const ratio = navigating ? Math.min(dpr, 1) : Math.min(dpr, 1.65);
+        if (renderer.getPixelRatio() !== ratio) {
+          renderer.setPixelRatio(ratio);
+          renderer.setSize(w, h, false);
+        }
+        const { focus, changed } = detail.update(state, state.selected?.id, navigating);
+        const shadows = !!(focus && state.realistic && zoom > 3);
+        if (shadows && (changed || !previousShadows)) {
+          const base = elevation.platform(focus.x, focus.y);
+          sun.position.set(focus.x - 66, base + 78, focus.y - 52);
+          sun.target.position.set(focus.x, base, focus.y);
+          renderer.shadowMap.needsUpdate = true;
+        } else if (!shadows && previousShadows) {
+          sun.position.set(-5, 9, -4);
+          sun.target.position.set(0, 0, 0);
+        }
+        sun.castShadow = shadows;
+        previousShadows = shadows;
         renderer.render(scene, camera);
       },
     };
@@ -299,7 +345,7 @@ export function createMap(paint, tap) {
     const compact = matchMedia('(max-width:760px),(max-height:560px)').matches && h > 560;
     const left = compact ? 0 : Math.min(w * 0.17, 175);
     const row = compact ? Math.min(h * 0.105, 96) : -22;
-    const z = clamp(zoom, 0.08, 36);
+    const z = clamp(zoom, 0.08, 88);
     const a = -left / z,
       b = row / (z * (state.mode ? Math.cos(tilt) : 1));
     fly({
@@ -339,6 +385,7 @@ export function createMap(paint, tap) {
     'wheel',
     (e) => {
       e.preventDefault();
+      moving();
       zoomBy(
         Math.exp(clamp(-e.deltaY * (e.ctrlKey ? 0.012 : e.deltaMode ? 0.04 : 0.002), -0.52, 0.52)),
         e.clientX,
@@ -365,6 +412,7 @@ export function createMap(paint, tap) {
       y = e.clientY;
     if (!dragged && Math.hypot(x - started.x, y - started.y) < 5) return;
     dragged = true;
+    moving();
     const before = pointers.size === 2 && pinch();
     pointers.set(e.pointerId, { x, y });
     if (before) {
@@ -395,5 +443,19 @@ export function createMap(paint, tap) {
   size();
   state.zoom = homeZoom();
   basis();
-  return { state, update, fly, move, zoomBy, focus, reset, climate, enable3D, homeZoom };
+  return {
+    state,
+    update,
+    fly,
+    move,
+    zoomBy,
+    focus,
+    reset,
+    climate,
+    enable3D,
+    homeZoom,
+    get detail() {
+      return engine?.detail;
+    },
+  };
 }

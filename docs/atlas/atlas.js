@@ -1,5 +1,7 @@
 import { createMap, clamp, WIDTH, HEIGHT } from './world.js';
 import { icon } from './icons.js';
+import { anchors as models } from './terrain.js';
+import { detectScene } from './local-scenes.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -20,15 +22,6 @@ const climates = {
   terrain: t('Snowfall', 'Nevada'),
   frozen: t('Full freeze', 'Congelación'),
 };
-const models = [
-  'new-london',
-  'winterhome',
-  'old-dreadnought',
-  'outpost-11',
-  'the-arks',
-  'the-refugees',
-  'site-113',
-];
 const major = [
   ...models,
   'new-manchester',
@@ -71,15 +64,27 @@ let places = [],
 let noticeTimer,
   loading = false;
 const orbitControls =
-  '<div class="row orbit" style="margin-top:9px"><button class="action" id="rotate">' +
+  '<div class="orbit"><div class="row">' +
+  '<button class="action" id="around">' +
+  t('Surroundings', 'Entorno') +
+  '</button>' +
+  '<button class="action" id="center">' +
+  t('Center', 'Centro') +
+  '</button>' +
+  '<button class="action" id="inside">' +
+  t('Close-up', 'Interior') +
+  '</button></div><div class="row">' +
+  '<button class="action" id="rotate">' +
   icon('rotate') +
   t('Rotate', 'Girar') +
-  '</button><button class="action" id="region">' +
-  icon('home') +
+  '</button>' +
+  '<button class="action" id="lighting"></button>' +
+  '<button class="action" id="region">' +
   t('Region', 'Región') +
-  '</button></div>';
+  '</button>' +
+  '</div><div id="source" class="meta"></div></div>';
 const marks = new Map();
-const view = createMap(paint, tap);
+const view = createMap(paint, tap, sceneStatus);
 const s = view.state;
 const byId = (id) => places.find((p) => p.id === id);
 const visible = (p) =>
@@ -120,6 +125,7 @@ function toggleLayers(open) {
 }
 function showDetail(p) {
   selected = p;
+  s.selected = p;
   const panel = $('detail');
   panel.hidden = !p;
   document.body.classList.toggle('details', !!p);
@@ -142,7 +148,7 @@ function showDetail(p) {
   const note = p.custom
     ? t('Choose a destination to measure from this point.', 'Elige un destino para medir desde aquí.')
     : p[es ? 'tipEs' : 'tipEn'];
-  const hasModel = models.includes(p.id) && three;
+  const hasModel = !p.custom && three;
   const meta =
     (p.cell ? cellName + ' ' + p.cell + '   ·   ' : p.custom ? '' : approx + '   ·   ') + coord(p);
   panel.innerHTML =
@@ -202,12 +208,7 @@ function showDetail(p) {
     if (hasModel) {
       s.mode = true;
       modeLabel();
-      view.focus(
-        p,
-        Math.min(innerWidth * 0.67, innerHeight * 0.54) / (p.id === 'new-london' ? 59 : 45),
-        s.angle,
-        0.94
-      );
+      go3D(p, 'center');
       addOrbit(p);
     } else view.focus(p, Math.min(s.zoom * 2.7, 14));
   };
@@ -221,11 +222,112 @@ function addOrbit(p) {
     bindOrbit(p);
   }
 }
+function go3D(p, kind) {
+  const city = ['new-manchester', 'tesla-city'].includes(p.id);
+  const wide = {
+    'new-london': 53,
+    winterhome: 48,
+    'outpost-11': 42,
+    'site-113': 44,
+    'old-dreadnought': 36,
+    'the-arks': 54,
+    'the-refugees': 70,
+  };
+  const extent = wide[p.id] || (city ? 40 : 19);
+  const width =
+    kind === 'around' ? Math.max(58, extent * 2.35) : kind === 'inside' ? extent * 0.46 : extent;
+  const zoom = Math.max(
+    2.85,
+    Math.min(
+      innerWidth * (innerWidth < 760 ? 0.72 : 0.66),
+      innerHeight * (innerWidth < 760 ? 0.38 : 0.66)
+    ) / width
+  );
+  const angle = p.id === 'old-dreadnought' && Math.abs(s.angle) < 0.01 ? -0.42 : s.angle;
+  view.focus(p, zoom, angle, kind === 'around' ? 0.6 : kind === 'inside' ? 1.09 : 0.81);
+}
+function sceneStatus(kind, p) {
+  if (kind === 'invalid')
+    notice(
+      t(
+        'File does not match this scene. Using the public view.',
+        'El archivo no corresponde a esta escena. Se mantiene la vista pública.'
+      )
+    );
+  if (kind === 'error')
+    notice(
+      t(
+        'Some detail could not load. Reload to try again.',
+        'Faltan detalles. Recarga para volver a intentarlo.'
+      )
+    );
+  const label = $('source');
+  if (!label || !selected) return;
+  const id = selected.id,
+    detail = view.detail;
+  const local = detail?.loaded(id),
+    active = detail?.local(id);
+  const labelText = local
+    ? t('Local model', 'Modelo local')
+    : active
+      ? t('Opening local model…', 'Abriendo modelo local…')
+      : id === 'old-dreadnought'
+        ? t('Blender · web edition', 'Blender · edición web')
+        : models.includes(id) && id !== 'new-london'
+          ? t('Illustrated reconstruction', 'Reconstrucción ilustrativa')
+          : t('Blender layout', 'Distribución de Blender');
+  label.innerHTML = '<span>' + labelText + '</span>';
+  if (models.includes(id)) {
+    const b = document.createElement('button');
+    b.textContent = detail?.files.has(id)
+      ? active
+        ? t('Public view', 'Vista pública')
+        : t('Local view', 'Vista local')
+      : t('Open local GLB', 'Abrir GLB local');
+    b.onclick = () => {
+      if (detail.files.has(id)) {
+        detail.toggle(id, !active);
+        sceneStatus('switch');
+      } else showScenes();
+    };
+    label.append(b);
+    if (local && id === 'new-london') {
+      const city = document.createElement('button');
+      city.id = 'population';
+      city.textContent = detail.populated()
+        ? t('Hide homes', 'Ocultar barrio')
+        : t('Show homes', 'Ver barrio');
+      city.onclick = () => {
+        detail.toggleCity();
+        sceneStatus('switch');
+      };
+      label.append(city);
+    }
+  }
+}
 function bindOrbit(p) {
-  $('rotate').onclick = () => view.focus(p, s.zoom, s.angle + Math.PI / 4, 0.94);
+  $('rotate').onclick = () => view.focus(p, s.zoom, s.angle + Math.PI / 4, s.tilt);
+  for (const key of ['around', 'center', 'inside']) $(key).onclick = () => go3D(p, key);
+  const light = () => {
+    $('lighting').textContent = s.realistic ? t('Realistic', 'Realista') : t('Fast', 'Rápida');
+    caption(
+      'lighting',
+      s.realistic
+        ? t('Use fast lighting', 'Usar iluminación rápida')
+        : t('Use realistic lighting', 'Usar iluminación realista')
+    );
+    $('lighting').setAttribute('aria-pressed', String(s.realistic));
+  };
+  $('lighting').onclick = () => {
+    s.realistic = !s.realistic;
+    light();
+    view.update();
+  };
+  light();
+  sceneStatus('show');
   $('region').onclick = () => {
     view.focus(p, view.homeZoom() * 1.25, 0, 0.65);
-    $('rotate').parentNode.remove();
+    $('rotate').closest('.orbit').remove();
   };
 }
 function choose(p, focus = true) {
@@ -233,7 +335,7 @@ function choose(p, focus = true) {
   togglePin(false);
   toggleLayers(false);
   showDetail(p);
-  if (focus && $('rotate')) $('rotate').parentNode.remove();
+  if (focus && $('rotate')) $('rotate').closest('.orbit').remove();
   if (focus) view.focus(p, clamp(s.zoom, view.homeZoom() * 1.18, view.homeZoom() * 2.5), 0, 0.65);
 }
 function custom(x, y) {
@@ -329,7 +431,7 @@ function paint({ w, h, lines, project, state }) {
     const r = rank(p),
       main = r < 8,
       land = r < 19;
-    const near = state.mode && models.includes(p.id) && z > 3;
+    const near = state.mode && !p.custom && (models.includes(p.id) || p === selected) && z > 2.65;
     if (near) {
       b.hidden = true;
       continue;
@@ -519,6 +621,7 @@ function shareUrl() {
   q.set('view', [s.x, s.y, s.zoom, s.angle, s.tilt].map((n) => Number(n.toFixed(3))).join(','));
   q.set('mode', s.mode ? '3d' : '2d');
   if (s.night) q.set('night', '1');
+  if (three) q.set('light', s.realistic ? 'real' : 'fast');
   if (s.climate !== 'terrain') q.set('climate', s.climate);
   if (game !== 'all') q.set('game', game);
   if (enabled.size !== Object.keys(type).length) q.set('types', [...enabled].join(','));
@@ -547,6 +650,7 @@ async function share() {
   }
 }
 function modeLabel() {
+  $('scenes').hidden = !three;
   $('mode').textContent = s.mode ? '2D' : '3D';
   $('mode').disabled = !three;
   caption(
@@ -617,6 +721,20 @@ function bindControls() {
     },
     true
   );
+  button('scenes', 'scenario', t('Scenarios', 'Escenarios'), () => showScenes(), true);
+  $('sceneFiles').onchange = () => {
+    const entries = [];
+    let skipped = 0;
+    for (const f of $('sceneFiles').files) {
+      const id = /^(old dreadnought|acorazado)\.glb$/i.test(f.name) ? 'old-dreadnought' : detectScene(f);
+      if (id && f.size > 0 && f.size <= 48 * 1024 * 1024) entries.push([id, f]);
+      else skipped++;
+    }
+    $('sceneFiles').value = '';
+    view.detail.register(entries);
+    showScenes(skipped);
+    sceneStatus('switch');
+  };
   button('plus', 'plus', t('Zoom in', 'Acercar'), () => view.zoomBy(1.55));
   button('minus', 'minus', t('Zoom out', 'Alejar'), () => view.zoomBy(1 / 1.55));
   button('home', 'home', t('Center on New London', 'Centrar en Nueva Londres'), home);
@@ -729,9 +847,12 @@ async function init() {
     try {
       await view.enable3D(places, lost);
       three = true;
+      if (params.has('light')) s.realistic = params.get('light') === 'real';
       s.mode = params.get('mode') !== '2d';
       modeLabel();
       showDetail(selected);
+      if (params.get('close') === '1' && selected && !selected.custom && s.mode) $('visit').click();
+      if (params.get('scenes') === '1') showScenes();
     } catch {
       lost();
     }
@@ -747,3 +868,84 @@ init().catch(() => {
     t('View still maps', 'Ver mapas estáticos') +
     '</a>';
 });
+function showScenes(skipped = 0) {
+  const dialog = $('library'),
+    d = view.detail;
+  const titles = {
+    'new-london': t('A New Home', 'Un Nuevo Hogar'),
+    winterhome: t('The Fall of Winterhome', 'La Caída de Invernia'),
+    'old-dreadnought': 'Old Dreadnought',
+    'outpost-11': t('On the Edge', 'Al Límite'),
+    'the-arks': t('The Arks', 'Las Arcas'),
+    'the-refugees': t('The Refugees', 'Los Refugiados'),
+    'site-113': t('The Last Autumn', 'El Último Otoño'),
+  };
+  dialog.innerHTML =
+    '<div class="between"><div><small>' +
+    title +
+    '</small><h2>' +
+    t('3D scenarios', 'Escenarios 3D') +
+    '</h2></div>' +
+    close +
+    '</div>' +
+    '<p>' +
+    t(
+      'Open a destination in the public atlas, or select your own matching GLB exports. The viewer reads one scene at a time on this device.',
+      'Abre un destino del atlas público o selecciona tus propias exportaciones GLB compatibles. El visor lee una escena cada vez en este dispositivo.'
+    ) +
+    '</p>' +
+    '<div class="destinations"></div><div class="row"><button id="pick" class="action primary">' +
+    icon('scenario') +
+    t('Choose GLB files', 'Elegir archivos GLB') +
+    '</button>' +
+    (d.files.size
+      ? '<button id="unload" class="action">' + t('Clear local files', 'Quitar archivos') + '</button>'
+      : '') +
+    '</div>' +
+    (skipped
+      ? '<p role="alert">' +
+        t('Unrecognized or oversized files skipped', 'Archivos omitidos por nombre o tamaño') +
+        ' · ' +
+        skipped +
+        '</p>'
+      : '') +
+    '<p class="meta">' +
+    t(
+      'Use the self-contained exports for these scenarios or the matching Old Dreadnought.glb. Files stay in this tab. Reloading clears them. Shared links open the public version.',
+      'Usa las exportaciones autocontenidas de estos escenarios o el archivo compatible Old Dreadnought.glb. Los archivos se quedan en esta pestaña y se liberan al recargar. Los enlaces compartidos abren la versión pública.'
+    ) +
+    '</p>';
+  const list = dialog.querySelector('.destinations');
+  for (const id of models) {
+    const p = byId(id),
+      has = d.files.has(id);
+    const b = document.createElement('button');
+    b.dataset.place = id;
+    b.innerHTML =
+      icon(glyph(p)) +
+      '<span>' +
+      name(p) +
+      '<span class="meta">' +
+      titles[id] +
+      '.glb</span></span><small>' +
+      (has ? t('Local', 'Local') : t('Public', 'Público')) +
+      '</small>' +
+      icon('arrow');
+    b.onclick = () => {
+      dialog.close();
+      choose(p, false);
+      if (has) d.toggle(id, true);
+      $('visit').click();
+    };
+    list.append(b);
+  }
+  dialog.querySelector('.close').onclick = () => dialog.close();
+  $('pick').onclick = () => $('sceneFiles').click();
+  if ($('unload'))
+    $('unload').onclick = () => {
+      d.clear();
+      showScenes();
+      sceneStatus('switch');
+    };
+  if (!dialog.open) dialog.showModal();
+}
