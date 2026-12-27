@@ -1,3 +1,4 @@
+import { scenes, fetchScene } from './scenes.js';
 import { prepareMotion } from './motion.js';
 import { batch, dispose, readShip } from './models.js';
 import { buildSettlements } from './settlements.js';
@@ -17,25 +18,32 @@ export function makeDetail(T, scene, ground, places, fields, draw, status, coars
     tiles = new Map();
   const towns = buildSettlements(T, fields.regions, fields.height);
   scene.add(towns);
-  let ship,
-    shipLoading = false,
-    plans,
+  let plans,
     structures,
     loading = false,
     focus,
     active,
     detail,
-    privateScene;
+    fullScene;
   let revision = 0,
     working = false,
     shadowDirty = true,
     changing = false,
     inhabited = true;
-  const redrawLondon = () => {
-    if (focus?.id === 'new-london') build(focus);
+  const redrawDistrict = () => {
+    if (focus === dock || focus?.id === 'new-london') build(focus);
     invalidate();
   };
-  const local = (id) => files.has(id) && !disabled.has(id);
+  const available = (id) => files.has(id) || Object.hasOwn(scenes, id);
+  const local = (id) => available(id) && !disabled.has(id);
+  let request = null,
+    progress = 0;
+  function cancel() {
+    revision++;
+    request?.abort();
+    request = null;
+    progress = 0;
+  }
   const height = (p) => fields.platform(p.x, p.y);
   const dock = places.find((p) => p.id === 'old-dreadnought');
   function invalidate() {
@@ -43,16 +51,16 @@ export function makeDetail(T, scene, ground, places, fields, draw, status, coars
     draw();
   }
   function release() {
-    if (!privateScene) return;
-    scene.remove(privateScene.group);
-    privateScene.group.traverse((o) => o.customDepthMaterial?.dispose());
-    privateScene.motion?.dispose();
-    privateScene.dispose();
-    privateScene = null;
+    if (!fullScene) return;
+    scene.remove(fullScene.group);
+    fullScene.group.traverse((o) => o.customDepthMaterial?.dispose());
+    fullScene.motion?.dispose();
+    fullScene.dispose();
+    fullScene = null;
     shadowDirty = true;
   }
   function reset() {
-    revision++;
+    cancel();
     release();
     active = null;
     if (detail) {
@@ -67,15 +75,9 @@ export function makeDetail(T, scene, ground, places, fields, draw, status, coars
       dispose(detail);
       detail = null;
     }
-    if (!level || !plans?.[level.id] || (!ship && level === dock)) return;
-    const london = privateScene?.id === 'new-london';
-    detail = buildSettlements(
-      T,
-      [level],
-      london ? privateScene.heightEdge : fields.platform,
-      plans,
-      london
-    );
+    if (!level || !plans?.[level.id] || (!fullScene && level === dock)) return;
+    const london = fullScene?.id === 'new-london';
+    detail = buildSettlements(T, [level], london ? fullScene.heightEdge : fields.platform, plans, london);
     const [offset, length] = plans[level.id];
     if (length) {
       const props = batch(T, structures, offset);
@@ -98,27 +100,23 @@ export function makeDetail(T, scene, ground, places, fields, draw, status, coars
       status('error');
     }
   }
-  async function loadShip() {
-    if (shipLoading || ship) return;
-    shipLoading = true;
-    try {
-      const data = await fetchFile('dreadnought.glb');
-      ship = readShip(T, data);
-      ship.position.set(dock.x, height(dock), dock.y);
-      scene.add(ship);
-      if (focus === dock) build(dock);
-      invalidate();
-    } catch {
-      status('error', dock);
-    }
-  }
-  async function loadLocal(place) {
-    if (working || privateScene || !place || !local(place.id)) return;
+  async function loadFull(place) {
+    if (working || fullScene || !place || !local(place.id)) return;
     working = true;
     const generation = revision;
-    const file = files.get(place.id);
+    const supplied = files.get(place.id);
+    request = new AbortController();
+    progress = 0;
     status('loading', place);
     try {
+      const file =
+        supplied ||
+        (await fetchScene(place.id, request.signal, (value) => {
+          if (revision !== generation) return;
+          progress = value;
+          status('progress', place);
+        }));
+      if (revision !== generation) return;
       let parsed;
       if (place === dock) {
         if (file.size > 32 * 1024 * 1024) throw Error('Ship too large');
@@ -147,15 +145,17 @@ export function makeDetail(T, scene, ground, places, fields, draw, status, coars
         parsed.motion = prepareMotion(T, parsed);
       }
       scene.add(parsed.group);
-      privateScene = parsed;
-      if (place.id === 'new-london') build(place);
+      fullScene = parsed;
+      if (place === dock || place.id === 'new-london') build(place);
       status('loaded', place);
     } catch {
       if (revision === generation) {
         disabled.add(place.id);
-        status('invalid', place);
+        request?.abort();
+        status(supplied ? 'invalid' : 'failed', place);
       }
     } finally {
+      request = null;
       working = false;
       invalidate();
     }
@@ -164,9 +164,9 @@ export function makeDetail(T, scene, ground, places, fields, draw, status, coars
     if (on) disabled.delete(id);
     else disabled.add(id);
     if (focus?.id === id) {
-      revision++;
+      cancel();
       release();
-      if (id === 'new-london') build(focus);
+      if (focus === dock || id === 'new-london') build(focus);
     }
     invalidate();
   }
@@ -182,8 +182,8 @@ export function makeDetail(T, scene, ground, places, fields, draw, status, coars
     files.clear();
     disabled.clear();
     release();
-    revision++;
-    redrawLondon();
+    cancel();
+    redrawDistrict();
   }
   function crags(s) {
     const wanted = new Set();
@@ -218,39 +218,34 @@ export function makeDetail(T, scene, ground, places, fields, draw, status, coars
       }
     }
   }
-  function update(s, request, moving) {
+  function update(s, selectedId, moving) {
     const distance = (p) => Math.hypot(s.x - p.x, s.y - p.y);
     const nearest = places.reduce((a, b) => (distance(a) <= distance(b) ? a : b));
-    const target = places.find((p) => p.id === request);
+    const target = places.find((p) => p.id === selectedId);
     const candidate = target && distance(target) < 96 ? target : nearest;
     const close =
       moving && s.zoom > 2.65 ? focus : s.zoom > 2.65 && distance(candidate) < 105 ? candidate : null;
+    if (moving && focus && target && target !== focus && working && request) cancel();
     if (close !== focus) {
       reset();
       focus = close;
       if (close) {
-        if (close === dock) loadShip();
         if (!anchors.includes(close.id) || close === dock || close.id === 'new-london') loadDistricts();
         build(close);
       }
       status('focus', focus);
       shadowDirty = true;
     }
-    if (focus && local(focus.id) && !privateScene && !working && !moving) loadLocal(focus);
-    active = privateScene?.bounds ? privateScene : null;
+    if (focus && local(focus.id) && !fullScene && !working && !moving) loadFull(focus);
+    active = fullScene?.bounds ? fullScene : null;
     ground.refine(focus, active);
-    privateScene?.motion?.set(moving);
-    const displayed = privateScene ? focus : null;
+    fullScene?.motion?.set(moving);
+    const displayed = fullScene ? focus : null;
     if (detail)
       detail.visible = !displayed || displayed === dock || (displayed.id === 'new-london' && inhabited);
-    if (ship) ship.visible = focus === dock && !displayed;
     towns.visible = s.zoom > 0.27;
     for (const o of towns.children)
-      o.visible = !(
-        focus &&
-        o.userData.site === focus.id &&
-        (detail || displayed || (focus === dock && ship))
-      );
+      o.visible = !(focus && o.userData.site === focus.id && (detail || displayed));
     if (!moving) crags(s);
     const changed = changing !== s.night || shadowDirty;
     changing = s.night;
@@ -261,6 +256,8 @@ export function makeDetail(T, scene, ground, places, fields, draw, status, coars
     update,
     register,
     files,
+    available,
+    progress: (id) => (focus?.id === id && working ? progress : 0),
     local,
     clear,
     toggle,
@@ -269,7 +266,7 @@ export function makeDetail(T, scene, ground, places, fields, draw, status, coars
       inhabited = !inhabited;
       invalidate();
     },
-    loaded: (id) => focus?.id === id && !!privateScene,
+    loaded: (id) => focus?.id === id && !!fullScene,
     busy: () => working,
     release: () => {
       reset();

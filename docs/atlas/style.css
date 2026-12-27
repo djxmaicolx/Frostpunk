@@ -1033,3 +1033,12 @@ dialog input {
 #source:has(#population) {
   margin-top: 8px;
 }
+
+#library summary {
+  color: var(--gold);
+  cursor: pointer;
+  padding: 7px 0;
+}
+#sceneProgress {
+  font-variant-numeric: tabular-nums;
+}

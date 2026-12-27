@@ -11,13 +11,13 @@ Find a city, scout resources and compare 86 locations from *Frostpunk* and *Fros
 
 **Layers** filters the map by game or type. Search covers all entries, including hidden ones. Use **Show entire atlas** for the distant sites. The map has a 2D fallback for devices without WebGL 2. The public atlas works without a GitHub account, game installation or Blender.
 
-## Local scenario files
+## 3D scenarios
 
-The [scenario picker](https://djxmaicolx.github.io/Frostpunk/atlas/?scenes=1) offers seven public destinations. If you have compatible standalone GLB exports of the six scenarios, you can also load them on your own device. You need WebGL 2 and a browser with bitmap decoding.
+Open **Scenarios** or the matching icon beside **Set pin**. Select a destination. Its 3D model loads automatically as you approach, leaving the rest of the atlas available while it loads.
 
-1. Select **Scenarios** or the matching icon beside **Set pin**, then **Choose GLB files**. You can select multiple exports.
-2. Open one of the marked destinations. Only the closest active scene is decoded. Compare it with the reconstruction using **Public view** and **Local view**. In New London, **Hide homes** removes the illustrative inhabited district.
-3. **Clear local files** drops the selections. Reloading the page, including changing language, also clears them. Shared links always open the public version. The viewer does not upload the selected files or store them in the URL or browser storage.
+- The six scenario exports use lossless gzip compression. Each download is 9.2–16.3 MB. Opening the regional map requires none of these files. Changing destinations cancels pending downloads and frees the previous scenario's decoded geometry and textures.
+- **Lightweight** switches to an illustrated version. **Full 3D** restores the scenario. **Hide homes** in New London hides the illustrative inhabited district. Full detail needs WebGL 2, bitmap decoding and support for gzip decompression streams.
+- Under **Optional local models**, you can replace any scene in the current tab with a compatible file. **Clear local files** or a page reload restores the built-in models. Your selections are never uploaded, saved in the URL or included with shared links.
 
 | Destination | Compatible scenario export |
 | --- | --- |
@@ -28,21 +28,22 @@ The [scenario picker](https://djxmaicolx.github.io/Frostpunk/atlas/?scenes=1) of
 | The Refugees | The Refugees.glb |
 | Site 113 | The Last Autumn.glb |
 
-The Spanish scenario names also work. The reader checks the structure, root, transforms, embedded images and 512 × 512 ground of each supported export. Renaming an unrelated model will not convert it. The optional **Old Dreadnought.glb** input accepts the matching static ship assembly. The project does not include the six game exports.
+The Spanish scenario names also work. The reader checks the structure, root, transforms, embedded images and 512 × 512 ground of each supported export. Renaming an unrelated model will not convert it. The optional **Old Dreadnought.glb** input accepts the matching static ship assembly. FrostResearch F7 generated the six GLBs from Frostpunk scenario data. They include 319 meshes and 162 embedded images. The scenario geometry and textures include assets from Frostpunk by 11 bit studios.
 
 ## Where the detail comes from
 
-The public ship carries 1,480 author-made components from the Blender model in its travel pose. The web edition replaces ten template-derived parts with new geometry. The model uses nine materials and 164,736 triangles. It loads only near the ship.
+The [Old Dreadnought](data/dreadnought.glb) uses the complete static Blender export in its travel pose, including the ten template-derived parts. The GLB contains 556,007 triangles and nine PBR materials. The ship uses material colors without separate texture images. The 14.9 MB file loads only near the ship.
 
-The regional terrain, ice, piers, paths, pipes and lamps use the atlas project's own work. The web edition reuses 799 placements across 81 layouts, including the inhabited district in New London. The viewer builds illustrative buildings and figures at these positions. Public local scenes remain interpretations. The interactive web renderer approximates Blender lighting.
+The regional terrain, ice, piers, paths, pipes and lamps use the atlas project's own work. The web edition reuses 799 placements across 81 layouts, including the inhabited district in New London. The viewer builds illustrative buildings and figures at these positions. The surrounding terrain and inhabited district are interpretations. The interactive web renderer approximates Blender lighting.
 
 The [regional atlas](../../Frostland/METHOD.md) uses 4,608 × 3,200 map units. One campaign cell spans ten units. The 76 FP2 locations use the campaign layout. The 10 FP1 entries are proposed placements, including alternative sites. The viewer has no access to saves or live game positions.
 
 ## Implementation
 
 - `data/places.json` holds bilingual notes, locations and 17 trails. Coordinates start at the upper left and increase rightward and downward.
-- Three 3,456 × 2,400 WebP maps load one climate at a time. `height.bin` contains 769 × 535 unsigned 16-bit little-endian heights in row order over a 0–110 visual range. `ridges.bin` contains seven 129 × 129 height fields sampled every 1.5 units. `terrain.js` lists the destinations in storage order and stitches each optional local ground to 2,044 boundary edges.
+- Three 3,456 × 2,400 WebP maps load one climate at a time. `height.bin` contains 769 × 535 unsigned 16-bit little-endian heights in row order over a 0–110 visual range. `ridges.bin` contains seven 129 × 129 height fields sampled every 1.5 units. `terrain.js` lists the destinations in storage order and stitches each scenario ground to 2,044 boundary edges.
 - `data/districts.json` indexes batches in `structures.bin` and stores placement types, offsets, rotations and widths. The batches and 12 sectors in `crags/` contain quantized project geometry. `models.js` decodes their vertices, triangle indices and surface palettes.
+- `scenes.js` streams the active compressed file from `data/scenes/` and bounds decompression by the expected size. The `*.glb.gz` files expand to their original GLBs.
 - `world.js` handles cameras, lighting and gestures. `detail.js` switches nearby geometry and releases distant resources. `local-scenes.js` reads embedded buffers in memory and groups repeated meshes into instances. `motion.js` reduces ground detail during motion and restores the full surface at rest. Rendering runs on demand.
 
 To preview a checkout, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs` from the repository root and visit `http://127.0.0.1:8000/atlas/`. GitHub Pages serves the same static files from `main` under `/docs`.

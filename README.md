@@ -10,7 +10,7 @@ Create a city, change a recipe or write a campaign for the original **Frostpunk*
 
 ## Frostland atlas
 
-[Open the interactive map](https://djxmaicolx.github.io/Frostpunk/atlas/) to search 86 places, mark a starting point and share directions. Visit the [Old Dreadnought](https://djxmaicolx.github.io/Frostpunk/atlas/?place=old-dreadnought&close=1) in 3D or open the [scenario picker](https://djxmaicolx.github.io/Frostpunk/atlas/?scenes=1). The public map works on desktop and mobile. Compatible local scenario exports stay on your device.
+[Open the interactive map](https://djxmaicolx.github.io/Frostpunk/atlas/) to search 86 places, mark a starting point and share directions. Visit the [Old Dreadnought](https://djxmaicolx.github.io/Frostpunk/atlas/?place=old-dreadnought&close=1) in 3D or open the [scenario picker](https://djxmaicolx.github.io/Frostpunk/atlas/?scenes=1). All six Frostpunk scenarios and the complete ship load automatically as you approach. No local files or Blender installation are required.
 
 [![Frostland with New London, Winterhome and the Old Dreadnought](Frostland/maps/atlas.jpg)](https://djxmaicolx.github.io/Frostpunk/atlas/)
 

@@ -1,6 +1,7 @@
 import { createMap, clamp, WIDTH, HEIGHT } from './world.js';
 import { icon } from './icons.js';
 import { anchors as models } from './terrain.js';
+import { scenes } from './scenes.js';
 import { detectScene } from './local-scenes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -247,11 +248,27 @@ function go3D(p, kind) {
   view.focus(p, zoom, angle, kind === 'around' ? 0.6 : kind === 'inside' ? 1.09 : 0.81);
 }
 function sceneStatus(kind, p) {
+  if (kind === 'progress') {
+    const meter = $('sceneProgress');
+    if (meter && p === selected) {
+      const percent = view.detail.progress(p.id);
+      if (percent === 100) meter.parentElement.textContent = t('Preparing 3D…', 'Preparando 3D…');
+      else meter.textContent = percent + ' %';
+    }
+    return;
+  }
+  if (kind === 'failed')
+    notice(
+      t(
+        'Scene unavailable. Showing the lightweight view.',
+        'Escenario no disponible. Se muestra la vista ligera.'
+      )
+    );
   if (kind === 'invalid')
     notice(
       t(
-        'File does not match this scene. Using the public view.',
-        'El archivo no corresponde a esta escena. Se mantiene la vista pública.'
+        'File does not match this scene. Showing the lightweight view.',
+        'El archivo no corresponde a esta escena. Se muestra la vista ligera.'
       )
     );
   if (kind === 'error')
@@ -268,24 +285,32 @@ function sceneStatus(kind, p) {
   const local = detail?.loaded(id),
     active = detail?.local(id);
   const labelText = local
-    ? t('Local model', 'Modelo local')
+    ? detail.files.has(id)
+      ? t('Local model', 'Modelo local')
+      : t('Full 3D model', 'Modelo 3D completo')
     : active
-      ? t('Opening local model…', 'Abriendo modelo local…')
+      ? detail.files.has(id)
+        ? t('Opening local model…', 'Abriendo modelo local…')
+        : detail.progress(id) === 100
+          ? t('Preparing 3D…', 'Preparando 3D…')
+          : t('Loading 3D', 'Cargando 3D') + ' <b id="sceneProgress">' + detail.progress(id) + ' %</b>'
       : id === 'old-dreadnought'
-        ? t('Blender · web edition', 'Blender · edición web')
+        ? t('Lightweight model', 'Modelo ligero')
         : models.includes(id) && id !== 'new-london'
           ? t('Illustrated reconstruction', 'Reconstrucción ilustrativa')
           : t('Blender layout', 'Distribución de Blender');
   label.innerHTML = '<span>' + labelText + '</span>';
   if (models.includes(id)) {
     const b = document.createElement('button');
-    b.textContent = detail?.files.has(id)
+    b.textContent = detail?.available(id)
       ? active
-        ? t('Public view', 'Vista pública')
-        : t('Local view', 'Vista local')
+        ? t('Lightweight', 'Vista ligera')
+        : detail.files.has(id)
+          ? t('Local view', 'Vista local')
+          : t('Full 3D', '3D completo')
       : t('Open local GLB', 'Abrir GLB local');
     b.onclick = () => {
-      if (detail.files.has(id)) {
+      if (detail.available(id)) {
         detail.toggle(id, !active);
         sceneStatus('switch');
       } else showScenes();
@@ -599,8 +624,8 @@ function showGuide() {
     '</p><hr>' +
     '<p class="meta">' +
     t(
-      'Unofficial fan atlas by djxmaicolx. Terrain, buildings, climate and the 10 proposed FP1 locations are interpretations. The 76 FP2 points follow the campaign grid. Frostpunk and Frostpunk 2 are by 11 bit studios.',
-      'Atlas no oficial de djxmaicolx. El terreno, las construcciones, los climas y las 10 posiciones propuestas de FP1 son interpretaciones. Los 76 puntos de FP2 siguen la cuadrícula de campaña. Frostpunk y Frostpunk 2 son obras de 11 bit studios.'
+      'Unofficial fan atlas by djxmaicolx. Six scenarios use Frostpunk geometry and textures. The surrounding terrain, inhabited district, climate and 10 FP1 locations are interpretations. The 76 FP2 points follow the campaign grid. Frostpunk and Frostpunk 2 are by 11 bit studios.',
+      'Atlas no oficial de djxmaicolx. Seis escenarios usan la geometría y las texturas de Frostpunk. El terreno circundante, el barrio habitado, los climas y las 10 posiciones de FP1 son interpretaciones. Los 76 puntos de FP2 siguen la cuadrícula de campaña. Frostpunk y Frostpunk 2 son obras de 11 bit studios.'
     ) +
     '</p>' +
     '<a href="https://github.com/djxmaicolx/Frostpunk/tree/main/Frostland" target="_blank" rel="noopener">' +
@@ -890,11 +915,15 @@ function showScenes(skipped = 0) {
     '</div>' +
     '<p>' +
     t(
-      'Open a destination in the public atlas, or select your own matching GLB exports. The viewer reads one scene at a time on this device.',
-      'Abre un destino del atlas público o selecciona tus propias exportaciones GLB compatibles. El visor lee una escena cada vez en este dispositivo.'
+      'Choose a destination. Its 3D model loads automatically as you approach. Only one scenario is active at a time.',
+      'Elige un destino. Su modelo 3D se carga automáticamente al acercarte. Solo se mantiene activo un escenario a la vez.'
     ) +
     '</p>' +
-    '<div class="destinations"></div><div class="row"><button id="pick" class="action primary">' +
+    '<div class="destinations"></div><details ' +
+    (d.files.size || skipped ? 'open' : '') +
+    '><summary>' +
+    t('Optional local models', 'Modelos locales opcionales') +
+    '</summary><div class="row"><button id="pick" class="action primary">' +
     icon('scenario') +
     t('Choose GLB files', 'Elegir archivos GLB') +
     '</button>' +
@@ -911,10 +940,10 @@ function showScenes(skipped = 0) {
       : '') +
     '<p class="meta">' +
     t(
-      'Use the self-contained exports for these scenarios or the matching Old Dreadnought.glb. Files stay in this tab. Reloading clears them. Shared links open the public version.',
-      'Usa las exportaciones autocontenidas de estos escenarios o el archivo compatible Old Dreadnought.glb. Los archivos se quedan en esta pestaña y se liberan al recargar. Los enlaces compartidos abren la versión pública.'
+      'Compatible GLB files replace the built-in models in this tab. They are never uploaded. Reloading the page clears your selection.',
+      'Los GLB compatibles sustituyen los modelos integrados en esta pestaña. No se suben a Internet. La selección se borra al recargar.'
     ) +
-    '</p>';
+    '</p></details>';
   const list = dialog.querySelector('.destinations');
   for (const id of models) {
     const p = byId(id),
@@ -927,14 +956,18 @@ function showScenes(skipped = 0) {
       name(p) +
       '<span class="meta">' +
       titles[id] +
-      '.glb</span></span><small>' +
-      (has ? t('Local', 'Local') : t('Public', 'Público')) +
+      '</span></span><small>' +
+      (has
+        ? 'Local'
+        : (scenes[id][1] / 1000000).toLocaleString(es ? 'es-ES' : 'en-US', {
+            maximumFractionDigits: 1,
+          }) + ' MB') +
       '</small>' +
       icon('arrow');
     b.onclick = () => {
       dialog.close();
       choose(p, false);
-      if (has) d.toggle(id, true);
+      if (d.available(id) && !d.local(id)) d.toggle(id, true);
       $('visit').click();
     };
     list.append(b);
