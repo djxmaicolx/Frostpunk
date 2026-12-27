@@ -450,6 +450,11 @@ export function createMap(paint, tap, status) {
     move,
     zoomBy,
     focus,
+    rotateAround(p, radians) {
+      // Keep the intended framing when the user turns during a flight.
+      const { zoom, angle, tilt } = { ...state, ...tween?.to };
+      focus(p, Math.max(2.85, zoom), angle + radians, tilt);
+    },
     reset,
     climate,
     enable3D,

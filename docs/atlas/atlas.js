@@ -331,7 +331,7 @@ function sceneStatus(kind, p) {
   }
 }
 function bindOrbit(p) {
-  $('rotate').onclick = () => view.focus(p, s.zoom, s.angle + Math.PI / 4, s.tilt);
+  $('rotate').onclick = () => view.rotateAround(p, Math.PI / 4);
   for (const key of ['around', 'center', 'inside']) $(key).onclick = () => go3D(p, key);
   const light = () => {
     $('lighting').textContent = s.realistic ? t('Realistic', 'Realista') : t('Fast', 'Rápida');
