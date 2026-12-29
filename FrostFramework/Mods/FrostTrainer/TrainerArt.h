@@ -8,7 +8,7 @@ static NSColor *FFIce(CGFloat alpha) {
     return [NSColor colorWithRed:.51 green:.86 blue:1 alpha:alpha];
 }
 static NSColor *FFInk(CGFloat alpha) {
-    return [NSColor colorWithRed:.022 green:.054 blue:.098 alpha:alpha];
+    return [NSColor colorWithRed:.065 green:.065 blue:.065 alpha:alpha];
 }
 static void FFStroke(NSBezierPath *path, NSColor *color, CGFloat width) {
     [color setStroke]; path.lineWidth=width; [path stroke];
@@ -32,7 +32,7 @@ static void FFDrawHammer(NSRect face, BOOL open) {
     [transform scaleBy:face.size.width/27]; [transform concat];
     NSBezierPath *ring=[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(-13,-13,26,26)];
     [FFInk(open?.66:.43) setFill]; [ring fill];
-    FFStroke(ring,open?FFIce(.93):FFSilver(.38),.95);
+    FFStroke(ring,FFSilver(open?.42:.25),.8);
     NSBezierPath *inner=[NSBezierPath bezierPath];
     for (int i=0;i<96;i++) {
         CGFloat angle=i*M_PI/48, radius=9.55-.42*cos(8*angle);
@@ -41,8 +41,7 @@ static void FFDrawHammer(NSRect face, BOOL open) {
     }
     [inner closePath];
     FFStroke(inner,FFSilver(open?.72:.42),.72);
-    [FFSilver(open?1:.8) setFill];
-    FFDiamond(19,0,1.75); FFDiamond(16.6,2.1,1.1); FFDiamond(16.6,-2.1,1.1);
+    [FFSilver(open?.75:.62) setFill];
     /* Cabeza biselada y mango con virola. */
     NSAffineTransform *tilt=[NSAffineTransform transform];
     [tilt rotateByDegrees:-35]; [tilt concat];
@@ -80,7 +79,7 @@ static void FFDrawCard(NSRect bounds, NSUInteger rows) {
     NSPoint corners[]={{1,12},{1,h-12},{12,h-1},{w-12,h-1},{w-1,h-12},{w-1,12},{w-12,1},{12,1}};
     [edge appendBezierPathWithPoints:corners count:8]; [edge closePath];
     NSGradient *glass=[[NSGradient alloc] initWithColorsAndLocations:
-        FFInk(.91),0.,[NSColor colorWithRed:.05 green:.108 blue:.17 alpha:.78],.21,
+        FFInk(.91),0.,[NSColor colorWithRed:.145 green:.145 blue:.145 alpha:.78],.21,
         FFInk(.79),.84,FFInk(.89),1.,nil];
     [glass drawInBezierPath:edge angle:-90];
     FFStroke(edge,FFInk(.85),2);

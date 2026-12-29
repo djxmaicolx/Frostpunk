@@ -24,20 +24,14 @@ static NSString *FFResourceLabel(unsigned i)
         @"Structural Profiles",@"Steel Composites",@"Steam Exchangers",@"Prostheses",@"Bodies"};
     return FFText(en[i]);
 }
-static NSString *FFScenarioTitle(const char *name)
-{
-    NSString *key=[@(name) uppercaseString];
-    NSDictionary *names=@{@"DEFAULT":@"A New Home",@"BUILDERS":@"The Last Autumn",
-        @"TECHHAVEN":@"The Arks",@"REFUGEES":@"The Refugees",
-        @"WINTERHOME":@"The Fall of Winterhome",@"RECONQUEST":@"On the Edge"};
-    return FFText(names[key] ?: ([key containsString:@"ENDLESS"] ? @"Endless Mode" : @"Frost Trainer"));
-}
+#include "TrainerScenario.h"
 
 static bool FFTrainerReader(void *ctx,uintptr_t address,void *target,size_t size)
 { (void)ctx; return host->read(address,target,size)!=NO; }
 
 
 #include "TrainerCity.h"
+#include "TrainerWinter.h"
 
 static bool FFNamed(uintptr_t widget,const char *name)
 {
@@ -112,6 +106,7 @@ static const char *FFTrainerContext(FFTrainerSnapshot *s,BOOL checkLua)
 - (BOOL)accessibilityPerformPress { return self.enabled && [self sendAction:self.action to:self.target]; }
 @end
 @interface FFTrainerCard : NSView
+@property BOOL motivation;
 @property(nonatomic,copy) NSArray *resourceMasks,*hudMasks;
 - (void)prepareIcons;
 @property(copy) NSArray<NSTextField *> *amounts;
@@ -135,9 +130,12 @@ static const char *FFTrainerContext(FFTrainerSnapshot *s,BOOL checkLua)
 }
 - (void)drawRect:(NSRect)dirty {
     (void)dirty;
-    FFDrawCard(self.bounds,self.amounts.count+3);
-    if (self.hudMasks) for (unsigned i=0;i<3;i++)
-        FFTintMask(self.hudMasks[FFRiseMask+i],NSMakeRect(16,115-i*32,18,18),FFIce(1));
+    unsigned cityRows=(unsigned)((NSHeight(self.bounds)-101)/32)-self.amounts.count;
+    FFDrawCard(self.bounds,self.amounts.count+cityRows);
+    if (self.hudMasks) for (unsigned i=0;i<cityRows;i++)
+        FFTintMask(self.hudMasks[FFRiseMask+(i==3?0:i)],NSMakeRect(16,51+(cityRows-1-i)*32,18,18),
+                   (i==FFWinterMotivation || (!i && self.motivation)) ?
+                   [NSColor colorWithRed:1 green:198./255 blue:0 alpha:1] : FFIce(1));
     CGContextRef ctx=NSGraphicsContext.currentContext.CGContext;
     for (NSTextField *amount in self.amounts) {
         unsigned i=(unsigned)amount.tag;
@@ -168,10 +166,13 @@ static const char *FFTrainerContext(FFTrainerSnapshot *s,BOOL checkLua)
 @property unsigned gatherTick;
 @property BOOL native;
 @property double nextProbe;
-@property uint64_t nativeMask,nativeBlocked;
+@property uint64_t nativeMask,nativeBlocked,mutedKeys;
 @property(strong) NSArray *lastRows;
 @property(strong) NSTextField *message;
-@property NSSize hudViewport;
+@property NSPoint hudOrigin;
+@property BOOL settingsHammer;
+@property unsigned hammerCheck;
+@property(copy) NSString *scenarioTitle;
 @property NSUInteger generation;
 @property unsigned ticks;
 @property FFTrainerSnapshot opened;
@@ -197,20 +198,17 @@ static FFTrainerButton *FFButton(NSString *title,NSRect frame,id target,SEL acti
 - (BOOL)acceptsFirstResponder { return NO; }
 - (BOOL)allowsCityCamera { return YES; }
 - (NSArray<NSTextField *> *)amounts { return self.card.amounts; }
-- (CGFloat)hudScale {
-    return MIN(NSWidth(self.bounds)/1512.0,NSHeight(self.bounds)/949.0);
+- (NSRect)hammerFace {
+    CGFloat scale=MIN(NSWidth(self.bounds)/1280.,NSHeight(self.bounds)/720.);
+    CGFloat radius=12*scale;
+    return NSMakeRect(FFGearX*scale-radius,NSHeight(self.bounds)-FFHammerY*scale-radius,2*radius,2*radius);
 }
 - (NSRect)hammerRect {
-    CGFloat scale=self.hudScale;
-    CGFloat d=MAX(26,round(27*scale));
-    CGFloat center=round(MAX(d/2+4,25*scale));
-    CGFloat top=round(MAX(37*scale+4,35*scale+6));
-    return NSMakeRect(center-d/2,NSHeight(self.bounds)-top-d,d,d);
-}
-- (NSRect)hammerFace {
-    NSRect hit=self.hammerRect;
-    CGFloat inset=(NSWidth(hit)-MAX(1,round(27*self.hudScale)))/2;
-    return NSInsetRect(hit,inset,inset);
+    // Conservar un blanco de 26 puntos en ventanas pequeñas sin cubrir el engranaje.
+    NSRect face=self.hammerFace;
+    CGFloat extra=MAX(0,26-NSWidth(face));
+    return NSMakeRect(MAX(4,NSMinX(face)-extra/2),NSMinY(face)-extra,
+                      NSWidth(face)+extra,NSHeight(face)+extra);
 }
 - (void)setExpanded:(BOOL)expanded {
     _expanded=expanded;
@@ -262,8 +260,8 @@ static FFTrainerButton *FFButton(NSString *title,NSRect frame,id target,SEL acti
     if (self.card.hudMasks) {
         NSRect rect=self.hammerFace;
         [FFInk(.65) setFill]; [[NSBezierPath bezierPathWithOvalInRect:rect] fill];
-        FFTintMask(self.card.hudMasks[FFRingMask],NSInsetRect(rect,-2,-2),FFSilver(1));
-        FFTintMask(self.card.hudMasks[FFHammerMask],NSInsetRect(rect,3,3),self.expanded?FFIce(1):FFSilver(1));
+        FFTintMask(self.card.hudMasks[FFRingMask],NSInsetRect(rect,1,1),FFSilver(.25));
+        FFTintMask(self.card.hudMasks[FFHammerMask],NSInsetRect(rect,NSWidth(rect)/4,NSHeight(rect)/4),FFSilver(.62));
     } else FFDrawHammer(self.hammerFace,self.expanded);
 }
 - (void)showAmounts:(const FFTrainerSnapshot *)s
@@ -275,11 +273,19 @@ static FFTrainerButton *FFButton(NSString *title,NSRect frame,id target,SEL acti
         button.enabled=FFMaterialTarget(s,(unsigned)button.tag,button.delta,&target);
     }
     FFMorale m={0};
-    BOOL available=FFReadMorale(s,&m) && FFHopeFunction()!=NULL;
-    BOOL motivation=available?m.motivation:!strcasecmp(s->scenarioName,"BUILDERS");
-    self.names[FFHope].stringValue=FFText(motivation?@"Motivation":@"Hope");
+    BOOL split=self.names.count>FFWinterMotivation;
+    int winter=FFWinterValue(s);
+    BOOL available=winter!=-2 && split==(winter>=0) && FFReadMorale(s,&m) && FFHopeFunction()!=NULL;
+    BOOL motivation=available?m.motivation:
+        (!strcasecmp(s->scenarioName,"BUILDERS") || !strcasecmp(s->scenarioName,"SITE113_WHATIF"));
+    self.card.motivation=!split && motivation;
+    self.names[FFHope].stringValue=FFText(!split && motivation?@"Motivation":@"Hope");
     self.values[FFHope].stringValue=available?[NSString stringWithFormat:@"%.0f%%",100*m.average]:@"—";
     for (int i=0;i<2;i++) self.actions[i].enabled=available && m.average<.99999f;
+    if (split) {
+        self.values[FFWinterMotivation].stringValue=winter>=0?[NSString stringWithFormat:@"%d%%",winter]:@"—";
+        for (int i=0;i<2;i++) self.actions[2*FFWinterMotivation+i].enabled=winter>=0 && winter<100;
+    }
     for (unsigned kind=FFResearch;kind<=FFGathering;kind++) {
         FFRates rates;
         BOOL ok=FFRateFunction() && FFCollectRates(kind,&rates);
@@ -298,16 +304,18 @@ static FFTrainerButton *FFButton(NSString *title,NSRect frame,id target,SEL acti
     self.card.subviews=@[];
     unsigned count=0;
     for (unsigned i=0;i<FFResourceCount;i++) if (s->resource[i]) count++;
-    CGFloat height=101+(count+3)*32;
+    unsigned controls=3+(FFWinterValue(s)>=0);
+    CGFloat height=101+(count+controls)*32;
     [self.card setFrameSize:NSMakeSize(424,height)]; self.card.bounds=NSMakeRect(0,0,424,height);
-    NSTextField *title=FFLabel(FFText(@"CITY"),NSMakeRect(135,height-38,154,24),17,FFSilver(1));
+    NSTextField *title=FFLabel(@"Frost Trainer",NSMakeRect(135,height-38,154,24),17,FFSilver(1));
     NSMutableParagraphStyle *center=[[NSMutableParagraphStyle alloc] init];
     center.alignment=NSTextAlignmentCenter;
     title.attributedStringValue=[[NSAttributedString alloc] initWithString:title.stringValue attributes:@{
         NSFontAttributeName:[NSFont fontWithName:@"Rockwell" size:17] ?: [NSFont fontWithName:@"Georgia" size:17] ?: title.font,
         NSParagraphStyleAttributeName:center, NSKernAttributeName:@1.35, NSForegroundColorAttributeName:FFSilver(1)}];
     [self.card addSubview:title];
-    NSTextField *scenario=FFLabel(FFScenarioTitle(s->scenarioName),NSMakeRect(60,height-52,304,18),12,FFIce(1));
+    self.scenarioTitle=FFScenarioTitle(s);
+    NSTextField *scenario=FFLabel(self.scenarioTitle,NSMakeRect(20,height-52,384,18),12,FFIce(1));
     scenario.alignment=NSTextAlignmentCenter;
     [self.card addSubview:scenario];
     FFTrainerButton *close=FFButton(@"×",NSMakeRect(381,height-36,30,28),self,@selector(closePressed:));
@@ -316,11 +324,11 @@ static FFTrainerButton *FFButton(NSString *title,NSRect frame,id target,SEL acti
     NSMutableArray *amounts=[NSMutableArray array],*steps=[NSMutableArray array];
     NSMutableArray *names=[NSMutableArray array],*values=[NSMutableArray array],*actions=[NSMutableArray array];
     CGFloat y=height-88;
-    for (unsigned i=0;i<FFResourceCount+3;i++) {
+    for (unsigned i=0;i<FFResourceCount+controls;i++) {
         BOOL resource=i<FFResourceCount;
         if (resource && !s->resource[i]) continue;
         unsigned index=resource?i:i-FFResourceCount;
-        NSString *name=resource?FFResourceLabel(i):FFText((@[@"Hope",@"Research",@"Gathering"])[index]);
+        NSString *name=resource?FFResourceLabel(i):FFText((@[@"Hope",@"Research",@"Gathering",@"Motivation"])[index]);
         NSTextField *label=FFLabel(name,NSMakeRect(39,y+4,162,18),12,resource?FFSilver(1):FFIce(1));
         [self.card addSubview:label];
         NSTextField *amount=FFLabel(@"",NSMakeRect(197,y+4,61,18),12,FFSilver(1));
@@ -329,11 +337,12 @@ static FFTrainerButton *FFButton(NSString *title,NSRect frame,id target,SEL acti
         [self.card addSubview:amount];
         if (resource) [amounts addObject:amount];
         else { [names addObject:label]; [values addObject:amount]; }
+        BOOL morale=!resource && (index==FFHope || index==FFWinterMotivation);
         NSArray *deltas=resource?(FFSmallSteps(i)?@[@1,@5]:@[@-50,@50,@100]):
-            (index==FFHope?@[@5,@10]:@[@1,@2]);
+            (morale?@[@5,@10]:@[@1,@2]);
         for (unsigned j=0;j<deltas.count;j++) {
             int delta=[deltas[j] intValue];
-            NSString *text=[NSString stringWithFormat:@"%@%d",!resource && index!=FFHope?@"×":delta>0?@"+":@"−",abs(delta)];
+            NSString *text=[NSString stringWithFormat:@"%@%d",!resource && !morale?@"×":delta>0?@"+":@"−",abs(delta)];
             FFTrainerButton *button=FFButton(text,NSMakeRect(260+(3-deltas.count+j)*51,y,50,28),self,
                 resource?@selector(step:):@selector(cityAction:));
             button.tag=index; button.delta=delta;
@@ -373,8 +382,8 @@ static FFTrainerButton *FFButton(NSString *title,NSRect frame,id target,SEL acti
 - (void)closePressed:(id)sender { (void)sender; [self dismiss]; }
 - (void)dismiss
 {
-    if (self.native) [self hideNative];
     if (!self.expanded) return;
+    if (self.native) [self hideNativeIncludingHammer:NO];
     self.expanded=NO; self.generation++;
     self.card.hidden=YES;
     self.opened=(FFTrainerSnapshot){0};
@@ -411,7 +420,8 @@ static FFTrainerButton *FFButton(NSString *title,NSRect frame,id target,SEL acti
         self.ticks=0;
         FFTrainerSnapshot now;
         if (FFTrainerContext(&now,NO) || ![self sameCity:&now]) { [self dismiss]; return; }
-        if (memcmp(_opened.resource,now.resource,sizeof(now.resource))) {
+        if (memcmp(_opened.resource,now.resource,sizeof(now.resource)) ||
+            (self.names.count>FFWinterMotivation)!=(FFWinterValue(&now)>=0)) {
             self.generation++; self.lastRows=nil;
             [self buildCard:&now];
         } else [self showAmounts:&now];
@@ -431,9 +441,12 @@ static FFTrainerButton *FFButton(NSString *title,NSRect frame,id target,SEL acti
         BOOL ok=NO;
         if (!self.hidden && self.expanded && self.generation==generation && self.window.isKeyWindow &&
             host->inCity() && !FFTrainerContext(&before,YES) && [self sameCity:&before]) {
-            if (kind==FFHope) {
+            int winter=FFWinterValue(&before);
+            if (kind==FFHope && winter!=-2 && (self.names.count>FFWinterMotivation)==(winter>=0)) {
                 FFMorale result;
                 ok=FFIncreaseMorale(&before,delta,&result);
+            } else if (kind==FFWinterMotivation && self.names.count>FFWinterMotivation) {
+                ok=FFWIncrease(&before,delta);
             } else if ((kind==FFResearch || kind==FFGathering) && (delta==1 || delta==2)) {
                 if (kind==FFGathering) self.gatherCity=(FFTrainerSnapshot){0};
                 ok=FFSetRates(kind,delta==2);
@@ -500,7 +513,8 @@ static FFTrainerButton *FFButton(NSString *title,NSRect frame,id target,SEL acti
             if (self.expanded && self.generation==generation) {
                 if (!reason) [self showAmounts:&after];
                 self.message.stringValue=reason ? FFText(@"Change unconfirmed. Check your stock.") :
-                    [NSString stringWithFormat:@"%@   %d → %d",FFResourceLabel(i),before.amount[i],after.amount[i]];
+                    [NSString stringWithFormat:@"%@  ·  %d %@ %d = %d",FFResourceLabel(i),before.amount[i],
+                        delta<0?@"-":@"+",abs(delta),after.amount[i]];
             }
             fprintf(stderr,"[FrostTrainer] ACTION resource=%s delta=%d called=%d result=%s receipt=%s\n",
                 FFResourceNames[i],delta,called!=NO,reason?:"APPLIED",publication?:"FAILED");

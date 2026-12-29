@@ -167,17 +167,34 @@ def register_types(payload,rows):
     return fb.register_types(payload,rows)
 
 
+def native_target(folder,spec):
+    # La cabecera sigue siendo compatible con el lector Mac de 0.6.
+    if 'windows' not in spec:
+        return spec
+    target=spec['windows']
+    require(isinstance(target,dict) and set(target)=={'game_uuid','sha256'}
+            and target['game_uuid']==win.EXE and isinstance(target['sha256'],str)
+            and mods.HASH.fullmatch(target['sha256']),'Destino Windows inválido.')
+    mods.validate(spec,'381A9DB7-5849-39B1-85BC-208861544E41')
+    require('panel' not in spec and 'tool_sha256' not in spec,'Panel de plataforma incompatible.')
+    mac,info=read_verified(safe_path(folder,'mod.dylib'),max_bytes=mods.MAX_BINARY)
+    require(mac[:4]==bytes.fromhex('cffaedfe') and info['sha256']==spec.get('sha256'),
+            'Paquete universal incompleto o modificado.')
+    return dict(spec,**target)
+
+
 def discover(home):
     root=direct(home/'Mods',True)
     config=mods.enabled(root)
-    menus,plugins,bundles,native=[],[],[],[]
+    menus,plugins,bundles,native=[],SessionPlugins(),[],[]
+    plugins.panels={}
     seen=set()
     packed_bytes=0
     def activate(spec,folder,path,digest):
         mods.validate(dict(spec,type='native'),win.EXE)
         require(spec['id']==folder.name and len(plugins)<16,'Identidad o límite de DLL.')
         binary,record=read_verified(safe_path(folder,path),max_bytes=4*1024**2)
-        require(record['sha256']==digest and binary[:2]==b'MZ','DLL modificada.')
+        require(record['sha256']==digest and len(binary)>=64 and binary[:2]==b'MZ','DLL modificada.')
         at=struct.unpack_from('<I',binary,60)[0]
         require(binary[at:at+6]==b'PE\0\0d\x86' and struct.unpack_from('<H',binary,at+24)[0]==523
                 and struct.unpack_from('<H',binary,at+22)[0]&8192,'Se requiere DLL x64.')
@@ -188,13 +205,21 @@ def discover(home):
             hud=spec['cityHUD']
             frost_ui.validate_hud(hud)
             menus.append(dict(prefix=hud['prefix'],cityHUD=hud))
+        if 'panel' in spec:
+            from panel_host import verify_panel
+            plugins.panels[len(plugins)]=verify_panel(folder,spec['panel'])
         plugins.append((folder.name,binary))
     for folder in sorted(root.iterdir()):
+        checked=None
         if folder.name.startswith('.') or folder.name.lower().endswith('.disabled'):continue
         if folder.is_dir():
             direct(folder,True)
+            safe_path(root,folder.name)
             name=folder.name
-            require(re.fullmatch('[A-Za-z][A-Za-z0-9_-]{0,63}',name),'Carpeta inválida.')
+            if not mods.ID.fullmatch(name):
+                checked=mods.manifest(folder)
+                folder=mods.NamedBundle(folder,checked[0])
+                name=folder.name
         elif folder.suffix.lower()=='.zip':
             folder=mods.read_archive(read_verified(folder,max_bytes=64*1024**2)[0])
             packed_bytes+=mods.archive_size(folder)
@@ -212,14 +237,22 @@ def discover(home):
         if isinstance(folder,(mods.CityArchive,api.PackedFolder)):
             spec,digest=folder.spec,folder.digest
         else:
-            spec,digest=mods.manifest(folder)
+            spec,digest=checked or mods.manifest(folder)
         require(not entry or digest==entry['sha256'],'Manifiesto cambiado · '+name)
         if spec.get('type','native')=='native':
-            require(entry,'Autoriza la DLL con la huella de mod.json en Enabled.json.')
-            activate(spec,folder,'mod.dll',spec['sha256'])
+            spec=native_target(folder,spec)
+            require(spec.get('game_uuid')==win.EXE,'Mod nativo de otra plataforma o versión · '+name)
+            require('tool_sha256' not in spec,'Panel antiguo con Python externo. Actualiza o desactiva '+name)
+            # La carpeta activa el mod. Las preferencias explícitas se aplican arriba.
+            activate(spec,folder,'mod.dll',spec.get('sha256'))
             native.append(spec)
         else:
-            if mods.NATIVE in spec.get('content',{}):require(entry,'DLL sin autorización.')
+            content=spec.get('content',{})
+            require(isinstance(content,dict),'Contenido inválido · '+name)
+            require(not any(mods.CAMPAIGN.fullmatch(k) or mods.CAMPAIGN_ASSET.fullmatch(k) for k in content),
+                    'FrostCampaign is only supported on macOS · '+name)
+            require(not any(k.lower().endswith(('.dylib','.m')) for k in content),
+                    'El módulo nativo de macOS requiere una DLL x64 · '+name)
             bundles.append((folder,spec))
     packages=list(mods.resolve(bundles,native))
     for folder,spec,content in packages:
@@ -261,10 +294,6 @@ def prepare(root,home):
     base,_=current
     updates=frostupdates.load(home,'1.6.2')
     packages,menus,plugins=discover(home)
-    # FrostCampaign y sus árboles usan Frost162 y el selector nativo exclusivo de macOS.
-    for _,spec,content in packages:
-        require(not any(key.startswith('Campaigns/') for key in content),
-                'FrostCampaign is only supported on macOS · '+spec['id'])
     payload,report=gp.compile_content(home,packages)
     if menus:
         merge(payload,'templates',menu_templates.compile_menu(root,menus,digests=MENU))
@@ -287,6 +316,7 @@ def prepare(root,home):
     report['native']=[name for name,_ in plugins]
     report['menus']=[m['prefix'] for m in menus]
     binaries=SessionPlugins(raw for _,raw in plugins)
+    binaries.panels=plugins.panels
     if 'behaviors' in report:
         data=mods.behavior_plan(packages)
         require(data and sha(data)==report['behaviors'] and len(binaries)<16,'BEHAVIOR_CHANGED')

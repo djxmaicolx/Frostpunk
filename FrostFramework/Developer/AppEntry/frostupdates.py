@@ -10,13 +10,46 @@ HASH = re.compile('[a-f0-9]{64}')
 FAMILIES = {'common', 'templates', 'scenes', 'localizations'}
 
 
+TEAM_KEY_SHA = '531a5c4834745f3b389909556b36eb5ecaea0758e8b3b0e5bb8ea267defc590f'
+FROST162_FOLDER = 'v1.6.2'
 
 
-RELEASE_FOLDERS = {('frost162', '1.0.0'): 'v1.6.2'}
+class UpdateSpec(dict):
+    origin = 'unsigned'
+
+
+def update_origin(folder,raw):
+    """La firma opcional identifica al autor. No concede permisos adicionales."""
+    import subprocess
+    import tempfile
+    from pathlib import Path
+    sidecar = api.safe_path(folder,'update.sig')
+    require(not sidecar.is_symlink(),'UPDATE_SIGNATURE_PATH')
+    if not sidecar.exists():
+        return 'unsigned'
+    sig = api.parse_json(api.read_verified(sidecar,max_bytes=8192)[0])
+    require(isinstance(sig,dict) and set(sig)=={'publicKey','signature'}
+            and isinstance(sig['publicKey'],str) and sig['publicKey'].isascii()
+            and sig['publicKey'].startswith('-----BEGIN PUBLIC KEY-----')
+            and isinstance(sig['signature'],str) and re.fullmatch('[0-9a-f]{2,2048}',sig['signature']),
+            'UPDATE_SIGNATURE_FORMAT')
+    public = sig['publicKey'].encode('ascii')
+    with tempfile.TemporaryDirectory() as work:
+        key,signature = Path(work)/'public.pem',Path(work)/'signature'
+        key.write_bytes(public)
+        signature.write_bytes(bytes.fromhex(sig['signature']))
+        try:
+            result = subprocess.run(['/usr/bin/openssl','dgst','-sha256','-verify',str(key),
+                                     '-signature',str(signature)],input=b'FrostUpdate/2\n'+raw,
+                                    capture_output=True,timeout=5)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError('UPDATE_SIGNATURE_TIMEOUT') from exc
+        require(result.returncode==0,'UPDATE_SIGNATURE_INVALID')
+    return 'team' if api.sha(public)==TEAM_KEY_SHA else 'third-party'
 
 
 def update_folder(spec):
-    return RELEASE_FOLDERS.get((spec['id'],spec['version']),spec['id'])
+    return FROST162_FOLDER if spec['id']=='frost162' else spec['id']
 
 
 def manifests(framework,game_version='1.6.1'):
@@ -28,7 +61,7 @@ def manifests(framework,game_version='1.6.1'):
         name = path.name
         if name.startswith('.') or name.lower().endswith('.disabled'):
             continue
-        require((ID.fullmatch(name) or name in RELEASE_FOLDERS.values())
+        require((ID.fullmatch(name) or name==FROST162_FOLDER)
                 and not path.is_symlink() and path.is_dir(), 'UPDATE_FOLDER '+name)
         source = api.safe_path(root, name+'/update.json')
         raw, meta = api.read_verified(source, max_bytes=1024*1024)
@@ -42,6 +75,8 @@ def manifests(framework,game_version='1.6.1'):
                 'UPDATE_MANIFEST '+name)
         require(name==update_folder(spec),'UPDATE_FOLDER_MISMATCH '+name)
         require(all(other['id']!=spec['id'] for other,_ in found),'UPDATE_DUPLICATE_ID '+spec['id'])
+        spec=UpdateSpec(spec)
+        spec.origin=update_origin(path,raw)
         found.append((spec,meta['sha256']))
     return sorted(found,key=lambda row:(row[0]['order'],row[0]['id']))
 
@@ -104,9 +139,9 @@ def local_asset(framework,folder,item,ident):
     return data
 
 
-def winterhome(framework,item):
-
-    source='bbd75b832efaeb1ebaaf625e92ed4909d26807ae8de654c4b6044f4f3e47f82e'
+def video_resource(framework,item):
+    """Aplicar las ediciones declaradas al flujo original sin reordenar audio ni imagen."""
+    require(item['result']==gp.INTRO_SHA and item['key']==f'{gp.INTRO_ID:08x}', 'UPDATE_VIDEO_PROFILE')
     repo=api.safe_path(framework,'Repository')
     root=framework.parent/'Frostpunk.app/Contents/Resources'
     idx,dat=root/'videos.idx',root/'videos.dat'
@@ -114,39 +149,25 @@ def winterhome(framework,item):
             'UPDATE_VIDEO_PATH')
     data,meta=api.read_verified(idx)
     require(meta['sha256']==item['index']=='68d55eb2408d6e38dd371a97d272b24dd983c5d86771fde770dae035271f1dc9'
-            and item['base']==item['stream']==source and item['result'] in (gp.INTRO_SHA,gp.INTRO_BUFFERED_SHA),'UPDATE_VIDEO_PROFILE')
+            and item['base']==item['stream']=='bbd75b832efaeb1ebaaf625e92ed4909d26807ae8de654c4b6044f4f3e47f82e',
+            'UPDATE_VIDEO_PROFILE')
     (_,size,n,pos,flag), = [row for row in gp.ENTRY.iter_unpack(data[11:]) if row[0]==gp.INTRO_ID]
     require(size==n==gp.INTRO_BYTES and flag==0,'UPDATE_VIDEO_FORMAT')
-    edits=item['edits']
-    require(isinstance(edits,list) and len(edits)==1 and isinstance(edits[0],list) and len(edits[0])==3
-            and edits[0][:2]==[41848832,94208] and isinstance(edits[0][2],str)
-            and len(edits[0][2])==188416,'UPDATE_VIDEO_RANGE')
     raw=bytearray(size)
     with dat.open('rb') as f:
         f.seek(pos)
-        require(f.readinto(raw)==size and api.sha(raw)==source,'UPDATE_VIDEO_BASE')
-    part=bytes.fromhex(edits[0][2])
-    require(len(part)==94208,'UPDATE_VIDEO_LENGTH')
-    raw[41848832:41943040]=part
-    if item['result']==gp.INTRO_BUFFERED_SHA:
-        require(api.sha(raw)==gp.INTRO_SHA,'UPDATE_VIDEO_REPAIR')
-
-
-        moves = ((877404,892081,11185), (4792393,4808933,11185),
-                 (7235601,7254076,11185), (9697439,9714553,2964432),
-                 (12173041,12190097,6714582), (14769500,14786667,10131876),
-                 (17382234,17399645,13643207))
-        events = [(start,end,0,0) for start,end,_ in moves]
-        events.extend((dest,dest,start,end) for start,end,dest in moves)
-        view = memoryview(raw)
-        parts = []
-        last = 0
-        for pos,stop,start,end in sorted(events):
-            parts.extend((view[last:pos],view[start:end]))
-            last = stop
-        prefix = b''.join(parts)
-        require(len(prefix)==last,'UPDATE_VIDEO_PAGES')
-        raw[:last] = prefix
+        require(f.readinto(raw)==size and api.sha(raw)==item['base'],'UPDATE_VIDEO_BASE')
+    require(isinstance(item['edits'],list) and item['edits'],'UPDATE_VIDEO_EDITS')
+    end=0
+    for edit in item['edits']:
+        require(isinstance(edit,list) and len(edit)==3,'UPDATE_VIDEO_EDIT')
+        start,count,value=edit
+        require(type(start) is int and type(count) is int and count>0 and end<=start<=size-count
+                and isinstance(value,str) and len(value)==2*count and re.fullmatch('[0-9a-f]+',value),
+                'UPDATE_VIDEO_RANGE')
+        end=start+count
+        raw[start:end]=bytes.fromhex(value)
+    require(api.sha(raw)==item['result'],'UPDATE_VIDEO_RESULT')
     return raw
 
 
@@ -182,8 +203,9 @@ def load(framework,game_version='1.6.1'):
             edits = item['edits']
             if family=='videos':
                 require(not api.platform_io and ident==gp.INTRO_ID and ident not in target,'UPDATE_VIDEO_CONFLICT')
-                output = target[ident] = winterhome(framework,item)
+                target[ident] = video_resource(framework,item)
                 records[(family,ident)] = dict(owner=owner,family=family,key=key,base=item['base'],result=item['result'],edits=None)
+                continue
             elif extended and edits is None:
                 require(ident not in target, 'UPDATE_MEMBER_CONFLICT '+key)
                 output = target[ident] = local_asset(framework,update_folder(spec),item,ident)
@@ -212,9 +234,6 @@ def load(framework,game_version='1.6.1'):
                     records[(family,ident)] = dict(owner=owner,family=family,key=key,base=item['base'],result=item['result'],edits=parsed_edits,base_bytes=source)
             require(api.sha(output)==item['result'], 'UPDATE_RESULT '+owner+' '+key)
 
-            if family=='videos':
-                continue
-
 
             if family=='textures-s3' and item['result']=={
                 '7f3e9b03':'9c85b54a49ee592454f8e7b6e5746e9986170630f1829f2078751ebc2afe8feb',
@@ -226,7 +245,13 @@ def load(framework,game_version='1.6.1'):
             if family=='localizations':
                 language_size += len(output)
             require(size<=192*1024**2+min(language_size,48*1024**2), 'UPDATE_TOTAL_SIZE')
-        report.append(dict(id=owner,version=spec['version'],sha256=digest,resources=len(spec['resources'])))
+        row=dict(id=owner,version=spec['version'],sha256=digest,resources=len(spec['resources']),
+                 origin=getattr(spec,'origin','unsigned'))
+
+        if owner=='frost162' and not api.platform_io and extended:
+            from session_composer import frost162_profile
+            row['profile']=frost162_profile(spec['resources'])
+        report.append(row)
     return UpdateLayer(protected,texts,report,records)
 
 
@@ -292,8 +317,8 @@ def compose(layer, compiled, *, composer=None):
         info['buildingApplied']=True
         return payload,info
     if building or info.get("types"):
-        require(not info.get('buildingApplied') and not api.platform_io and len(report)==1 and
-                report[0]['id']=='frost162' and report[0]['version']=='1.0.0','BUILDING_REQUIRES_FROST162')
+        require(not info.get('buildingApplied') and not api.platform_io and
+                session_composer.is_frost162_report(report),'BUILDING_REQUIRES_FROST162')
     if not report:
         return compiled
     bus = composer if composer is not None else getattr(info, 'composer', None)

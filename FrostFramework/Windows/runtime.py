@@ -163,7 +163,17 @@ def verify_process(pid):
 _session=None
 
 
+_panels={}
+
+
+def open_panel(slot):
+    from panel_host import serve
+    require(_session and slot in _panels,'Panel no autorizado.')
+    serve(_panels[slot],log)
+
+
 def on_exit():
+    _panels.clear()
     global _session
     token=_session
     if not token:return
@@ -188,8 +198,8 @@ def auto(pid):
         if (HOME/'Retirar.txt').is_file():
             log('REMOVE OK · sin sesión activa. Cierra el juego antes de desinstalar.')
             return 0
-        clean_slots(GAME)
         (HOME/'Mods').mkdir(exist_ok=True)
+        clean_slots(GAME)
         files,info,plugins=prepare(GAME,HOME)
         require(len(plugins)<=16,'Demasiados complementos nativos.')
         closed(pid)
@@ -197,6 +207,8 @@ def auto(pid):
         try:
             label='Sin mods' if not any(info.get(k) for k in ('packages','native','mods','maps','trees','configs')) else 'Mods'
             log(f'AUTO OK · Steam 1.6.2 · {label} · {len(files)//2} pares DAT/IDX · {token} · '+json.dumps(info))
+            _panels.clear()
+            _panels.update(getattr(plugins,"panels",{}))
             _session=token
         except BaseException:
             recover(GAME,HOME,token)

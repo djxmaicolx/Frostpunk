@@ -9,7 +9,7 @@ typedef void (*FFChangeHopeFn)(void *,FFHopeChange,const void *);
 typedef void (*FFSetRateFn)(void *,int64_t,float,bool);
 typedef struct { uintptr_t data; int32_t count, capacity; } FFArray;
 typedef struct { uintptr_t system; float average; bool motivation; } FFMorale;
-enum { FFHope, FFResearch, FFGathering };
+enum { FFHope, FFResearch, FFGathering, FFWinterMotivation };
 enum { FFMaxRates=1024 };
 typedef struct {
     uintptr_t system, clock, values[FFMaxRates];
@@ -100,7 +100,6 @@ static bool FFIncreaseMorale(const FFTrainerSnapshot *city,int points,FFMorale *
 
 /* GameValueMultiplier suma (factor - 1). Dos fracciones binarias exactas
  * permiten reconocer nuestro ×2 tras una recarga, sin retirar un 2 ajeno. */
-static const float FFBonus[2]={1.3125f,1.6875f};
 static int FFRateState(uintptr_t value,int64_t now)
 {
     struct { float factor; uint32_t padding; FFArray mods; uint64_t allocator; int64_t last; } current;

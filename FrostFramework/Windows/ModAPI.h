@@ -10,6 +10,8 @@ typedef struct {
     void (*log)(const char *utf8);
 } FFWindowsHostV1;
 typedef BOOL (*FFWindowsCreateV1)(const FFWindowsHostV1 *host);
+/* Exportación opcional del ASI. Bloquea el hilo de llamada hasta cerrar el panel. */
+typedef BOOL (*FFWindowsOpenPanelV1)(DWORD slot);
 #ifdef FROST_MOD_EXPORTS
 __declspec(dllexport) BOOL FrostCreateModV1(const FFWindowsHostV1 *host);
 #endif

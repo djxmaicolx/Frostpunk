@@ -129,4 +129,5 @@ def prepare(root,folder):
 def clean_slots(root):
     for p in root.iterdir():
         if re.fullmatch(r'(.+)_\d{3}\..+',p.name.lower()) and p.name.lower().rsplit('_',1)[0] in INDEX:
-            raise RuntimeError('Suplemento ajeno · '+p.name)
+            raise RuntimeError('Suplemento sin registro de sesión · '+p.name+
+                               ' · Carga bloqueada. Conserva los DAT/IDX y consulta LEEME.txt.')

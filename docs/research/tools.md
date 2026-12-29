@@ -4,9 +4,9 @@
 
 ## Framework and platform scope
 
-On macOS, FrostFramework 0.6 targets Steam 1.6.1. The compatibility field stays at `build=14`. The [SHA-256 checksums](../../downloads/SHA256SUMS) identify the exact public package. The source-only ZIP contains 206 files. Isolated checks covered local compilation, helper signatures, the behavior VM, installation and recovery. The refreshed ZIP still needs a full play test. The [day-one reload](play-tests.md#building-materials-after-a-reload) ran with Frost162 1.0.0. The larger [composition tests](engine.md#combining-mods-on-macos) ran offline.
+On macOS, FrostFramework 0.6 targets Steam 1.6.1. The compatibility field stays at `build=14`. The [SHA-256 checksums](../../downloads/SHA256SUMS) identify the exact public package. The source-only ZIP contains 206 files. Isolated checks covered local compilation, helper signatures, the behavior VM, installation and recovery. With Frost162 1.0.1, the Winterhome introduction played through to the city. Both processes exited normally and the integrity checks passed. The log recorded two video resync events with no visible playback issue. The [day-one reload](play-tests.md#building-materials-after-a-reload) ran with Frost162 1.0.0. The larger [composition tests](engine.md#combining-mods-on-macos) ran offline.
 
-Windows x64 targets Steam 1.6.2 build 20303936. With the embedded Python runtime, a ROG Ally on NTFS recorded three successful starts without mods and two clean exits. Two earlier startup failures (`0xC0000020`) remain unexplained. A modded city still needs testing on this package.
+Windows x64 targets Steam 1.6.2 build 20303936. A ROG Ally on NTFS automatically loaded FrostTrainer 1.4.0 in a city. When a library remained in use at exit, the next launch removed the previous session before starting a new one.
 
 Both b12 readers accepted the same compatible single-mod data ZIP directly in `Mods`. The comparison ran nine unchanged export packages through both readers and checked composition against the target installation. The tested packages included scenes, building types and behavior data. Each native library uses the ABI of its host.
 
@@ -16,7 +16,7 @@ The earlier b12 installation checks verified 129 files on the Mac and 94 on the 
 
 ## FrostTrainer
 
-The macOS build exposes resource adjustments and city controls in the HUD. A recorded command is evidence that the action was accepted. Comparing inventory in the same window and during pause helps attribute the actual resource change. Research or gathering multipliers need separate measurements for workforce and elapsed time. The Windows utility exports a supported configuration change for the next launch. [FrostTrainer](../../FrostFramework/Mods/FrostTrainer/)
+The macOS build exposes resource adjustments and city controls in the HUD. A recorded command is evidence that the action was accepted. Comparing inventory in the same window and during pause helps attribute the actual resource change. Research or gathering multipliers need separate measurements for workforce and elapsed time. The Windows native panel opened in a city and logged nine successful resource and morale actions. Camera behavior and rate multipliers still need separate checks. [FrostTrainer](../../FrostFramework/Mods/FrostTrainer/)
 
 ## FrostMultiplayer and transport
 

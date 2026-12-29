@@ -44,8 +44,8 @@ static BOOL load_mods(const wchar_t *home, DWORD count) {
 static LONG started;
 static PyObject *runtime;
 
-// Use the public CPython 3.13.12 x64 ABI and header declarations.
-// Resolve Python symbols after the ASI has loaded.
+// ABI x64 normal de CPython 3.13.12. Las firmas vienen de sus cabeceras.
+// Ningún símbolo de Python se resuelve al cargar el ASI.
 #define PY_API(X) \
     X(PyPreConfig_InitIsolatedConfig) X(Py_PreInitialize) X(Py_IsInitialized) \
     X(PyConfig_InitIsolatedConfig) X(PyConfig_SetString) X(PyWideStringList_Append) \
@@ -121,9 +121,9 @@ static BOOL initialize_python(void) {
     return ok;
 }
 
-// The host UCRT exit table runs before ExitProcess. A MinGW DLL would run
-// its own atexit callbacks under the loader lock.
-// Keep the ASI and interpreter loaded until process teardown.
+// La tabla global del UCRT del ejecutable se ejecuta en exit(), antes de
+// ExitProcess. El atexit local de una DLL MinGW se ejecutaría bajo loader lock.
+// Conservar el ASI y el intérprete hasta que Windows desmonte el proceso.
 static void __cdecl finish_session(void) {
     if (!runtime) return;
     PyGILState_STATE state = py.PyGILState_Ensure();
@@ -131,6 +131,18 @@ static void __cdecl finish_session(void) {
     if (result) py.Py_DecRef(result);
     else python_error("EXIT DEFERRED - se reintentara en el proximo inicio");
     py.PyGILState_Release(state);
+}
+
+// Extensión opcional. V1 conserva el tamaño y la disposición de FFWindowsHostV1.
+// La ventana llama desde su propio hilo. Solo se usa el contenido ya autorizado.
+__declspec(dllexport) BOOL FrostOpenPanelV1(DWORD slot) {
+    if (!runtime || slot >= 16) return FALSE;
+    PyGILState_STATE state = py.PyGILState_Ensure();
+    PyObject *result = py.PyObject_CallMethod(runtime, "open_panel", "k", slot);
+    if (result) py.Py_DecRef(result);
+    else python_error("PANEL ERROR");
+    py.PyGILState_Release(state);
+    return result != NULL;
 }
 
 static BOOL register_exit(void) {

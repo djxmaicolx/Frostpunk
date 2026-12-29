@@ -15,14 +15,9 @@ import contextlib
 import sys
 
 HERE = Path(__file__).absolute().parent
-RETURN_MANIFESTS = {
-    '1.0.0': 'd94980a97191c3abc355a12d1c3d8853cc980fb347cf8a0ba2cae4873f92e9ab',
-    '0.3.2': '2ff0e4595b72b3ea928856a1c747acffc48e58346847aa1686930afd50708023',
-    '0.3.1': '93633bfb612ed5a9ee6e6ec9e8e82adf22343d37d1879fde1315589ffe3a88e7',
-    '0.3.0': 'd0d38ec26ac8bab01dbc7fdd3ce56f1790b399166c87572752fa675b5d5580f2',
-    '0.2.0': '61466ec4656eea38b70b565594d76d69be4d7c2b4213031291a720c9b94b7c05',
-    '0.2.1': 'bfd1aa9e0b5a2a38172a72be1bf958b8c0b2b4e571290da9af8c153a2eef61a6',
-}
+def editor_update(layer):
+    from session_composer import is_frost162_report
+    return layer[2][0]['sha256'] if is_frost162_report(layer[2]) else None
 
 
 def build_native(host, reader, output, environment, sdl):
@@ -169,7 +164,7 @@ def compile_resources(framework, output, plan, packages, menus, layer):
 
     import editor_resources, menu_resources, session_composer
     compiled, editor = editor_resources.prepare(
-        framework, output, plan, menus, layer, compiled, RETURN_MANIFESTS['1.0.0'])
+        framework, output, plan, menus, layer, compiled, editor_update(layer))
     try:
         payload, info = compiled
 
@@ -346,9 +341,8 @@ def run_start(host, session, reader, codec, terminal, baseline, install, game, o
         if scenario_groups_bytes is not None:
             env['FF_SCENARIO_GROUPS']=integration.sha(scenario_groups_bytes)
         env.pop('FF_162_RETURN',None)
-        if any(u['id']=='frost162' and u['version'] in RETURN_MANIFESTS and
-               u['sha256']==RETURN_MANIFESTS[u['version']]
-               for u in state['updates']):
+        from session_composer import is_frost162_report
+        if any(is_frost162_report([row]) for row in state['updates']):
             env['FF_162_RETURN']=output.name
         log = (output / 'Game-output.log').open('xb')
         (output / 'Game-output.log').chmod(0o600)

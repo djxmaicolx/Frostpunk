@@ -2,7 +2,7 @@
 
 [Download for macOS](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-macOS.zip) · [Download for Windows x64](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-Windows.zip) · [Installation and recovery](../docs/install.md) · [SHA-256 checksums](../downloads/SHA256SUMS)
 
-FrostFramework loads mods at startup. The macOS package targets Steam Frostpunk 1.6.1. Its release stays at **0.6** and its compatibility field stays at **build 14**. Use the ZIP checksum to identify the exact revision. Windows x64 remains at **0.6 b12** for Steam 1.6.2, build 20303936.
+FrostFramework loads mods at startup. The macOS package targets Steam Frostpunk 1.6.1. Its release stays at **0.6** and its compatibility field stays at **build 14**. Use the ZIP checksum to identify the exact revision. Windows x64 targets Steam 1.6.2, build 20303936. Both hosts load compatible mods automatically unless disabled.
 
 ## Update an existing Mac installation
 
@@ -15,7 +15,7 @@ The [installation guide](../docs/install.md#update-an-existing-mac-installation)
 | Task | Implementation | What to check |
 | --- | --- | --- |
 | Modify configuration data | [FrostConfig/1](Developer/AppEntry/frostconfig.py) | The selected game profile and resource hashes must match. Edits to distinct fields can coexist where a supported reader can merge them. |
-| Add a campaign | [FrostCampaign/1](Developer/AppEntry/frostcampaign.py) and the [scenario selector](Developer/AppEntry/Native/ScenarioGroupSelector.h) | Enable the [unofficial Frost162 update](Updates/Frost162/) 1.0.0. The selector loads early so scenario groups can appear when the menu opens. |
+| Add a campaign | [FrostCampaign/1](Developer/AppEntry/frostcampaign.py) and the [scenario selector](Developer/AppEntry/Native/ScenarioGroupSelector.h) | Use a compatible Frost162 data package for the selected campaign. The selector loads early so scenario groups can appear when the menu opens. |
 | Change a menu or HUD | [FrostMenu](Developer/AppEntry/frostmenu.py) and [FrostUI](Developer/AppEntry/frost_ui.py) | FrostMenu/2 tracks individual button changes. Test the final layout with all intended mods active. |
 | Change buildings or maps | [Buildings](Developer/AppEntry/frostbuilding.py), [maps](Developer/AppEntry/frostmaps.py) and [terrain](Developer/AppEntry/frostterrain.py) | Check resource limits and start with a disposable city. Saved changes can persist after removal. |
 
@@ -28,15 +28,16 @@ On macOS with Frost162, a play test confirmed scenario group switching, a day-on
 - [Bootstrap](Bootstrap/), [loader](loader.lua) and the [Lua core](Core/) provide the runtime interfaces. The [SDK](../sdk/) and [examples](../examples/) show how to author a gameplay preset.
 - [Mods](Mods/) contains the Mac utilities and experimental multiplayer code. Install the individual packages from the [download table](../README.md#source-and-downloads).
 - The Mac download supplies generated compatibility profiles, manifests and native sources. Installation builds the helpers and static Lua library locally. Recreating the complete distribution also requires the original game and additional local inputs.
-- The [Windows builder](Windows/build.py) uses the current Mac ZIP and the [Lua behavior source](../sdk/Behaviors/). Its adapter preserves the Windows host's original shared modules. The 0.1.0 [utilities](Windows/Utilities/) require the old interpreter layout.
+- The [Windows builder](Windows/build.py) uses the [Mac ZIP from the previous release](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/0762fc3328242c9577a3b45aec22f54b97c7bb1e/downloads/FrostFramework-0.6-macOS.zip) and the [Lua behavior source](../sdk/Behaviors/). The Windows manifest records that input as `core_source`. Players only need the download for their own system.
 
 ### Rebuild the Windows ZIP
 
-Use Python 3.12 and Zig 0.14.1 on macOS. Place the official CPython 3.13.12 x64 embeddable ZIP, CPython 3.13.12 source tarball and Ultimate ASI Loader v10.1.4 x64 NoPDB ZIP in a separate input directory. The builder checks their digests. From the repository root, set `INPUT` to that directory and run the following commands with a fresh output directory.
+Use a full Git checkout, Python 3.12 and Zig 0.14.1 on macOS. Place the official CPython 3.13.12 x64 embeddable ZIP, CPython 3.13.12 source tarball and Ultimate ASI Loader v10.1.4 x64 NoPDB ZIP in a separate input directory. The builder checks their digests. From the repository root, set `INPUT` to that directory and run the following commands with a fresh output directory.
 
 ```sh
 mkdir build-windows
-python3.12 -IB FrostFramework/Windows/build.py downloads/FrostFramework-0.6-macOS.zip \
+git show 0762fc3328242c9577a3b45aec22f54b97c7bb1e:downloads/FrostFramework-0.6-macOS.zip > build-windows/core.zip
+python3.12 -IB FrostFramework/Windows/build.py build-windows/core.zip \
   "$INPUT/python-3.13.12-embed-amd64.zip" "$INPUT/Ultimate-ASI-Loader-NoPDB_x64.zip" \
   "$INPUT/Python-3.13.12.tar.xz" build-windows
 cmp build-windows/FrostFramework-0.6-Windows.zip downloads/FrostFramework-0.6-Windows.zip

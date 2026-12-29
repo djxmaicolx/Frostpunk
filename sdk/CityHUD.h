@@ -74,8 +74,8 @@ static inline bool FFHUDShow(const FFModHostV1 *h,FFHUDMethods api,uintptr_t ite
     api.visible((void *)item,show,false,false);
     return h->read(item+0x270,&flags,4) && !!(flags&1)==show;
 }
-static inline bool FFHUDReadRows(const FFModHostV1 *h,FFMenuReader read,bool (*named)(uintptr_t,const char *),
-                             unsigned count,FFHUDView *view) {
+static inline bool FFHUDReadControls(const FFModHostV1 *h,FFMenuReader read,bool (*named)(uintptr_t,const char *),
+                             unsigned count,FFHUDView *view,bool textLast) {
     uintptr_t item=0,last=0,previous=0;
     if (!count || count>FFHUDMax || !view->root ||
         !h->read(view->root+0x220,&item,8) || !h->read(view->root+0x228,&last,8)) return false;
@@ -86,7 +86,9 @@ static inline bool FFHUDReadRows(const FFModHostV1 *h,FFMenuReader read,bool (*n
             links[0]!=view->root || links[1]!=previous || !named(item,key) ||
             !FFMenuType(read,NULL,item,h->slide,0x10190f728,0x10190fb40) ||
             !h->read(item+0x270,&view->flags[i],4) || !(view->flags[i]&512) ||
-            !h->read(item+0x220,&text,8) || text>UINTPTR_MAX-0x275 ||
+            // v1/v2 ponen TEXT primero. Las fichas v3 lo dibujan al final,
+            // después de los adornos, como BUTTON_SELECT_ALL del juego.
+            !h->read(item+(textLast?0x228:0x220),&text,8) || !text || text>UINTPTR_MAX-0x275 ||
             !FFMenuType(read,NULL,text,h->slide,0x1019268e0,0x101926d10) ||
             !named(text,"TEXT") || !h->read(text+0x230,&parent,8) || parent!=item) return false;
         view->button[i]=previous=item;
@@ -94,11 +96,19 @@ static inline bool FFHUDReadRows(const FFModHostV1 *h,FFMenuReader read,bool (*n
     }
     return !item && previous==last;
 }
+static inline bool FFHUDReadRows(const FFModHostV1 *h,FFMenuReader read,bool (*named)(uintptr_t,const char *),
+                             unsigned count,FFHUDView *view) {
+    return FFHUDReadControls(h,read,named,count,view,false);
+}
+static inline bool FFHUDReadCard(const FFModHostV1 *h,FFMenuReader read,bool (*named)(uintptr_t,const char *),
+                             const char *name,unsigned count,FFHUDView *view,bool textLast) {
+    uintptr_t again=0;
+    return FFHUDRoot(h,read,named,name,&view->root) && FFHUDReadControls(h,read,named,count,view,textLast) &&
+           FFHUDRoot(h,read,named,name,&again) && again==view->root;
+}
 static inline bool FFHUDRead(const FFModHostV1 *h,FFMenuReader read,bool (*named)(uintptr_t,const char *),
                              const char *name,unsigned count,FFHUDView *view) {
-    uintptr_t again=0;
-    return FFHUDRoot(h,read,named,name,&view->root) && FFHUDReadRows(h,read,named,count,view) &&
-           FFHUDRoot(h,read,named,name,&again) && again==view->root;
+    return FFHUDReadCard(h,read,named,name,count,view,false);
 }
 static inline bool FFHUDText(FFHUDMethods api,uintptr_t button,NSString *string) {
     uint16_t units[129]={0};

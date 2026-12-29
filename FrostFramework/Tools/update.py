@@ -105,6 +105,7 @@ RETIRED={'Install.command','Uninstall.command','Update.command','Developer/AppEn
 LOCAL={api.MODULE+'/'+name for name in (*api.LOCAL_NATIVE,api.NATIVE_RECORD)}
 LOCAL_FILE=api.MODULE+'/'+api.NATIVE_RECORD
 ALLOWED.update(LOCAL | {'Tools/frostarchive.py','Tools/frostconfig.py'})
+SOURCE_PACKAGE='d9108cf1bb881042a2e36643e2f2e603353b44099ba045cb95b75b70ea5fde77'
 SITE113_PACKAGE='6f367ea2d851437917e2469a38a4a9d3388d213b31e4a439e6661f730ad478e0'
 
 
@@ -188,7 +189,7 @@ def apply(source,paths,support,version):
     revision=old['release']+('-b'+str(old['build']) if old.get('build',1)>1 else '')
     trusted=BASES.get(revision)==old_record['sha256']
     if revision=='0.6-b14':
-        trusted=version=='0.6' and build==14 and old_record['sha256'] in (new.get('previous'),SITE113_PACKAGE)
+        trusted=version=='0.6' and build==14 and old_record['sha256'] in (new.get('previous'),SITE113_PACKAGE,SOURCE_PACKAGE)
     if revision=='0.6-b13':
         trusted=build>=14 and version=='0.6' and (trusted or old_record['sha256'] in LOCAL_B13)
     stable=lambda files: {n for n in files if n not in RETIRED|LOCAL and not is_source(n)}

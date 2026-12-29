@@ -18,9 +18,11 @@ Explore the same landscape before the Great Frost, during heavy snowfall and und
 
 [Explore in 3D](https://djxmaicolx.github.io/Frostpunk/atlas/) · [Open in Spanish](https://djxmaicolx.github.io/Frostpunk/atlas/?lang=es) · [Web viewer source](docs/atlas/) · [Offline atlas](Frostland/) · [How elevation shapes the landscape](Frostland/METHOD.md) · [Download the offline viewer and Python kit](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/Frostland-Atlas.zip)
 
-## What's new on macOS
+## What's new
 
-**FrostEditor 0.40.0 · build 72** brings project review, a bilingual library and a 3D city workspace into the same editing flow. [Open the editor guide](FrostEditor/README.md)
+**FrostFramework 0.6** starts with the game on macOS and Windows. [FrostTrainer 1.4.0](FrostFramework/Mods/FrostTrainer/) now uses one download for both platforms. Extract the whole `FrostTrainer` folder into `FrostFramework/Mods`, start the game and look for the hammer below Settings in a city.
+
+**FrostEditor 0.40.0** brings project review, a bilingual library and a 3D city workspace into the same editing flow. [Open the editor guide](FrostEditor/README.md)
 
 - **Build a rule.** Start with one of 55 block templates, including seven for campaigns. Simulate an event, review the effects and apply the draft to the project. The editor exposes 418 SDK fields and groups configuration changes into 149 systems. [Block examples](docs/research/city.md#block-programs-and-project-review)
 - **Plan a city.** Explore 14 maps and 61 variants. Inspect resource plots, edit streets and test placement in a simulated city. A pair of extraction plots may share a single object in the game. Move the pair together for export. [Maps and limits](docs/research/maps.md#streets-and-extraction-sites)
@@ -38,17 +40,17 @@ Choose a ZIP for your platform. Source folders are for development. Back up save
 | --- | --- | --- | --- |
 | Frostland | [Atlas and Python tools](Frostland/) | [Python kit ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/Frostland-Atlas.zip) | — |
 | FrostFramework | [Core and macOS host](FrostFramework/) · [Windows host](FrostFramework/Windows/) | [0.6 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-macOS.zip) | [0.6 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-Windows.zip) |
-| Frost162 1.0.0 · **Unofficial 1.6.2 update** | [Source and installation guide](FrostFramework/Updates/Frost162/) | [Nexus Mods · Update files](https://www.nexusmods.com/frostpunk/mods/18?tab=files) | — |
+| Frost162 · **Unofficial 1.6.2 update** | [Source and installation guide](FrostFramework/Updates/Frost162/) | [Nexus Mods · Update files](https://www.nexusmods.com/frostpunk/mods/18?tab=files) | — |
 | FrostEditor | [macOS editor](FrostEditor/) · [Windows editor](FrostEditor/Windows/) | [0.40.0 arm64 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.40.0-macOS.zip) | [0.39.0 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-Windows.zip) |
 | FrostMapEditor | [macOS mod](FrostFramework/Mods/FrostMapEditor/) · [Windows utility](FrostFramework/Windows/Utilities/Map/) | [0.4.0 installer ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.4.0-macOS-Installer.zip) | [Legacy 0.1.0 · incompatible](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.1.0-Windows.zip) |
-| FrostTrainer | [macOS mod](FrostFramework/Mods/FrostTrainer/) · [Windows utility](FrostFramework/Windows/Utilities/Trainer/) | [1.3.1 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-1.3.1-macOS.zip) | [Legacy 0.1.0 · incompatible](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-0.1.0-Windows.zip) |
+| FrostTrainer | [Shared HUD and native modules](FrostFramework/Mods/FrostTrainer/) | [1.4.0 universal ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-1.4.0.zip) | [Same 1.4.0 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-1.4.0.zip) |
 | FrostMultiplayer | [macOS mod](FrostFramework/Mods/FrostMultiplayer/) · [test setup](docs/multiplayer.md) | [0.16.1 alpha ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMultiplayer-0.16.1-alpha-macOS.zip) | — |
 
 ### Windows and macOS compatibility
 
-- **macOS** targets Steam Frostpunk 1.6.1. FrostEditor runs on Apple silicon with macOS 14 or later. The game uses Rosetta on Apple silicon. The optional [Frost162 update](FrostFramework/Updates/Frost162/) supplies data for the Mac map editor. The game executable stays at 1.6.1.
+- **macOS** targets Steam Frostpunk 1.6.1. FrostEditor runs on Apple silicon with macOS 14 or later. The game uses Rosetta on Apple silicon. For the existing editor and map installer, check [Mac version compatibility](docs/install.md#frosteditor-on-macos) before updating.
 - **Installing or updating on Mac** requires Terminal. The installer compiles the native helpers locally. [Check the migration steps](docs/install.md#update-an-existing-mac-installation) before replacing any files. Several releases share version 0.6 and build 14.
-- **Windows x64** targets Steam 1.6.2, build 20303936. Extract the loader and framework beside the game and press **Play** in Steam. Python is included. Keep the two legacy 0.1.0 utilities disabled. [See the Windows test results](docs/research/tools.md#framework-and-platform-scope).
+- **Windows x64** targets Steam 1.6.2, build 20303936. Extract the loader and framework beside the game and press **Play** in Steam. Python is included. Replace the old Trainer folder before using 1.4.0. Keep the legacy Windows map utility disabled. [See the Windows test results](docs/research/tools.md#framework-and-platform-scope).
 - **Multiplayer** is an experimental alpha with a [separate test setup](docs/multiplayer.md). Compatibility with the current framework is unconfirmed.
 
 ## Make your own mod

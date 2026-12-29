@@ -60,7 +60,9 @@ NATIVE = 'Native/mod.dylib'
 NATIVE_SOURCE = 'Native/Mod.m'
 
 
-EARLY_NATIVE = {('el_ultimo_otono_whatif','0.3.4'): (
+
+
+LEGACY_EARLY_NATIVE = {('el_ultimo_otono_whatif','0.3.4'): (
     '52b71bd7cc2d5b46702618939a034c6301310a1cd2942c13cbc23cb8b87c9497',
     '74245d0218e4750c4d92b3b0e0a7dfe30150f552e5c15096901471b3fbc092ac',
     'a3ceb0f203c94d92a9480f164dda9a3e64592dc8b00f2925c72f2b5c5bed51dd',
@@ -196,6 +198,8 @@ def contents(folder,spec):
         extra.add('buildingProfile')
     if not legacy and NATIVE in content:
         extra.update(('api','game_uuid','mainMenu','cityHUD'))
+        if NATIVE_SOURCE in content and 'nativeSignature' in spec:
+            extra.add('nativeSignature')
     require(re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,63}',name) and base<=spec.keys()<=base|extra and spec['id']==name and isinstance(spec['name'],str)
             and 0<len(spec['name'])<=96 and isinstance(spec.get('author',''),str)
             and len(spec.get('author',''))<=128 and spec['gameVersion']=='1.6.1'
@@ -250,9 +254,15 @@ def contents(folder,spec):
             require((key==BEHAVIOR and spec['framework']=='>=0.6') or (CONFIG.fullmatch(key) and spec['framework']=='>=0.6') or (key in campaigns_decl) or (CAMPAIGN_ASSET.fullmatch(key) and spec['framework']=='>=0.6' and has_campaign_tree) or key in city or key in endless or key in menu or key in terrain or key in assets or key in (NATIVE,NATIVE_SOURCE,GAMEPLAY,TYPES) or MAP.fullmatch(key) or TREE.fullmatch(key),
                     'MOD_CONTENT_PATH '+name+' '+key)
     if NATIVE_SOURCE in content:
-        require(not packed and not api.platform_io and NATIVE in content and
-                (name,spec['version']) in EARLY_NATIVE and content[NATIVE_SOURCE] in EARLY_NATIVE[name,spec['version']],
-                'MOD_SOURCE_NOT_APPROVED '+name)
+        require(not packed and not api.platform_io and NATIVE in content and ID.fullmatch(name),
+                'MOD_SOURCE_LAYOUT '+name)
+        if 'nativeSignature' in spec:
+            require(spec['framework']=='>=0.6' and isinstance(spec['nativeSignature'],str)
+                    and re.fullmatch('[a-f0-9]{768}',spec['nativeSignature']),
+                    'MOD_NATIVE_SIGNATURE_FORMAT '+name)
+        else:
+            require(content[NATIVE_SOURCE] in LEGACY_EARLY_NATIVE.get((name,spec['version']),()),
+                    'MOD_SOURCE_NOT_APPROVED '+name)
     for digest in content.values():
         require(isinstance(digest,str) and HASH.fullmatch(digest),'MOD_INVALID_HASH '+name)
     return content
@@ -326,6 +336,34 @@ def build_early_native(folder, content, output, slot):
     subprocess.run([sign,'--sign','-','--timestamp=none',str(dest)],**opts)
     subprocess.run([sign,'--verify','--strict',str(dest)],**opts)
     return api.read_verified(dest,max_bytes=MAX_BINARY)
+
+
+def native_payload(spec):
+    """Contrato firmado de código nativo. Los datos editables se validan por separado."""
+    import json
+    fields={key:spec[key] for key in ('id','version','api','game_uuid','gameVersion','framework')}
+    fields['content']={key:spec['content'][key] for key in (NATIVE_SOURCE,NATIVE)}
+    return b'FrostFramework/Native/1\n'+json.dumps(fields,sort_keys=True,separators=(',',':')).encode('ascii')
+
+
+def verify_native_author(framework,output,spec):
+    """Verificar antes de compilar o usar la reserva. Nunca confiar en claves de Mods."""
+    from pathlib import Path
+    import tempfile
+    name=spec['id']
+    key=api.safe_path(framework,'Runtime/NativeTrust/'+name+'.pem')
+    require(key.is_file(),'MOD_NATIVE_KEY_REQUIRED '+name+' · Runtime/NativeTrust/'+name+'.pem')
+    public=api.read_verified(key,max_bytes=8192)[0]
+    require(public.startswith(b'-----BEGIN PUBLIC KEY-----'),'MOD_NATIVE_KEY_INVALID '+name)
+    with tempfile.TemporaryDirectory(dir=output) as temp:
+        signer=Path(temp)/'public.pem'
+        signature=Path(temp)/'signature'
+        signer.write_bytes(public)
+        signature.write_bytes(bytes.fromhex(spec['nativeSignature']))
+        result=subprocess.run(['/usr/bin/openssl','dgst','-sha256','-verify',str(signer),
+                               '-signature',str(signature)],input=native_payload(spec),
+                              capture_output=True,timeout=5)
+        require(result.returncode==0,'MOD_NATIVE_SIGNATURE_INVALID '+name)
 
 
 def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, staged=(), isolated=False):
@@ -482,6 +520,8 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
     for folder,spec,content in resolve(packages,plan):
         if NATIVE in content:
             validate(dict(spec,type='native'),game_uuid)
+            if 'nativeSignature' in spec:
+                verify_native_author(framework,output,spec)
             binary,info=api.read_verified(api.safe_path(folder,NATIVE),max_bytes=MAX_BINARY)
             require(info['sha256']==content[NATIVE],'MOD_BINARY_CHANGED '+folder.name)
             early=NATIVE_SOURCE in content

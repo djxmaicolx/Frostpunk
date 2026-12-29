@@ -52,7 +52,7 @@ static void FFTrainerSetLanguage(NSString *code)
             @"The Last Autumn":@"El último otoño",@"The Arks":@"Las arcas",@"The Refugees":@"Refugiados",
             @"The Fall of Winterhome":@"La caída de Invernia",@"On the Edge":@"Al límite",
             @"Endless Mode":@"Modo infinito",@"Frost Trainer · Materials":@"Frost Trainer · Materiales",
-            @"CITY":@"CIUDAD",@"Hope":@"Esperanza",@"Motivation":@"Motivación",
+            @"Custom campaign":@"Personalizada",@"CITY":@"CIUDAD",@"Hope":@"Esperanza",@"Motivation":@"Motivación",
             @"Research":@"Investigación",@"Gathering":@"Recolección",
             @"Change unconfirmed.":@"Cambio sin confirmar.",
             @"Waiting for gathering to start":@"En espera de recolección",

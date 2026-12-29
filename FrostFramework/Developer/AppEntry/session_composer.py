@@ -353,13 +353,23 @@ def _invoke_loader(loader: Callable[..., bytes], family: str, ident: int) -> byt
     return bytes(data)
 
 
+def frost162_profile(resources):
+    """Reconocer las bases que consumen los adaptadores tras validar todos los resultados."""
+    results={(r['family'],r['key']):r['result'] for r in resources}
+    required={
+        ('common','3f9580a7'):'fd8fe0c342ec5437a67b010ec5eabc52d12696f79a67ab34d380b4beb4cb9089',
+        ('common','7ba8d72d'):'c97759b3ca37576dec63bc5320f31162ca6add2d1ce23df428df375626c49a0f',
+        ('templates','fdf27723'):'aa43a24d55fa82be31d878a9d6f257a29fa4c7cb5dd6d85a237550a93e7753f4',
+    }
+    if all(results.get(key)==value for key,value in required.items()):
+        return 'Frost162/1'
+
+
 def is_frost162_report(report):
-    """Usar la misma huella de manifiesto que AUTO, sin cargar AUTO en Windows."""
-    if len(report) != 1 or report[0].get('id') != 'frost162' or report[0].get('version') != '1.0.0':
-        return False
-    from auto_start import RETURN_MANIFESTS
-    FROST162_SHA256 = RETURN_MANIFESTS['1.0.0']
-    return report[0].get('sha256') == FROST162_SHA256
+    return (len(report)==1 and report[0].get('id')=='frost162'
+            and report[0].get('profile')=='Frost162/1'
+            and isinstance(report[0].get('sha256'),str)
+            and bool(re.fullmatch(r'[0-9a-f]{64}',report[0]['sha256'])))
 
 
 class SessionComposer:

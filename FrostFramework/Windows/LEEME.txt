@@ -17,15 +17,23 @@ Puede quedar Active si un archivo sigue en uso, por ejemplo una DLL de mod.
 Tras un cierre forzado puede faltar la línea de salida. Vuelve a abrir desde
 Steam y comprueba «Sesión anterior retirada». Si hay una colisión, conserva
 Active y el registro. No borres manualmente los DAT o IDX del juego.
+Si aparece «Suplemento sin registro de sesión», el framework ha bloqueado
+la carga. Cierra sin guardar. Si reemplazaste la carpeta FrostFramework,
+conserva también la anterior con Active y Session.json para la recuperación.
+La carpeta Mods puede existir aunque el inicio se haya detenido. Comprueba
+AUTO OK en el arranque actual antes de añadir mods.
 
 Actualización
 Con el juego cerrado, extrae el ZIP nuevo sobre la misma carpeta y acepta
 reemplazar los archivos del paquete. Conserva Mods, Maps, updates, Behaviors,
-Active y tus registros. Usa la opción de combinar carpetas del gestor.
+Active y tus registros. Combina las carpetas sin eliminar la instalación previa.
 Si vienes de la edición con iniciadores, aparta una sola vez la antigua
 carpeta Runtime y los cinco iniciadores de FrostFramework antes de extraer.
-Las utilidades antiguas de Windows FrostTrainer y FrostMapEditor necesitan
-el intérprete externo anterior. Déjalas desactivadas con esta edición.
+Deja desactivados los paneles antiguos con Tool.pyz y archivos .cmd.
+FrostTrainer 1.4.0 se instala desde el mismo ZIP en Windows y Mac. Copia
+la carpeta FrostTrainer completa en Mods y conserva ambas bibliotecas.
+Al iniciar desde Steam se carga mod.dll automáticamente. Si ya tenías una
+preferencia para FrostTrainer, revisa esa entrada antes de actualizar.
 
 Desinstalación
 Si queda Active, crea el archivo vacío FrostFramework/Retirar.txt con el juego
@@ -43,14 +51,22 @@ sin extraer o su carpeta, nunca ambos. Para ZIP con varios mods, extrae sus
 carpetas con mod.json. Solo una ciudad por sesión. Prueba FrostCity en una
 partida nueva de Infinito y Resistencia en español. Retírala después de salir.
 Se admiten diseños de menú, árboles, jugabilidad y mapas
-compatibles con el perfil. Una sola plantilla por panel. Usa .disabled para
+compatibles con el perfil. Los árboles FrostTrees/1 funcionan también en
+Campaigns/. Las campañas FrostCampaign/1 con selector nativo son de macOS.
+Para los paquetes de datos se admite la carpeta legible de Frost Editor
+si coincide con name en mod.json. Una sola plantilla por panel. Usa .disabled para
 desactivar una carpeta. No mezcles otros cargadores ni suplementos.
 
 Los scripts opcionales Mods/Mod_A.lua y Mods/Mod_B.lua y los módulos nativos
 se ejecutan con tus permisos. Usa solo código de confianza. Una DLL PE x64
 usa ModAPI.h, mod.dll o Native/mod.dll, api 1 y game_uuid igual al SHA-256
-del ejecutable. Mod.json debe declarar la huella de la DLL. En Mods/Enabled.json
-autoriza cada DLL con {"Nombre":{"enabled":true,"sha256":"SHA256 de mod.json"}}.
+del ejecutable. Extrae el mod nativo en Mods/<ID> con su mod.json y su DLL.
+Al arrancar se activan todos los mods compatibles, también de terceros.
+La huella obligatoria de la DLL en mod.json comprueba su integridad.
+No se comprueba la identidad del autor. Instala solo mods de confianza.
+Mods/Enabled.json es opcional. Para desactivar usa {"Nombre":{"enabled":false}}.
+Para fijar una versión usa {"Nombre":{"enabled":true,"sha256":"SHA256 de mod.json"}}.
+Sustituye Nombre por el ID. Al quitar solo su entrada, vuelve al modo automático.
 Las bibliotecas Cocoa de Mac requieren una adaptación de código. La interfaz
 binaria de Windows ofrece contexto de inicio y registro. El mod implementa su
 controlador. El compilador de FrostUI usa mainMenu y cityHUD del manifiesto.

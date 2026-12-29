@@ -35,6 +35,30 @@ static NSData *FFIconRead(NSString *path,uint64_t offset,size_t size)
     return data;
 }
 
+static NSData *FFTrainerInflate(NSData *packed,unsigned expanded,bool legacy)
+{
+    /* Igual que SelectorAssets.h, el bloque conocido no lleva fin de gzip.
+     * Z_BUF_ERROR solo es válido con la huella y ambos tamaños exactos. */
+    void *lib=dlopen("/usr/lib/libz.1.dylib",RTLD_LOCAL|RTLD_LAZY);
+    if (!lib) return nil;
+    int (*start)(z_streamp,int,const char *,int)=dlsym(lib,"inflateInit2_");
+    int (*decode)(z_streamp,int)=dlsym(lib,"inflate");
+    int (*finish)(z_streamp)=dlsym(lib,"inflateEnd");
+    NSMutableData *data=[NSMutableData dataWithLength:expanded];
+    z_stream z={0};
+    z.next_in=(Bytef *)packed.bytes; z.avail_in=(uInt)packed.length;
+    z.next_out=data.mutableBytes; z.avail_out=(uInt)data.length;
+    int status=Z_DATA_ERROR;
+    if (start && decode && finish && start(&z,31,ZLIB_VERSION,sizeof z)==Z_OK) {
+        status=decode(&z,Z_FINISH);
+        finish(&z);
+    }
+    dlclose(lib);
+    if ((status!=Z_STREAM_END && !(legacy && status==Z_BUF_ERROR)) || z.total_in!=packed.length ||
+        z.total_out!=data.length) return nil;
+    return data;
+}
+
 static NSData *FFIconArchive(NSString *root,uint32_t key,unsigned compressed,unsigned expanded,NSString *sha)
 {
     NSString *base=[root stringByAppendingPathComponent:@"textures-s3"];
@@ -55,26 +79,7 @@ static NSData *FFIconArchive(NSString *root,uint32_t key,unsigned compressed,uns
     CC_SHA256(packed.bytes,(CC_LONG)packed.length,hash);
     for (unsigned i=0;i<32;i++) snprintf(digest+2*i,3,"%02x",hash[i]);
     if (![sha isEqualToString:@(digest)]) return nil;
-    /* Igual que SelectorAssets.h, el bloque conocido no lleva fin de gzip.
-     * Z_BUF_ERROR solo es válido con la huella y ambos tamaños exactos. */
-    void *lib=dlopen("/usr/lib/libz.1.dylib",RTLD_LOCAL|RTLD_LAZY);
-    if (!lib) return nil;
-    int (*start)(z_streamp,int,const char *,int)=dlsym(lib,"inflateInit2_");
-    int (*decode)(z_streamp,int)=dlsym(lib,"inflate");
-    int (*finish)(z_streamp)=dlsym(lib,"inflateEnd");
-    NSMutableData *data=[NSMutableData dataWithLength:expanded];
-    z_stream z={0};
-    z.next_in=(Bytef *)packed.bytes; z.avail_in=(uInt)packed.length;
-    z.next_out=data.mutableBytes; z.avail_out=(uInt)data.length;
-    int status=Z_DATA_ERROR;
-    if (start && decode && finish && start(&z,31,ZLIB_VERSION,sizeof z)==Z_OK) {
-        status=decode(&z,Z_FINISH);
-        finish(&z);
-    }
-    dlclose(lib);
-    if ((status!=Z_BUF_ERROR && status!=Z_STREAM_END) || z.total_in!=packed.length ||
-        z.total_out!=data.length) return nil;
-    return data;
+    return FFTrainerInflate(packed,expanded,true);
 }
 
 /* Resources_Icos es blanco puro. Se conserva el alfa BC3 de cada celda

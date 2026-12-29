@@ -34,8 +34,11 @@ packages use the same rules. Version 2 also supports verified local .bin members
 executables and raw game archives are not supported. The framework updater
 preserves this folder. Rename a package directory to <id>.disabled after exit
 to disable it. The game version is unchanged.
-For Frost162 1.0.0, use updates/v1.6.2/update.json. Move the old frost162
-folder out of updates before installing. Keep only one active copy.
+Use a clean install with Frost162 1.0.1 for macOS. Back up saves and mods.
+Extract v1.6.2 into updates so that updates/v1.6.2/update.json exists.
+Keep only one active copy. Do not merge previous folders.
+A valid update.sig identifies the team or a third party in the log. Unsigned
+data packages are also allowed. A damaged signature stops loading.
 Updates are checked in ascending order, then by ID. Conflicting updates or
 invalid data stop startup with a diagnostic. Update resources win over mod
 replacements. Translations reserve individual keys. Other mod keys survive.
@@ -238,3 +241,13 @@ Frost162 1.0.0. Start a new disposable A New Home game. Only one bundle
 using this profile can be active. It adds one Technology menu entry using
 the first declared template. Avoid loading cities created with other
 versions of this bundle. This profile has only been tested offline.
+
+EARLY NATIVE MODS ON MACOS
+Only install native code from authors you trust. It runs with your permissions.
+For a signed early native mod, verify the author's public key independently
+and copy it once to FrostFramework/Runtime/NativeTrust/<mod-id>.pem, using
+the id in mod.json. Create NativeTrust if needed. Never copy a private key.
+Keep one key per mod. Updates signed by the same key need only the mod folder.
+To revoke this permission remove the public key and move the mod out of Mods.
+Unsigned legacy builds remain subject to the original compatibility list.
+Regular native mods and data packs do not require this step.

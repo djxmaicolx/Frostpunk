@@ -94,31 +94,13 @@ def compile_asi(source,dest):
 
 
 def windows_source(name,raw):
-    # Exclude Mac build tools, signing and module discovery.
-
-    # Keep the Windows modules identical to the Steam-tested build.
-    # The source-only Mac package added local compilation after that build.
-    if name == 'integration.py':
-        text = raw.decode()
-        signature = 'def module_manifest(*, package_only=False):'
-        end = text.index(signature) + len(signature)
-        text = text[:text.index('LOCAL_NATIVE = ')] + 'def module_manifest():' + text[end:]
-        start = text.index("'Native/RegisterApp.c'}")
-        text = text[:start] + "ENTRY, 'RegisterApp'}\n" + text[text.index('    required.update({\n', start):]
-        text = text.replace('    if local and not package_only:\n        verify_native(HERE)\n', '')
-        setup = 'python3 -I -B FrostFramework/Tools/setup.py '
-        return text.replace(setup + 'install', 'Install.command').replace(setup + 'remove', 'Uninstall.command').encode()
+    # Keep portable data readers and exclude the macOS compiler and campaign selector.
     if name not in ('menu_resources.py','mods.py','frostconfig.py','session_composer.py','gameplay_resources.py'):
         return raw
     text=raw.decode()
     if name=='menu_resources.py':
         text=text[:text.index('def prepare(')]
     elif name=='mods.py':
-        # Native Mac mods are unavailable on Windows. Keep the original table.
-        start = text.index('EARLY_NATIVE = ')
-        key, hashes = text[start:text.index('GAMEPLAY = ', start)].split(': (')
-        text = text[:start] + key + ': ' + hashes.strip().split(',')[0] + '}\n' + text[text.index('GAMEPLAY = ', start):]
-        text = text.replace('content[NATIVE_SOURCE] in EARLY_NATIVE', 'content[NATIVE_SOURCE]==EARLY_NATIVE')
         text=text[:text.index('def build_early_native(')]+text[text.index('def archive_size('):]
         text=text.replace('import subprocess\n','').replace('import shutil\n','')
     elif name=='frostconfig.py':
@@ -127,7 +109,10 @@ def windows_source(name,raw):
     elif name=='session_composer.py':
         text=text[:text.index('def is_frost162_report(')]+'def is_frost162_report(report):\n    return False\n\n\n'+text[text.index('class SessionComposer:'):]
     else:
-        # The campaign selector and Frost162 require macOS.
+        start=text.index("                    campaigns.append((name,key,path,digest))")
+        end=text.index("                trees[path]=digest",start)
+        text=text[:start]+("                    require(isinstance(doc_c,dict) and doc_c.get('schema')=='FrostTrees/1',"
+                           "'FrostCampaign requiere macOS')\n")+text[end:]
         for end in ('    profile,selected,owners=', '    if configs:', '    if report:'):
             start=text.index('        import frostcampaign')
             text=text[:start]+"        raise RuntimeError('FrostCampaign requiere macOS')\n"+text[text.index(end,start):]
@@ -139,7 +124,8 @@ def assemble(folder,mac,python,loader,headers):
     target=root/'Runtime'
     target.mkdir(parents=True)
     install_python(python,target)
-    assert hashlib.sha256(mac.read_bytes()).hexdigest()=='8f2a6f3a84aa49ffa95e5cd25878be3d0032c06a6e48bdd1f6ca5d82813cbfd3'
+    source=hashlib.sha256(mac.read_bytes()).hexdigest()
+    assert source=='8f2a6f3a84aa49ffa95e5cd25878be3d0032c06a6e48bdd1f6ca5d82813cbfd3'
     with zipfile.ZipFile(mac) as archive:
         package=json.loads(archive.read('FrostFramework/Tools/Package.json'))
         assert package['release']==CORE_RELEASE and package['build']==14
@@ -163,8 +149,9 @@ def assemble(folder,mac,python,loader,headers):
         (target/'Behaviors.dll').write_bytes(dll.read_bytes())
     (target/'LICENSE-Lua.txt').write_bytes((sdk/'LICENSE-Lua.txt').read_bytes())
     (root/'ModAPI.h').write_bytes((HERE/'ModAPI.h').read_bytes())
-    for name in ('city_windows.py','runtime.py','platform_windows.py','Steam20303936.json','BuildingWindows.json'):
+    for name in ('city_windows.py','runtime.py','panel_host.py','platform_windows.py','Steam20303936.json','BuildingWindows.json'):
         (target/name).write_bytes((HERE/name).read_bytes())
+    (target/'panel_server.py').write_bytes((HERE/'Utilities/panel_server.py').read_bytes())
     # Some readers check indices directly. Preserve the source fingerprints.
 
     sys.path.insert(0,str(target))
@@ -197,7 +184,7 @@ def assemble(folder,mac,python,loader,headers):
     compile_asi(headers,root/'FrostFramework.asi')
     manifest={p.relative_to(folder).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
               for p in sorted(folder.rglob('*')) if p.is_file()}
-    (root/'Package.json').write_text(json.dumps(dict(release=RELEASE,build=12,core_build=package['build'],files=manifest),indent=2)+'\n')
+    (root/'Package.json').write_text(json.dumps(dict(release=RELEASE,build=package['build'],core_build=package['build'],core_source=source,panel_api=1,files=manifest),indent=2)+'\n')
     return folder
 
 
@@ -210,7 +197,7 @@ if __name__=='__main__':
     with tempfile.TemporaryDirectory() as work:
         pack(assemble(Path(work),mac,python,loader,headers),dest,relative_to_folder=True)
     audit(dest)
-    expected = 'd43dee06be8ea2281d41d7b600416b41e64fcc39347e46bb83dc0bc06b6b02de'
+    expected = '9f205b7989adc6355307fa98bb6c9b2e7f61145f259d6c49919b9badadf94029'
     if hashlib.sha256(dest.read_bytes()).hexdigest() != expected:
         raise ValueError('Windows ZIP differs from the tested release.')
     print(dest,hashlib.sha256(dest.read_bytes()).hexdigest())

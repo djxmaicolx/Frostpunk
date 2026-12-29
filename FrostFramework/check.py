@@ -21,8 +21,7 @@ PACKAGES = {
         "FrostMapEditor-0.4.0-macOS-Installer/",
     ),
     "FrostMapEditor-0.1.0-Windows.zip": ("FrostMapEditor/mod.json", "FrostMapEditor/"),
-    "FrostTrainer-0.1.0-Windows.zip": ("FrostTrainer/mod.json", "FrostTrainer/"),
-    "FrostTrainer-1.3.1-macOS.zip": ("FrostTrainer/mod.json", "FrostTrainer/"),
+    "FrostTrainer-1.4.0.zip": ("FrostTrainer/mod.json", "FrostTrainer/"),
     "FrostMultiplayer-0.16.1-alpha-macOS.zip": ("FrostMultiplayer/mod.json", "FrostMultiplayer/"),
 }
 
@@ -93,9 +92,12 @@ def check_mac_framework(archive, members, prefix, manifest):
     native = prefix + APP + "Native/Behaviors/"
     for name in ("host.c", "json.lua", "runtime.lua"):
         require(archive.read(native + name) == (ROOT / "sdk/Behaviors" / name).read_bytes(), name)
+    # The existing map installer and editor still target the previous 0.6 release.
     installer = HERE / "Mods/FrostMapEditor/install.py"
-    require(f'FRAMEWORK_SHA = "{digest(archive.read(manifest))}"' in installer.read_text(),
-            "Mac map installer targets the published framework")
+    previous = "d9108cf1bb881042a2e36643e2f2e603353b44099ba045cb95b75b70ea5fde77"
+    require(f'FRAMEWORK_SHA = "{previous}"' in installer.read_text(), "map installer compatibility")
+    require(digest(archive.read(manifest)) == "d7b78843f5351feb20cc29c9f7460b0457af2e50a01765a58cb3d27fc2df4dd6",
+            "current Mac package")
     check_preset(archive, prefix)
 
 
@@ -104,10 +106,11 @@ def check_mac_editor(archive, prefix):
     for line in (ROOT / "FrostEditor/Build/AuditedSources.sha256").read_text().splitlines():
         checksum, name = line.split("  ", 1)
         require(digest(archive.read(prefix + name)) == checksum, name)
-    modules = ["sdk/export.py"] + ["FrostFramework/" + APP + name for name in
-                                    ("integration.py", "gameplay_resources.py", "session_composer.py")]
-    for name in modules:
-        require(archive.read(resources + "BlocksSDK/" + name) == (ROOT / name).read_bytes(), name)
+    # Verify the embedded SDK against the editor release it shipped with.
+    # Its audited file list above includes the exporter and AppEntry readers.
+    require(digest(Path(archive.filename).read_bytes()) ==
+            "aa8cae4ab488b1072d46d950d7ce269ed71ec1edcc8b39a470d54ee83f61e0d0",
+            "released editor and SDK")
     catalog = ROOT / "FrostEditor/packages/frost-blocks-core"
     for template in [catalog / "catalog.json", *catalog.glob("ff_*.json")]:
         require(archive.read(resources + "BlocksSDK/Catalog/" + template.name) == template.read_bytes(),
@@ -164,11 +167,20 @@ def check_package(path, manifest, prefix):
                             and archive.getinfo(key).external_attr >> 16 & 0o777 == record["mode"], key)
             if path.name.startswith("FrostFramework-"):
                 is_mac = path.name.endswith("-macOS.zip")
-                require((info["release"], info["build"]) == ("0.6", 14 if is_mac else 12), path.name)
+                require((info["release"], info["build"]) == ("0.6", 14), path.name)
                 require(not any("/Repository/" in key for key in members), "local startup files")
                 if is_mac:
                     check_mac_framework(archive, members, prefix, manifest)
                 else:
+                    require(info["core_build"] == 14 and info["panel_api"] == 1
+                            and info["core_source"] == "8f2a6f3a84aa49ffa95e5cd25878be3d0032c06a6e48bdd1f6ca5d82813cbfd3",
+                            "Windows build inputs")
+                    for item in ("ModAPI.h", "Runtime/city_windows.py", "Runtime/runtime.py",
+                                 "Runtime/platform_windows.py", "Runtime/panel_host.py", "Runtime/panel_server.py"):
+                        folder = HERE / "Windows"
+                        if item.endswith("panel_server.py"):
+                            folder /= "Utilities"
+                        require(archive.read("FrostFramework/" + item) == (folder / Path(item).name).read_bytes(), item)
                     require(runtime_bundle("plugin") in archive.read("FrostFramework/Runtime/Behaviors.dll"),
                             "Windows behavior VM")
             elif path.name.startswith("FrostEditor-"):
@@ -177,6 +189,20 @@ def check_package(path, manifest, prefix):
             return
 
         ident = prefix.rstrip("/")
+        if ident == "FrostTrainer":
+            require(members == {prefix + item for item in ("mod.json", "mod.dll", "mod.dylib")}, ident)
+            source = json.loads((HERE / "Mods" / ident / "mod.json").read_bytes())
+            require(path.name == f"{ident}-{source['version']}.zip" and source["id"] == ident, ident)
+            mac = archive.read(prefix + "mod.dylib")
+            win = archive.read(prefix + "mod.dll")
+            pe = int.from_bytes(win[60:64], "little")
+            require(mac[:8] == bytes.fromhex("cffaedfe07000001") and win.startswith(b"MZ")
+                    and win[pe:pe + 6] == bytes.fromhex("504500006486")
+                    and b"FrostCreateModV1" in win, "Trainer x86_64 libraries")
+            windows = dict(game_uuid="031dbfe529256b7bf532aa11bfaf8ef75ef0618aa0492a970e532566342ba19d",
+                           sha256=digest(win))
+            require(info == dict(source, sha256=digest(mac), windows=windows), "Trainer metadata and hashes")
+            return
         binary = "mod.dll" if path.name.endswith("-Windows.zip") else "mod.dylib"
         require(info["id"] == ident and path.name.startswith(f"{ident}-{info['version']}-")
                 and digest(archive.read(prefix + binary)) == info["sha256"], path.name)
@@ -195,8 +221,6 @@ def check_package(path, manifest, prefix):
         else:
             source = json.loads((HERE / "Mods" / ident / "mod.json").read_bytes())
             require(all(info[name] == source[name] for name in ("id", "version", "api", "game_uuid")), ident)
-            if ident == "FrostTrainer":
-                require(info["cityHUD"] == source["cityHUD"], "trainer HUD")
 
 
 def main():

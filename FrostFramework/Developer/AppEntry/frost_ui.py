@@ -540,8 +540,38 @@ def selection_sources(repo,b,row,header):
     return result
 
 
+def add_settings_button(b,spec,slot):
+
+
+    path='FRAME/HUD/TOP_LEFT_static/TOP_LEFT_BUTTONS'
+    parent,=[x for x in b.target['recipes'] if x['path']==path]
+    gear,=[x for x in b.base['recipes'] if x['path']==path+'/INGAME_MENU_BUTTON']
+    require(gear['class_name']=='UIButtonRecipe','CITY_SETTINGS_BUTTON')
+    props=gear['properties']
+    x,y,z,layer=props['Position']['value']
+    step=round(props['Size']['value'][1]*props['Scale']['value'][1])+4
+    first=len(b.target['recipes'])
+    tool=b.clone(b.base,gear,parent,spec['prefix']+'_SETTINGS',deep=True)
+    b.set(tool,Position=(x+32*slot,y+step,z,layer),**{'Bi-state':True,
+          'Displayed shortcut':0,'Focusable with gamepad':False,'Clickable with gamepad':False})
+    b.runtime_visibility(tool)
+
+
+    tool['events']={k:v for k,v in tool['events'].items()
+                    if k in ('OnEnable','OnHighlight','OnPress','OnUnPress')}
+    children=b.target['recipes'][first+1:]
+    icon,=[n for n in children if n['parent_offset']==tool['offset'] and n['name']=='icon']
+    label,=[n for n in children if n['name']=='menu_tag_text']
+    b.set(label,Text=spec['title'],Localized=False,**{'Font size':10})
+    atlas,col,row=spec['icon']
+    texture,n,m=ATLASES[atlas]
+    b.set(icon,Texture=texture,Size=(22,22),**{'Tile count X':n,'Tile count Y':m,
+          'Tile index X':col,'Tile index Y':row})
+
+
 def add_selection_card(b,hud,spec,slot,pict,sheet):
     frame,parts=sheet
+    add_settings_button(b,spec,slot)
     require(frame[3]['name']=='Background' and parts[1017]['name']=='interior_picture_sfx_clip'
             and parts[1027]['name']=='ENTITY_TEXT_NAME' and parts[1089]['name']=='graphic'
             and parts[3309]['name']=='BUTTON_SELECT_ALL' and parts[3319]['name']=='TEXT','CITY_SHEET_LAYOUT')

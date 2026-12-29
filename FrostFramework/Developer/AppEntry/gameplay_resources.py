@@ -118,7 +118,6 @@ def members(framework, profile, selected, *, terrain_sources=False):
 
 INTRO_ID = 0x40f078c3
 INTRO_BYTES = 132451272
-INTRO_BUFFERED_SHA = 'faf77cec8d9adce1a04c6d97523c08d0680dfc8b24be9fbc5a7b0bb2e42d7cc0'
 INTRO_SHA = '34ee52092f3865c29a61bc21b7d29128001f8a21d2057dbc96c4e71f6dd5e65c'
 
 
@@ -183,7 +182,7 @@ def slots(framework, payloads):
             require(not any(repo.glob(family+'_[0-9][0-9][0-9].*')), 'MAP_SLOT_OCCUPIED')
         if family=='videos':
             require(set(payload)=={INTRO_ID} and len(payload[INTRO_ID])==INTRO_BYTES and
-                    api.sha(payload[INTRO_ID]) in (INTRO_SHA,INTRO_BUFFERED_SHA), 'GAMEPLAY_UNEXPECTED_VIDEO')
+                    api.sha(payload[INTRO_ID]) == INTRO_SHA, 'GAMEPLAY_UNEXPECTED_VIDEO')
             files[paths[0].name]=payload[INTRO_ID]
             files[paths[1].name]=HEADER+struct.pack('<Q',1)+ENTRY.pack(INTRO_ID,INTRO_BYTES,INTRO_BYTES,0,0)
             continue

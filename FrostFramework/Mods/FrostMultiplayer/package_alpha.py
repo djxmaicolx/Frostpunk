@@ -46,7 +46,7 @@ def main(dest):
             z.extractall(empty/'Mods')
         for case in ('standalone','combined'):
             if case=='combined':
-                with zipfile.ZipFile(downloads/'FrostTrainer-1.3.1-macOS.zip') as t:
+                with zipfile.ZipFile(downloads/'FrostTrainer-1.4.0.zip') as t:
                     assert t.testzip() is None
                     t.extractall(empty/'Mods')
             stage=root/case/'run'
