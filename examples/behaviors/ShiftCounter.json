@@ -1,0 +1,31 @@
+{
+  "api": 1,
+  "version": 1,
+  "component": "ShiftCounter",
+  "template": "$city",
+  "interval": 5,
+  "defaults": {
+    "cycles": 0
+  },
+  "panel": {
+    "title": "Work shifts",
+    "lines": [
+      "Cycles: {cycles}"
+    ]
+  },
+  "script": "",
+  "nodes": [
+    {
+      "id": "clock",
+      "op": "on",
+      "event": "tick",
+      "next": "cycle"
+    },
+    {
+      "id": "cycle",
+      "op": "add",
+      "key": "cycles",
+      "value": "1"
+    }
+  ]
+}

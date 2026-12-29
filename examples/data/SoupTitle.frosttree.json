@@ -1,0 +1,17 @@
+{
+  "schema": "FrostTrees/1",
+  "changes": [
+    {
+      "type": "law",
+      "id": "a8f0a068cfd0afa65342787d4f0c4074",
+      "set": {
+        "display": {
+          "$text": "Shared kitchens"
+        },
+        "short": {
+          "$text": "A meal for every household."
+        }
+      }
+    }
+  ]
+}

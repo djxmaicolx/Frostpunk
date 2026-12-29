@@ -1,0 +1,12 @@
+{
+  "schema": "FrostTrees/1",
+  "changes": [
+    {
+      "type": "tech",
+      "id": "b2a6e82ee3c091bde745fdafe81388a6",
+      "set": {
+        "hours": 5.0
+      }
+    }
+  ]
+}

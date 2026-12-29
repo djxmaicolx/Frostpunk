@@ -1,0 +1,57 @@
+{
+  "schema": "FrostTrees/1",
+  "changes": [
+    {
+      "type": "event",
+      "copy": "69fe018ddb532f8438441a5205c52106",
+      "id": "ff6a645909ab56f994f09701d2fdac1a",
+      "set": {
+        "name": "MorningDelivery",
+        "enabled": true,
+        "probability": 1.0,
+        "conditions": [],
+        "triggers": [
+          {
+            "kind": "FrostpunkTimeEventTrigger",
+            "id": "279a3dda0dd75180995c73ae5d1289b6",
+            "moment": {
+              "day": 2,
+              "time": {
+                "hour": 9,
+                "minute": 0
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "kind": "FrostpunkChangeResourcesEffect",
+            "resource": "6605a1a77594c3b80a43e62770eb2342",
+            "change_type": 0,
+            "addition": {
+              "kind": "ConstantIntegerExpression",
+              "value": 15
+            },
+            "multiplier": {
+              "kind": "ConstantFloatExpression",
+              "value": 1.0
+            }
+          },
+          {
+            "kind": "FrostpunkChangeResourcesEffect",
+            "resource": "d3f79d03a4ed94918c4bfae90690ba67",
+            "change_type": 0,
+            "addition": {
+              "kind": "ConstantIntegerExpression",
+              "value": 5
+            },
+            "multiplier": {
+              "kind": "ConstantFloatExpression",
+              "value": 1.0
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

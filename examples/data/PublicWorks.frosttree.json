@@ -1,0 +1,65 @@
+{
+  "schema": "FrostTrees/1",
+  "changes": [
+    {
+      "type": "tab",
+      "copy": "3be2ab21909e45aee64283f2019439d3",
+      "id": "7c6e7d7ff96c58bbafb574eeaa8d2a2a",
+      "set": {
+        "name": "WorksTab",
+        "label": {
+          "$text": "Public works"
+        }
+      }
+    },
+    {
+      "type": "modifier",
+      "copy": "7fcb81a95f15c1867c4d92ecfcbf0d5f",
+      "id": "f6530a2d7a1550749c1bb4961298a973",
+      "set": {
+        "name": "RaisingCrews",
+        "construction_time": 0.9
+      }
+    },
+    {
+      "type": "tech",
+      "copy": "7159e69c056a85879c42ae9ebf1656e9",
+      "id": "6cf422db66fe519d9cf80f3a9cd412dc",
+      "set": {
+        "name": "LiftingFrames",
+        "tab": "7c6e7d7ff96c58bbafb574eeaa8d2a2a",
+        "hours": 5.0,
+        "cost": [
+          [
+            "Wood",
+            20
+          ],
+          [
+            "Steel",
+            5
+          ]
+        ],
+        "global_ids": [
+          "f6530a2d7a1550749c1bb4961298a973"
+        ],
+        "texts": [
+          {
+            "$text": "Lifting frames"
+          },
+          {
+            "$text": "Construction takes 10% less time."
+          },
+          {
+            "$text": "Crews raise each frame with a simple pulley."
+          }
+        ]
+      },
+      "campaigns": {
+        "eab266e3fb82e2b1334c7cc1e953e30f": {
+          "available": true,
+          "starting": false
+        }
+      }
+    }
+  ]
+}

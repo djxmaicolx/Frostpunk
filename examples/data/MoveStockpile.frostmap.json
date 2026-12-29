@@ -1,0 +1,17 @@
+{
+  "schema": "FrostMap/1",
+  "scene": "13c36b98",
+  "sha": "dbea48586734dfdd0a390b2f2e900bb5f93a81f117c3d6ff61ac5bf6c999f9ff",
+  "moves": {
+    "04d16f26931801ab1a4ead367f852e09": {
+      "before": [
+        128.06597900390625,
+        120.78533172607422
+      ],
+      "after": [
+        125,
+        124
+      ]
+    }
+  }
+}

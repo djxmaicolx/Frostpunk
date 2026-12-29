@@ -1,0 +1,9 @@
+{
+  "schema": "FrostMenu/2",
+  "items": [
+    {
+      "id": "SETTINGS_BUTTON",
+      "text": "Options"
+    }
+  ]
+}

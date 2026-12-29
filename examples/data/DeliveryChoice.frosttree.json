@@ -1,0 +1,189 @@
+{
+  "schema": "FrostTrees/1",
+  "changes": [
+    {
+      "type": "dilemma",
+      "id": "c984433df1d05358a6bffe4efa0e887c",
+      "copy": "054ed7630a9380aed24847bd7482aa8a",
+      "set": {
+        "name": "DeliveryChoice",
+        "subject": 0,
+        "modal": true,
+        "infinite": true,
+        "ignored": [],
+        "conditional": [],
+        "display": {
+          "$text": "A single cart"
+        },
+        "subtitle": {
+          "$text": "The storehouse"
+        },
+        "description": {
+          "$text": "The storekeeper has room for one more load. What should the crew bring?"
+        },
+        "choices": [
+          {
+            "name": "Wood",
+            "id": "d2d1f88bbfae5dd292f761eafdd0a932",
+            "choice_type": "00000000000000000000000000000000",
+            "default": false,
+            "sequence": null,
+            "quest": "00000000000000000000000000000000",
+            "show": [],
+            "conditions": [],
+            "effects": [
+              {
+                "kind": "FrostpunkChangeResourcesEffect",
+                "resource": "6605a1a77594c3b80a43e62770eb2342",
+                "change_type": 0,
+                "addition": {
+                  "kind": "ConstantIntegerExpression",
+                  "value": 25
+                },
+                "multiplier": {
+                  "kind": "ConstantFloatExpression",
+                  "value": 1.0
+                }
+              }
+            ],
+            "outcomes": [],
+            "text": {
+              "$text": "Bring timber"
+            },
+            "description": {
+              "$text": "Receive 25 wood."
+            },
+            "effect_text": null,
+            "disabled": null,
+            "subtitle": null,
+            "diary": "00000000000000000000000000000000",
+            "hidden": false,
+            "panel": null,
+            "second_screen": false,
+            "keep_open": false,
+            "result_text": null,
+            "result_title": null,
+            "foreground": {
+              "texture": null,
+              "index": {
+                "x": 0,
+                "y": 0
+              },
+              "count": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "background": {
+              "texture": null,
+              "index": {
+                "x": 0,
+                "y": 0
+              },
+              "count": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "priority": 0
+          },
+          {
+            "name": "Coal",
+            "id": "739749c6288c5f52846da7d19b3ffb26",
+            "choice_type": "00000000000000000000000000000000",
+            "default": false,
+            "sequence": null,
+            "quest": "00000000000000000000000000000000",
+            "show": [],
+            "conditions": [],
+            "effects": [
+              {
+                "kind": "FrostpunkChangeResourcesEffect",
+                "resource": "0bcf0b94b94337859c44bcdf67f9bee1",
+                "change_type": 0,
+                "addition": {
+                  "kind": "ConstantIntegerExpression",
+                  "value": 50
+                },
+                "multiplier": {
+                  "kind": "ConstantFloatExpression",
+                  "value": 1.0
+                }
+              }
+            ],
+            "outcomes": [],
+            "text": {
+              "$text": "Bring fuel"
+            },
+            "description": {
+              "$text": "Receive 50 coal."
+            },
+            "effect_text": null,
+            "disabled": null,
+            "subtitle": null,
+            "diary": "00000000000000000000000000000000",
+            "hidden": false,
+            "panel": null,
+            "second_screen": false,
+            "keep_open": false,
+            "result_text": null,
+            "result_title": null,
+            "foreground": {
+              "texture": null,
+              "index": {
+                "x": 0,
+                "y": 0
+              },
+              "count": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "background": {
+              "texture": null,
+              "index": {
+                "x": 0,
+                "y": 0
+              },
+              "count": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "priority": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "event",
+      "copy": "69fe018ddb532f8438441a5205c52106",
+      "id": "ba4ffbbb3c9b50c88bce17700715813b",
+      "set": {
+        "name": "StorehouseCart",
+        "enabled": true,
+        "probability": 1.0,
+        "conditions": [],
+        "triggers": [
+          {
+            "kind": "FrostpunkTimeEventTrigger",
+            "id": "d9e6376502e7586e8c3430b66132b554",
+            "moment": {
+              "day": 2,
+              "time": {
+                "hour": 10,
+                "minute": 0
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "kind": "FrostpunkCreateDilemmaEffect",
+            "dilemma": "c984433df1d05358a6bffe4efa0e887c"
+          }
+        ]
+      }
+    }
+  ]
+}

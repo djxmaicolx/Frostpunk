@@ -1,0 +1,27 @@
+{
+  "api": 1,
+  "version": 1,
+  "component": "ManualCounter",
+  "template": "$city",
+  "interval": 5,
+  "defaults": {
+    "total": 0
+  },
+  "panel": {
+    "title": "Manual counter",
+    "lines": [
+      "Total: {total}"
+    ],
+    "buttons": [
+      {
+        "label": "Count",
+        "event": "count"
+      },
+      {
+        "label": "Clear",
+        "event": "clear"
+      }
+    ]
+  },
+  "script": "if event == \"count\" then\n    e.total = e.total + 1\nelseif event == \"clear\" then\n    e.total = 0\nend"
+}

@@ -1,0 +1,17 @@
+{
+  "api": 1,
+  "version": 1,
+  "component": "WorkshopBell",
+  "template": "$city",
+  "interval": 5,
+  "defaults": {
+    "rings": 0
+  },
+  "panel": {
+    "title": "Workshop bell",
+    "lines": [
+      "Rings: {rings}"
+    ]
+  },
+  "script": "if event == \"create\" then\n    api.after(10, \"bell\")\nelseif event == \"bell\" then\n    e.rings = e.rings + 1\n    api.notify(\"The workshop shift begins.\")\nend"
+}

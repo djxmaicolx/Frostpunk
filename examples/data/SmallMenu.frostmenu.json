@@ -1,0 +1,12 @@
+{
+  "schema": "FrostMenu/2",
+  "layout": {
+    "scale": 92
+  },
+  "items": [
+    {
+      "id": "CREDITS_BUTTON",
+      "visible": false
+    }
+  ]
+}

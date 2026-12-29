@@ -1,0 +1,18 @@
+{
+  "schema": "FrostTrees/1",
+  "changes": [
+    {
+      "type": "tech",
+      "id": "b121ebaef29df3a9a947055634e60b5b",
+      "set": {
+        "hours": 6.0,
+        "cost": [
+          [
+            "Wood",
+            15
+          ]
+        ]
+      }
+    }
+  ]
+}

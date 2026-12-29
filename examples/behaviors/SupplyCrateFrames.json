@@ -1,0 +1,39 @@
+[
+  {
+    "city": "demo",
+    "minutes": 0,
+    "temperature": -20,
+    "coal": 50,
+    "wood": 20,
+    "woodCapacity": 100,
+    "canSpend": true
+  },
+  {
+    "city": "demo",
+    "minutes": 5,
+    "temperature": -20,
+    "coal": 50,
+    "wood": 20,
+    "woodCapacity": 100,
+    "canSpend": true,
+    "action": {
+      "mod": "SupplyCrate",
+      "id": "$city",
+      "event": "open"
+    }
+  },
+  {
+    "city": "demo",
+    "minutes": 10,
+    "temperature": -20,
+    "coal": 50,
+    "wood": 20,
+    "woodCapacity": 100,
+    "canSpend": true,
+    "action": {
+      "mod": "SupplyCrate",
+      "id": "$city",
+      "event": "open"
+    }
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "schema": "FrostMenu/2",
+  "items": [
+    {
+      "id": "SCENARIO_BUTTON",
+      "text": "Stories"
+    },
+    {
+      "id": "ENDLESS_BUTTON",
+      "text": "Endless"
+    }
+  ]
+}

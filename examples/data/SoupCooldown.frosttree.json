@@ -1,0 +1,15 @@
+{
+  "schema": "FrostTrees/1",
+  "changes": [
+    {
+      "type": "law",
+      "id": "a8f0a068cfd0afa65342787d4f0c4074",
+      "set": {
+        "base_time": {
+          "value": 18.0,
+          "unit": 2
+        }
+      }
+    }
+  ]
+}

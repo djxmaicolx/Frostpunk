@@ -1,0 +1,17 @@
+{
+  "api": 1,
+  "version": 1,
+  "component": "CoalNotice",
+  "template": "$city",
+  "interval": 5,
+  "defaults": {
+    "warned": false
+  },
+  "panel": {
+    "title": "Coal reserve",
+    "lines": [
+      "Warning issued: {warned}"
+    ]
+  },
+  "script": "if event == \"tick\" and api.world.coal then\n    local low = api.world.coal < 30\n    if low and not e.warned then api.notify(\"Coal reserve below 30\") end\n    e.warned = low\nend"
+}

@@ -1,0 +1,44 @@
+{
+  "schema": "FrostTrees/1",
+  "changes": [
+    {
+      "type": "event",
+      "copy": "69fe018ddb532f8438441a5205c52106",
+      "id": "a66696e169d75da7b8bdd3065010e2b5",
+      "set": {
+        "name": "CoalDelivery",
+        "enabled": true,
+        "probability": 1.0,
+        "conditions": [],
+        "triggers": [
+          {
+            "kind": "FrostpunkTimeEventTrigger",
+            "id": "726e92431f97582eacdbe88f8dda2ad4",
+            "moment": {
+              "day": 3,
+              "time": {
+                "hour": 10,
+                "minute": 0
+              }
+            }
+          }
+        ],
+        "effects": [
+          {
+            "kind": "FrostpunkChangeResourcesEffect",
+            "resource": "0bcf0b94b94337859c44bcdf67f9bee1",
+            "change_type": 0,
+            "addition": {
+              "kind": "ConstantIntegerExpression",
+              "value": 40
+            },
+            "multiplier": {
+              "kind": "ConstantFloatExpression",
+              "value": 1.0
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

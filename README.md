@@ -57,7 +57,9 @@ Choose a ZIP for your platform. Source folders are for development. Back up save
 
 ## Make your own mod
 
-For a first test, [install the five-wood Tent preset](docs/gameplay.md#try-a-five-wood-tent). To build a mod from source, choose one of [five sample projects](examples/) covering building balance, research, laws, streets and the main menu. The [SDK](sdk/) can package each project without a game installation.
+For a first test, [install the five-wood Tent preset](docs/gameplay.md#try-a-five-wood-tent). Browse the [code examples](examples/) for buildings, recipes, events, research, laws, maps and menus. The [SDK](sdk/) can package the data examples without a game installation. For a first event, try [DeliveryChoice](examples/data/DeliveryChoice.frosttree.json). It offers a choice between wood and coal.
+
+For a configuration change on macOS, use the [149 system templates](sdk/README.md#build-a-configuration-template-from-code) from the command line. The packer builds one ZIP per system. For example, `python3 -B sdk/pack_system.py 002 StartingCoal.zip` changes the starting coal bonus on Easy in A New Home.
 
 The [tent example](examples/Tent.lua) shows how a mod author can change one building cost. You can also [try the exported preset](docs/gameplay.md#try-a-five-wood-tent) without writing Lua.
 

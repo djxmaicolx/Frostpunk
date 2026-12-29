@@ -1,0 +1,23 @@
+{
+  "api": 1,
+  "version": 1,
+  "component": "SupplyCrate",
+  "template": "$city",
+  "interval": 5,
+  "defaults": {
+    "opened": false
+  },
+  "panel": {
+    "title": "Supply crate",
+    "lines": [
+      "Opened: {opened}"
+    ],
+    "buttons": [
+      {
+        "label": "Open crate",
+        "event": "open"
+      }
+    ]
+  },
+  "script": "if event == \"open\" and not e.opened then\n    e.opened = api.change(\"wood\", 5)\nend"
+}
