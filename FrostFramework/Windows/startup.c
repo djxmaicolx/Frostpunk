@@ -1,6 +1,7 @@
 // Complemento x64 de FrostFramework. Ultimate ASI Loader llama a InitializeASI
 // fuera de DllMain y antes de que Liquid Engine abra los contenedores.
 #define WIN32_LEAN_AND_MEAN
+#include <Python.h>
 #include <windows.h>
 #include <wchar.h>
 
@@ -24,7 +25,6 @@ static void native_log(const char *text) {
 // Solo copias privadas autorizadas por nombre y huella en el preparador.
 // La DLL puede registrar su interfaz propia. No se suponen offsets del motor.
 static BOOL load_mods(const wchar_t *home, DWORD count) {
-    wcscpy(directory, home);
     for (DWORD i=0; i<count; i++) {
         wchar_t file[MAX_PATH];
         if (swprintf(file, MAX_PATH, L"%ls\\Active\\Mod-%lu.dll", home, i)<0) return FALSE;
@@ -42,58 +42,135 @@ static BOOL load_mods(const wchar_t *home, DWORD count) {
 }
 
 static LONG started;
+static PyObject *runtime;
 
-static DWORD prepare(const wchar_t *home) {
-    wchar_t python[MAX_PATH], args[160];
-    if (swprintf(python, MAX_PATH, L"%ls\\Runtime\\python.exe", home) < 0 ||
-        swprintf(args, 160, L"python.exe -I -B -X utf8 Runtime\\runtime.py auto %lu",
-                 GetCurrentProcessId()) < 0) return ERROR_BUFFER_OVERFLOW;
+// Use the public CPython 3.13.12 x64 ABI and header declarations.
+// Resolve Python symbols after the ASI has loaded.
+#define PY_API(X) \
+    X(PyPreConfig_InitIsolatedConfig) X(Py_PreInitialize) X(Py_IsInitialized) \
+    X(PyConfig_InitIsolatedConfig) X(PyConfig_SetString) X(PyWideStringList_Append) \
+    X(Py_InitializeFromConfig) X(PyConfig_Clear) X(PyStatus_Exception) \
+    X(PyImport_ImportModule) X(PyObject_CallMethod) X(PyLong_AsLong) \
+    X(PyErr_GetRaisedException) X(PyObject_Repr) X(PyUnicode_AsUTF8) \
+    X(Py_DecRef) X(PyErr_Clear) X(PyEval_SaveThread) X(PyGILState_Ensure) X(PyGILState_Release)
+#define DECLARE(name) __typeof__(&name) name;
+static struct { PY_API(DECLARE) } py;
+#undef DECLARE
 
-    STARTUPINFOW si = {0};
-    PROCESS_INFORMATION process = {0};
-    si.cb = sizeof(si);
-    if (!CreateProcessW(python, args, NULL, NULL, FALSE, CREATE_NO_WINDOW,
-                        NULL, home, &si, &process)) return GetLastError();
-    CloseHandle(process.hThread);
-    DWORD result = WaitForSingleObject(process.hProcess, 90000);
-    DWORD code;
-    if (result != WAIT_OBJECT_0) {
-        code = result == WAIT_TIMEOUT ? ERROR_TIMEOUT : GetLastError();
-        // Solo el preparador de este arranque. Active permite recuperar un corte.
-        TerminateProcess(process.hProcess, code);
-        WaitForSingleObject(process.hProcess, 5000);
-    } else if (!GetExitCodeProcess(process.hProcess, &code)) {
-        code = GetLastError();
-    } else if (code > 100 && code <= 116) {
-        code = load_mods(home, code-100) ? 0 : ERROR_DLL_INIT_FAILED;
-        if (code) native_log("NATIVE ERROR");
+static void python_error(const char *where) {
+    native_log(where);
+    PyObject *error = py.PyErr_GetRaisedException();
+    if (error) {
+        PyObject *message = py.PyObject_Repr(error);
+        if (message) {
+            native_log(py.PyUnicode_AsUTF8(message));
+            py.Py_DecRef(message);
+        }
+        py.Py_DecRef(error);
     }
-    CloseHandle(process.hProcess);
-    return code;
+    py.PyErr_Clear();
+}
+
+static BOOL failed(PyStatus status) {
+    if (!py.PyStatus_Exception(status)) return FALSE;
+    native_log("PYTHON ERROR de inicializacion");
+    native_log(status.func);
+    native_log(status.err_msg);
+    return TRUE;
+}
+
+static BOOL initialize_python(void) {
+    wchar_t root[MAX_PATH], lib[MAX_PATH], dll[MAX_PATH];
+    if (swprintf(root, MAX_PATH, L"%ls\\Runtime", directory)<0 ||
+        swprintf(lib, MAX_PATH, L"%ls\\Lib", root)<0 ||
+        swprintf(dll, MAX_PATH, L"%ls\\python313.dll", root)<0) return FALSE;
+    if (GetModuleHandleW(L"python313.dll")) {
+        native_log("PYTHON ERROR python313.dll ya cargada por otro componente");
+        return FALSE;
+    }
+    HMODULE module = LoadLibraryExW(dll, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module) {
+        char message[128];
+        snprintf(message, sizeof(message), "PYTHON ERROR python313.dll Win32 %lu", GetLastError());
+        native_log(message);
+        return FALSE;
+    }
+#define RESOLVE(name) py.name = (__typeof__(py.name))GetProcAddress(module, #name); \
+    if (!py.name) { native_log("PYTHON ERROR falta " #name); return FALSE; }
+    PY_API(RESOLVE)
+#undef RESOLVE
+    if (py.Py_IsInitialized()) return FALSE;
+    PyPreConfig pre;
+    py.PyPreConfig_InitIsolatedConfig(&pre);
+    pre.utf8_mode = 1;
+    pre.configure_locale = 0;
+    if (failed(py.Py_PreInitialize(&pre))) return FALSE;
+
+    PyConfig config;
+    py.PyConfig_InitIsolatedConfig(&config);
+    config.write_bytecode = 0;
+    config.site_import = 0;
+    config.install_signal_handlers = 0;
+    config.configure_c_stdio = 0;
+    config.module_search_paths_set = 1;
+    BOOL ok = !failed(py.PyConfig_SetString(&config, &config.home, root)) &&
+              !failed(py.PyWideStringList_Append(&config.module_search_paths, lib)) &&
+              !failed(py.PyWideStringList_Append(&config.module_search_paths, root)) &&
+              !failed(py.Py_InitializeFromConfig(&config));
+    py.PyConfig_Clear(&config);
+    return ok;
+}
+
+// The host UCRT exit table runs before ExitProcess. A MinGW DLL would run
+// its own atexit callbacks under the loader lock.
+// Keep the ASI and interpreter loaded until process teardown.
+static void __cdecl finish_session(void) {
+    if (!runtime) return;
+    PyGILState_STATE state = py.PyGILState_Ensure();
+    PyObject *result = py.PyObject_CallMethod(runtime, "on_exit", NULL);
+    if (result) py.Py_DecRef(result);
+    else python_error("EXIT DEFERRED - se reintentara en el proximo inicio");
+    py.PyGILState_Release(state);
+}
+
+static BOOL register_exit(void) {
+    typedef int (__cdecl *RegisterExit)(void (__cdecl *)(void));
+    HMODULE crt = GetModuleHandleW(L"ucrtbase.dll"), self;
+    RegisterExit add = crt ? (RegisterExit)GetProcAddress(crt, "_crt_atexit") : NULL;
+    return add && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                    (LPCWSTR)&finish_session, &self) && add(finish_session)==0;
 }
 
 __declspec(dllexport) void InitializeASI(void) {
     if (InterlockedExchange(&started, 1)) return;
-    wchar_t path[MAX_PATH], home[MAX_PATH], active[MAX_PATH], message[512];
+    wchar_t path[MAX_PATH];
     DWORD n = GetModuleFileNameW(NULL, path, MAX_PATH);
     if (!n || n >= MAX_PATH) return;
     wchar_t *name = wcsrchr(path, L'\\');
     if (!name || _wcsicmp(name + 1, L"Frostpunk.exe")) return;
     *name = 0;
-    if (wcslen(path) + 52 >= MAX_PATH) {
-        MessageBoxW(NULL, L"Ruta demasiado larga para preparar los mods.", L"FrostFramework", MB_ICONERROR);
+    if (swprintf(directory, MAX_PATH, L"%ls\\FrostFramework", path)<0) return;
+    if (wcslen(directory)+64 >= MAX_PATH) {
+        native_log("AUTO ERROR ruta demasiado larga");
         return;
     }
-    swprintf(home, MAX_PATH, L"%ls\\FrostFramework", path);
-    DWORD code = prepare(home);
-    if (!code) return;
-
-    swprintf(active, MAX_PATH, L"%ls\\Active", home);
-    DWORD attributes = GetFileAttributesW(active);
-    BOOL unsafe = attributes != INVALID_FILE_ATTRIBUTES || GetLastError() != ERROR_FILE_NOT_FOUND;
-    swprintf(message, 512, L"Error de preparaci\u00f3n (%lu). Consulta FrostFramework\\FrostFramework.log.\n%ls",
-             code, unsafe ? L"Inicio cancelado para proteger la sesi\u00f3n pendiente."
-                          : L"Frostpunk continuar\u00e1 sin FrostFramework.");
-    MessageBoxW(NULL, message, L"FrostFramework", MB_ICONWARNING | MB_OK);
-    if (unsafe) ExitProcess(code);
+    if (!initialize_python()) {
+        native_log("AUTO ERROR no se pudo iniciar CPython");
+        return;
+    }
+    long count = -1;
+    runtime = py.PyImport_ImportModule("runtime");
+    if (!runtime) python_error("AUTO ERROR import runtime");
+    else {
+        PyObject *result = py.PyObject_CallMethod(runtime, "auto", "k", GetCurrentProcessId());
+        if (result) {
+            count = py.PyLong_AsLong(result);
+            py.Py_DecRef(result);
+        }
+        if (count < 0 || count > 16) python_error("AUTO ERROR runtime.auto");
+        else if (!register_exit()) native_log("EXIT DEFERRED - sin callback UCRT, recuperar al proximo inicio");
+    }
+    py.PyEval_SaveThread();
+    if (count > 0 && count <= 16 && !load_mods(directory, (DWORD)count))
+        native_log("NATIVE ERROR no se pudo iniciar un complemento");
 }

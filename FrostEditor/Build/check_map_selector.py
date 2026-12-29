@@ -6,7 +6,7 @@ import sys
 
 root=Path(os.environ['TMPDIR']).resolve()
 code=Path(os.environ['FROSTPUNK_APP']).parent/'FrostFramework/Developer/AppEntry'
-sys.path[:0]=[str(code/'MapDocuments.zip'),str(code)]
+sys.path[:0]=[str(code/'MapDocuments'),str(code)]
 from project import Project
 from designs import Designs
 from story import SCENES

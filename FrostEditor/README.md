@@ -36,8 +36,10 @@ python3.12 -B FrostEditor/build.py --output "$PWD/build/FrostEditor-0.40.0.app"
 codesign --verify --deep --strict build/FrostEditor-0.40.0.app
 ```
 
+The current 0.40.0 Mac download includes updated SDK files and validation hashes for the source-only framework. Use the matching pair of downloads.
+
 The [builder](build.py) compiles Swift and the behavior runtime, takes the compatibility profiles from the framework ZIP and imports the original Creator model, textures and tracks from the editor ZIP. The [bundle audit](Build/audit_bundle.py) checks the resource inventory. Keep the release ZIPs available for local rebuilds. Tests of the extended research catalog require additional local inputs.
 
-The [Windows builder](Windows/build.py) needs the [Windows b12 package](../downloads/FrostFramework-0.6-b12-Windows.zip), a catalog generated from a compatible local game installation, Python and Zig. The [catalog reader](Readers/catalog_export.py) reads the game app selected with `FROSTPUNK_APP` and the prepared local index selected with `FROST_INDEX`. The two platforms use different native tools and limits.
+The [Windows builder](Windows/build.py) needs the [original b12 build input from Git history](https://github.com/djxmaicolx/Frostpunk/blob/441bc4e3d821d978760823a058b28586184a3db5/downloads/FrostFramework-0.6-b12-Windows.zip), a catalog generated from a compatible local game installation, Python and Zig. The [catalog reader](Readers/catalog_export.py) reads the game app selected with `FROSTPUNK_APP` and the prepared local index selected with `FROST_INDEX`. The two platforms use different native tools and limits.
 
 [All downloads](../README.md#source-and-downloads)

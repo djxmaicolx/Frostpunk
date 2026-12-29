@@ -197,6 +197,15 @@ def build(destination):
             shutil.copy2(p, target)
     logs = destination / 'Build'
     logs.mkdir()
+    compile_helpers(destination, logs)
+    files = {str(p.relative_to(destination)): api.file_record(p)
+             for p in sorted(destination.rglob('*')) if p.is_file() and p.name != 'Manifest.json'}
+    (destination / 'Manifest.json').write_text(json.dumps({'schema': 1, 'version': api.VERSION,
+                                                         'files': files}, indent=2) + '\n')
+    (destination / 'Manifest.json').chmod(0o644)
+
+
+def compile_helpers(destination, logs):
     common = ['/usr/bin/xcrun', 'clang', '-arch', 'x86_64', '-arch', 'arm64',
               '-mmacosx-version-min=11.0', '-O2', '-Wall', '-Wextra', '-Werror']
     run(common + [destination / 'Native/AppEntry.c', '-o', destination / api.ENTRY], logs, 'Compile-Entry')
@@ -206,12 +215,66 @@ def build(destination):
     for name in (api.ENTRY, 'RegisterApp'):
         (destination / name).chmod(0o755)
         run(['/usr/bin/codesign', '--sign', '-', '--timestamp=none', destination / name], logs, 'Sign-' + name)
-        run(['/usr/bin/codesign', '--verify', '--strict', destination / name], logs, 'Verify-' + name)
-    files = {str(p.relative_to(destination)): api.file_record(p)
-             for p in sorted(destination.rglob('*')) if p.is_file() and p.name != 'Manifest.json'}
-    (destination / 'Manifest.json').write_text(json.dumps({'schema': 1, 'version': api.VERSION,
-                                                         'files': files}, indent=2) + '\n')
-    (destination / 'Manifest.json').chmod(0o644)
+        run(['/usr/bin/codesign', '--verify', '--strict', '--all-architectures', destination / name],
+            logs, 'Verify-' + name)
+
+
+def require_toolchain():
+    for command in (['/usr/bin/xcode-select', '-p'], ['/usr/bin/xcrun', '--find', 'clang'],
+                    ['/usr/bin/xcrun', '--find', 'libtool']):
+        try:
+            subprocess.run(command, capture_output=True, timeout=30, check=True)
+        except (OSError, subprocess.SubprocessError) as error:
+            raise RuntimeError('Apple Command Line Tools required. Run xcode-select --install and retry.') from error
+
+
+def compile_native(destination):
+
+    manifest = api.module_manifest(package_only=True)
+    api.require(manifest.get('localBuild'), 'Expected a source package.')
+    native = destination / 'Native'
+    native.mkdir()
+    sources = native / 'Behaviors'
+    sources.mkdir()
+    for name, item in manifest['files'].items():
+        if name.startswith('Native/Behaviors/') or name in (
+                'Native/Behaviors.h', 'Native/AppEntry.c', 'Native/RegisterApp.c'):
+            raw, actual = api.read_verified(api.safe_path(HERE, name))
+            api.require(actual == item, 'Build input changed · ' + name)
+            api.safe_path(destination, name).write_bytes(raw)
+    compile_helpers(destination, destination)
+    bundle = b'\n'.join((sources / n).read_bytes() for n in ('json.lua', 'runtime.lua'))
+    (sources / 'runtime.h').write_text('static const unsigned char code[]={' + ','.join(map(str, bundle)) + '};\n')
+    shutil.copyfile(native / 'Behaviors.h', sources / 'Behaviors.h')
+
+    files = sorted(p.name for p in sources.glob('*.c'))
+    subprocess.run(['/usr/bin/xcrun', 'clang', '-arch', 'x86_64', '-mmacosx-version-min=10.13',
+                    '-c', '-O2', '-fvisibility=hidden', '-DNDEBUG', '-std=c11', *files],
+                   cwd=sources, check=True, timeout=180)
+    library = native / 'Behaviors.a'
+    subprocess.run(['/usr/bin/xcrun', 'libtool', '-static', '-o', library, *sorted(sources.glob('*.o'))],
+                   cwd=sources, check=True, timeout=60, env=dict(os.environ, ZERO_AR_DATE='1'))
+    library.chmod(0o644)
+    files = {name: api.file_record(destination / name) for name in api.LOCAL_NATIVE}
+    write_json(destination / api.NATIVE_RECORD, dict(
+        manifest=api.file_record(HERE / 'Manifest.json')['sha256'], files=files))
+    return {api.MODULE + '/' + name: api.read_verified(destination / name)
+            for name in (*files, api.NATIVE_RECORD)}
+
+
+def prepare_native(paths):
+    if not os.path.lexists(api.safe_path(paths.module, api.NATIVE_RECORD)):
+        with tempfile.TemporaryDirectory(dir=paths.runtime) as work:
+            folder = Path(work)
+            compile_native(folder)
+            for name in (*api.LOCAL_NATIVE, api.NATIVE_RECORD):
+                target = api.safe_path(paths.module, name)
+                if os.path.lexists(target):
+                    api.require(api.read_verified(target)[1] == api.file_record(folder / name),
+                                'Unexpected local build file · ' + name)
+                else:
+                    os.replace(folder / name, target)
+    api.verify_native(paths.module)
 
 
 def build_mod(source, destination, arch='x86_64'):
@@ -284,6 +347,15 @@ def publish_mod(paths, package, game_uuid, update=False):
                 previous.rename(target)
         raise
     print('Mod updated' if update else 'Mod installed', name, spec['version'], journal)
+
+
+def verify_registration_helper(module):
+    raw, _ = api.read_verified(api.safe_path(module, api.NATIVE_RECORD), 0o600)
+    records = api.native_records(raw, api.file_record(module / 'Manifest.json')['sha256'])
+    helper = api.safe_path(module, 'RegisterApp')
+    api.require(api.read_verified(helper)[1] == records['RegisterApp'], 'RegisterApp changed.')
+    subprocess.run(['/usr/bin/codesign', '--verify', '--strict', '--all-architectures', helper],
+                   check=True, timeout=30)
 
 
 def check_helpers(paths):

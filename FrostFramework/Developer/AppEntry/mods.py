@@ -60,7 +60,15 @@ NATIVE = 'Native/mod.dylib'
 NATIVE_SOURCE = 'Native/Mod.m'
 
 
-EARLY_NATIVE = {('el_ultimo_otono_whatif','0.3.4'): '52b71bd7cc2d5b46702618939a034c6301310a1cd2942c13cbc23cb8b87c9497'}
+EARLY_NATIVE = {('el_ultimo_otono_whatif','0.3.4'): (
+    '52b71bd7cc2d5b46702618939a034c6301310a1cd2942c13cbc23cb8b87c9497',
+    '74245d0218e4750c4d92b3b0e0a7dfe30150f552e5c15096901471b3fbc092ac',
+    'a3ceb0f203c94d92a9480f164dda9a3e64592dc8b00f2925c72f2b5c5bed51dd',
+    '7f53c6e3051d94bef0c02203329ab7ca8b7b38ef60ed9fbd65ad089927a6def2',
+    'e4cffef93bf22a7c610afd6599d60778221cba45a12b23487976b817eeee6892',
+    '12395d250d3c604225d58d03e5eceeba71026d3d819928257ee5cd5d3d85e56a',
+    '40266f07c52879ecb6440c13adb1e042524853d08f93fe6d304da9dd129847d1',
+)}
 GAMEPLAY = 'Gameplay/Gameplay.json'
 BEHAVIOR = 'Behaviors/main.json'
 TYPES = 'Buildings/Types.json'
@@ -243,7 +251,7 @@ def contents(folder,spec):
                     'MOD_CONTENT_PATH '+name+' '+key)
     if NATIVE_SOURCE in content:
         require(not packed and not api.platform_io and NATIVE in content and
-                (name,spec['version']) in EARLY_NATIVE and content[NATIVE_SOURCE]==EARLY_NATIVE[name,spec['version']],
+                (name,spec['version']) in EARLY_NATIVE and content[NATIVE_SOURCE] in EARLY_NATIVE[name,spec['version']],
                 'MOD_SOURCE_NOT_APPROVED '+name)
     for digest in content.values():
         require(isinstance(digest,str) and HASH.fullmatch(digest),'MOD_INVALID_HASH '+name)

@@ -13,7 +13,7 @@ ROOT = HERE.parent
 PACKAGES = {
     "Frostland-Atlas.zip": ("Frostland/manifest.json", "Frostland/"),
     "FrostFramework-0.6-macOS.zip": ("FrostFramework/Tools/Package.json", "FrostFramework/"),
-    "FrostFramework-0.6-b12-Windows.zip": ("FrostFramework/Package.json", ""),
+    "FrostFramework-0.6-Windows.zip": ("FrostFramework/Package.json", ""),
     "FrostEditor-0.40.0-macOS.zip": ("FrostEditor-0.40.0.app/Contents/Info.plist", "FrostEditor-0.40.0.app/Contents/"),
     "FrostEditor-0.39.0-Windows.zip": ("FrostEditor/Package.json", "FrostEditor/"),
     "FrostMapEditor-0.4.0-macOS-Installer.zip": (
@@ -30,19 +30,20 @@ sys.path[:0] = [str(HERE / "Developer/AppEntry"), str(ROOT / "sdk")]
 import gameplay_resources as gameplay
 import export as sdk
 import pack_example
+from source_audit import audit_source
 from Behaviors.build import runtime_bundle
 
 
-# The Mac download supplies generated profiles, manifests and native build products.
+# The Mac download supplies generated profiles and manifests.
 APP = "Developer/AppEntry/"
 PACKAGED_ONLY = {
     "Console/Manifest.json", "Console/Support/L3b/Bundle.json",
     "Developer/AutoDevConsole/BackendReference.json", "Developer/AutoDevConsole/Manifest.json",
     "Tools/Package.json",
 } | {APP + name for name in (
-    "EndlessProfile.json", "FrostAppEntry", "GameplayAccelerated.json", "GameplayExtended.json",
+    "EndlessProfile.json", "GameplayAccelerated.json", "GameplayExtended.json",
     "GameplayProfile.json", "GameplayRange.json", "GameplayResearch.json", "Manifest.json",
-    "MapDocuments.zip", "MapProfile.json", "Native/Behaviors.a", "RegisterApp",
+    "MapProfile.json",
     "TerrainProfile.json", "TreeProfile.json",
 )}
 
@@ -82,13 +83,16 @@ def check_preset(archive, prefix):
 
 def check_mac_framework(archive, members, prefix, manifest):
     source_names = {key[len(prefix):] for key in members}
-    require(PACKAGED_ONLY <= source_names, "Mac profiles and binaries")
+    require(PACKAGED_ONLY <= source_names, "Mac profiles and manifests")
     for name in source_names - PACKAGED_ONLY:
         source = HERE / name
         key = prefix + name
         require(source.is_file() and not source.is_symlink() and source.read_bytes() == archive.read(key)
                 and (source.stat().st_mode & 0o111) == (archive.getinfo(key).external_attr >> 16 & 0o111), name)
-    require(runtime_bundle("mac") in archive.read(prefix + APP + "Native/Behaviors.a"), "Mac behavior VM")
+    audit_source(archive.filename)
+    native = prefix + APP + "Native/Behaviors/"
+    for name in ("host.c", "json.lua", "runtime.lua"):
+        require(archive.read(native + name) == (ROOT / "sdk/Behaviors" / name).read_bytes(), name)
     installer = HERE / "Mods/FrostMapEditor/install.py"
     require(f'FRAMEWORK_SHA = "{digest(archive.read(manifest))}"' in installer.read_text(),
             "Mac map installer targets the published framework")

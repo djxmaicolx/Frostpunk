@@ -7,7 +7,7 @@ fw=Path(os.environ['FROSTPUNK_APP']).parent/'FrostFramework'
 code=fw/'Developer/AppEntry'
 native='--native' in sys.argv
 if native:
-    sys.path[:0]=[str(code/'MapDocuments.zip'),str(code)]
+    sys.path[:0]=[str(code/'MapDocuments'),str(code)]
     from project import Project
 else:
     sys.path[:0]=[os.environ['FROSTEDITOR_CODE'],str(code)]

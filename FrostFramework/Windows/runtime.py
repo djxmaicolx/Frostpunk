@@ -8,7 +8,6 @@ from pathlib import Path
 import sys
 import tempfile
 
-import subprocess
 import uuid
 from release import RELEASE
 from platform_windows import prepare
@@ -21,7 +20,6 @@ GAME=HOME.parent
 
 def log(text):
     line=datetime.now().isoformat(timespec='seconds')+' · '+text
-    print(line,flush=True)
     with (HOME/'FrostFramework.log').open('a',encoding='utf-8') as f:
         f.write(line+'\n')
 
@@ -106,6 +104,14 @@ def recover(root,home,token=None):
     for dest in links:
         require(direct(dest).samefile(active/dest.name),'Cambio durante la retirada.')
         dest.unlink()
+    # Windows impide borrar las DLL aún cargadas. Dejar el recibo completo
+    # para el siguiente inicio, incluso si ya pudimos quitar los enlaces.
+    if token and plugins and os.name=='nt':
+        loaded=ctypes.WinDLL('kernel32').GetModuleHandleW
+        loaded.argtypes=(ctypes.c_wchar_p,)
+        loaded.restype=ctypes.c_void_p
+        if any(loaded(str(active/name)) for name in plugins):
+            raise PermissionError('Enlaces retirados, DLL de sesión todavía cargada.')
     with tempfile.TemporaryDirectory(dir=home,prefix='retired-') as tmp:
         active.rename(Path(tmp)/'verified')
     return True
@@ -149,109 +155,50 @@ def publish(root,home,files,info,plugins=()):
     return record['token']
 
 
-def verify_parent(parent):
-    from ctypes import wintypes as w
-    require(parent and parent>0 and os.getppid()==parent,'El preparador requiere el inicio desde Frostpunk.')
-    api=ctypes.WinDLL('kernel32',use_last_error=True)
-    api.OpenProcess.restype=w.HANDLE
-    api.OpenProcess.argtypes=(w.DWORD,w.BOOL,w.DWORD)
-    query=api.QueryFullProcessImageNameW
-    query.argtypes=(w.HANDLE,w.DWORD,w.LPWSTR,ctypes.POINTER(w.DWORD))
-    handle=api.OpenProcess(0x1000,False,parent) # PROCESS_QUERY_LIMITED_INFORMATION
-    if not handle:raise ctypes.WinError(ctypes.get_last_error())
+def verify_process(pid):
+    require(pid==os.getpid() and (GAME/'Frostpunk.exe').samefile(sys.executable),
+            'El inicio corresponde a otro proceso o instalación.')
+
+
+_session=None
+
+
+def on_exit():
+    global _session
+    token=_session
+    if not token:return
     try:
-        path=ctypes.create_unicode_buffer(32768)
-        size=w.DWORD(len(path))
-        if not query(handle,0,path,ctypes.byref(size)):raise ctypes.WinError(ctypes.get_last_error())
-        require((GAME/'Frostpunk.exe').samefile(path.value),'El inicio corresponde a otra instalación.')
-    finally:
-        api.CloseHandle(w.HANDLE(handle))
+        with lock():
+            if not recover(GAME,HOME,token):
+                raise RuntimeError('Sesión ausente o sustituida.')
+        _session=None
+        log('EXIT OK · sesión retirada · '+token)
+    except Exception as error:
+        log(f'EXIT DEFERRED · recuperación al próximo inicio · {token} · {type(error).__name__} · {error}')
 
 
-def watch(parent,token):
-    # El auxiliar hereda solo un identificador de sincronización del proceso verificado.
-    # No vuelve a abrir un PID que Windows podría haber reutilizado.
-    from ctypes import wintypes as w
-    api=ctypes.WinDLL('kernel32',use_last_error=True)
-    api.OpenProcess.restype=w.HANDLE
-    api.OpenProcess.argtypes=(w.DWORD,w.BOOL,w.DWORD)
-    handle=api.OpenProcess(0x100000,True,parent)
-    if not handle:raise ctypes.WinError(ctypes.get_last_error())
-    try:
-        startup=subprocess.STARTUPINFO()
-        startup.lpAttributeList={'handle_list':[handle]}
-        subprocess.Popen([sys.executable,'-I','-B','-X','utf8',str(Path(__file__).resolve()),
-                          'exit',str(handle),token],startupinfo=startup,close_fds=True,
-                         creationflags=subprocess.CREATE_NO_WINDOW,cwd=HOME)
-    finally:
-        api.CloseHandle(w.HANDLE(handle))
-
-
-def on_exit(handle,token):
-    from ctypes import wintypes as w
-    api=ctypes.WinDLL('kernel32',use_last_error=True)
-    try:
-        if api.WaitForSingleObject(w.HANDLE(handle),w.DWORD(0xffffffff))!=0:
-            raise ctypes.WinError(ctypes.get_last_error())
-    finally:
-        api.CloseHandle(w.HANDLE(handle))
+def auto(pid):
+    global _session
+    verify_process(pid)
+    log(f'FrostFramework {RELEASE} · Windows x64 · PID {pid}')
     with lock():
-        if not game_pid() and recover(GAME,HOME,token):
-            log('EXIT OK · sesión retirada · '+token)
-
-
-def auto(parent):
-    verify_parent(parent)
-    with lock():
-        closed(parent)
+        closed(pid)
         if recover(GAME,HOME):log('Sesión anterior retirada.')
+        _session=None
+        if (HOME/'Retirar.txt').is_file():
+            log('REMOVE OK · sin sesión activa. Cierra el juego antes de desinstalar.')
+            return 0
         clean_slots(GAME)
+        (HOME/'Mods').mkdir(exist_ok=True)
         files,info,plugins=prepare(GAME,HOME)
-        closed(parent)
+        require(len(plugins)<=16,'Demasiados complementos nativos.')
+        closed(pid)
         token=publish(GAME,HOME,files,info,plugins)
         try:
-            watch(parent,token)
-            label='Sin mods' if not any(info.get(k) for k in ('packages','native','mods','maps','trees')) else 'Mods'
+            label='Sin mods' if not any(info.get(k) for k in ('packages','native','mods','maps','trees','configs')) else 'Mods'
             log(f'AUTO OK · Steam 1.6.2 · {label} · {len(files)//2} pares DAT/IDX · {token} · '+json.dumps(info))
+            _session=token
         except BaseException:
             recover(GAME,HOME,token)
             raise
         return len(plugins)
-
-
-def run(action,parent=None):
-    require(action in ('auto','start','prepare','check','remove'),'Acción desconocida.')
-    log('FrostFramework '+RELEASE+' · Windows x64 · '+action+(' · PID '+str(parent) if parent else ''))
-    if action=='auto':return auto(parent)
-    if action=='start':
-        closed()
-        os.startfile('steam://rungameid/323190')
-        log('Inicio solicitado a Steam. Comprueba el registro AUTO.')
-        return
-    with lock():
-        closed()
-        if action=='remove':
-            log('Sesión retirada.' if recover(GAME,HOME) else 'Sin sesión activa.')
-            return
-        files,info,plugins=prepare(GAME,HOME)
-        log('Steam 1.6.2 verificado · '+(json.dumps(info) if info else 'Sin mods'))
-        if action=='check':return
-        closed()
-        if recover(GAME,HOME):log('Sesión anterior retirada.')
-        clean_slots(GAME)
-        if files:
-            closed()
-            publish(GAME,HOME,files,info,plugins)
-            log(f'Preparación manual · {len(files)//2} pares DAT/IDX. Usa Retirar.cmd para deshacerla.')
-
-
-if __name__=='__main__':
-    try:
-        if sys.argv[1]=='exit':
-            on_exit(int(sys.argv[2]),sys.argv[3])
-        else:
-            count=run(sys.argv[1],int(sys.argv[2]) if len(sys.argv)==3 else None)
-            if count:sys.exit(100+count)
-    except Exception as error:
-        log('ERROR · '+type(error).__name__+' · '+str(error)[:450])
-        sys.exit(1)

@@ -1,6 +1,6 @@
-"""Empaqueta el núcleo de datos común, el adaptador x64 y su arranque desde Steam."""
+"""Package the shared data core, x64 adapter and Steam loader."""
 from pathlib import Path
-import hashlib,json,sys,tempfile,zipfile,subprocess
+import hashlib,io,json,tarfile,sys,tempfile,zipfile,subprocess
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent))
 from package import pack, RELEASE as CORE_RELEASE
@@ -13,17 +13,17 @@ LICENSE='ceca73c504e39084b0b80d2a437aea9988313d1915418d3c629c3e4a8313f5a1'
 
 # https://www.python.org/downloads/release/python-31312/ · Windows embeddable package (64-bit)
 PYTHON='76f238f606250c87c6beac75dccd35ee99070a13490555936abb6cb64ecce3d0'
-CORE='mods integration gameplay_resources frostcity frostmaps frostmesh frostendless frostsnow frostroles menu_catalog tree_scenarios tree_society tree_tables frost_ids'.split()
+CORE='mods session_composer integration gameplay_resources frostcity frostmaps frostmesh frostendless frostsnow frostroles menu_catalog tree_scenarios tree_society tree_tables frost_ids'.split()
 
 
-# Las extensiones de plataforma ya forman parte del mismo núcleo verificado de Mac.
-SHARED='integration gameplay_resources frostupdates frostmenu frostterrain frostmesh frostmaps frostroles frostendless menu_templates'.split()
+# These platform extensions come from the verified Mac core.
+SHARED='editor_menu menu_resources tree_buildings tree_messages tree_quests integration gameplay_resources frostupdates frostconfig frostmenu frostterrain frostmesh frostmaps frostroles frostendless menu_templates'.split()
 CORE=sorted(set(CORE+SHARED+'frost_ui frosttrees menu_recipe recipe_reader recipe_roundtrip ui tree_abilities tree_agent_statistics tree_difficulty tree_dilemmas tree_economy tree_effects tree_gameevents tree_modifiers'.split()))
 PROFILES='EndlessProfile GameplayAccelerated GameplayExtended GameplayProfile GameplayRange GameplayResearch MapProfile TerrainProfile TreeProfile'.split()
 
 
-# Colección Templates de cada ResourceList en Steam 20303936. check_core
-# vuelve a medir cada límite sobre los miembros originales verificados.
+# check_core measures each template range in the original Steam 20303936 resources.
+
 PRELOAD={
   "2c9fbdd3": [51965, 94957],
   "1f35b360": [42977, 104291],
@@ -41,34 +41,108 @@ PRELOAD={
   "7acf64a6": [70932, 128313]
 }
 
-# En Al límite, los cuerpos de estas siete entidades empiezan 28 bytes después.
-# Se comprueban por GUID y posición, no por el desplazamiento de otra edición.
+# Seven On The Edge entities start 28 bytes later on Windows.
+# Check each GUID and position against the target game.
 POINTS={'0a7404fed5fc8db0ca4e9fff8295c583':331467,'1e36a6bc1bb65a8c2b48dc5c76a6730f':326446,
         '2addd6acbc050888f149ba2fd744b275':330567,'5fb1837a31a96b89a74b333378c53bf4':334367,
         '9d66eb3e75dd0dafc0455488bc41c41a':327566,'bd7b216b5c5119aa104e51f7c8bce8b9':333027,
         'f9e9a66c43c020a7c6421225a13ed520':328466}
 
 
-def assemble(folder,mac,python,loader):
+PY_SOURCE='2a84cd31dd8d8ea8aaff75de66fc1b4b0127dd5799aa50a64ae9a313885b4593'
+PY_FILES=('python313.dll','vcruntime140.dll','LICENSE.txt','libffi-8.dll','_ctypes.pyd',
+          '_socket.pyd','select.pyd','pyexpat.pyd','unicodedata.pyd','_bz2.pyd','_lzma.pyd','_uuid.pyd')
+OMIT={'ctypes/macholib/fetch_macholib','ctypes/macholib/fetch_macholib.bat'}
+
+
+def install_python(source,target):
+    assert hashlib.sha256(source.read_bytes()).hexdigest()==PYTHON
+    with zipfile.ZipFile(source) as archive:
+        for name in PY_FILES:
+            (target/name).write_bytes(archive.read(name))
+        pth=archive.read('python313._pth').replace(b'python313.zip',b'Lib')
+        assert pth.splitlines()[:2]==[b'Lib',b'.']
+        (target/'python313._pth').write_bytes(pth)
+        with zipfile.ZipFile(io.BytesIO(archive.read('python313.zip'))) as lib:
+            for name in lib.namelist():
+                if name in OMIT:continue
+                dest=target/'Lib'/name
+                assert not Path(name).is_absolute() and '..' not in Path(name).parts
+                dest.parent.mkdir(parents=True,exist_ok=True)
+                dest.write_bytes(lib.read(name))
+
+
+def compile_asi(source,dest):
+    # Use the matching CPython headers for PyConfig.
+    assert hashlib.sha256(source.read_bytes()).hexdigest()==PY_SOURCE
+    with tempfile.TemporaryDirectory() as work,tarfile.open(source) as archive:
+        include=Path(work)/'Include'
+        for entry in archive:
+            if not entry.isfile():continue
+            name=Path(entry.name).relative_to('Python-3.13.12')
+            if name.as_posix()=='PC/pyconfig.h.in':
+                path=include/'pyconfig.h'
+            elif name.parts[0]=='Include' and name.suffix=='.h':
+                path=Path(work)/name
+            else:continue
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(archive.extractfile(entry).read())
+        plugin=Path(work)/dest.name
+        subprocess.run(['zig','cc','-target','x86_64-windows-gnu','-O2','-DNDEBUG','-s','-Wall','-Werror',
+                        '-I'+str(include),'-shared','startup.c','-o',str(plugin)],cwd=HERE,check=True)
+        dest.write_bytes(plugin.read_bytes())
+
+
+def windows_source(name,raw):
+    # Exclude Mac build tools, signing and module discovery.
+
+    # Keep the Windows modules identical to the Steam-tested build.
+    # The source-only Mac package added local compilation after that build.
+    if name == 'integration.py':
+        text = raw.decode()
+        signature = 'def module_manifest(*, package_only=False):'
+        end = text.index(signature) + len(signature)
+        text = text[:text.index('LOCAL_NATIVE = ')] + 'def module_manifest():' + text[end:]
+        start = text.index("'Native/RegisterApp.c'}")
+        text = text[:start] + "ENTRY, 'RegisterApp'}\n" + text[text.index('    required.update({\n', start):]
+        text = text.replace('    if local and not package_only:\n        verify_native(HERE)\n', '')
+        setup = 'python3 -I -B FrostFramework/Tools/setup.py '
+        return text.replace(setup + 'install', 'Install.command').replace(setup + 'remove', 'Uninstall.command').encode()
+    if name not in ('menu_resources.py','mods.py','frostconfig.py','session_composer.py','gameplay_resources.py'):
+        return raw
+    text=raw.decode()
+    if name=='menu_resources.py':
+        text=text[:text.index('def prepare(')]
+    elif name=='mods.py':
+        # Native Mac mods are unavailable on Windows. Keep the original table.
+        start = text.index('EARLY_NATIVE = ')
+        key, hashes = text[start:text.index('GAMEPLAY = ', start)].split(': (')
+        text = text[:start] + key + ': ' + hashes.strip().split(',')[0] + '}\n' + text[text.index('GAMEPLAY = ', start):]
+        text = text.replace('content[NATIVE_SOURCE] in EARLY_NATIVE', 'content[NATIVE_SOURCE]==EARLY_NATIVE')
+        text=text[:text.index('def build_early_native(')]+text[text.index('def archive_size('):]
+        text=text.replace('import subprocess\n','').replace('import shutil\n','')
+    elif name=='frostconfig.py':
+        start=text.index('    for anc in Path(')
+        text=text[:start]+text[text.index('    return None',start):]
+    elif name=='session_composer.py':
+        text=text[:text.index('def is_frost162_report(')]+'def is_frost162_report(report):\n    return False\n\n\n'+text[text.index('class SessionComposer:'):]
+    else:
+        # The campaign selector and Frost162 require macOS.
+        for end in ('    profile,selected,owners=', '    if configs:', '    if report:'):
+            start=text.index('        import frostcampaign')
+            text=text[:start]+"        raise RuntimeError('FrostCampaign requiere macOS')\n"+text[text.index(end,start):]
+    return text.encode()
+
+
+def assemble(folder,mac,python,loader,headers):
     root=folder/'FrostFramework'
     target=root/'Runtime'
     target.mkdir(parents=True)
-    (root/'Mods').mkdir()
-    (root/'updates').mkdir()
-    (root/'updates/ejemplo.disabled').mkdir()
-    (root/'updates/ejemplo.disabled/LEEME.txt').write_text('Usa carpetas con update.json para Steam 1.6.2.\n')
-    (root/'Mods/LEEME.txt').write_text('Un ZIP de FrostCity y carpetas de mods compatibles. Consulta LEEME.txt.\n')
-    assert hashlib.sha256(python.read_bytes()).hexdigest()==PYTHON
-    with zipfile.ZipFile(python) as archive:
-        for name in archive.namelist():
-            assert Path(name).name==name
-            if name in ('python.exe','python313.dll','python3.dll','vcruntime140.dll','vcruntime140_1.dll',
-                        'python313.zip','python313._pth','LICENSE.txt','libffi-8.dll','_ctypes.pyd','_socket.pyd',
-                        'select.pyd','pyexpat.pyd','unicodedata.pyd','_bz2.pyd','_lzma.pyd','_uuid.pyd','_decimal.pyd'):
-                (target/name).write_bytes(archive.read(name))
+    install_python(python,target)
+    assert hashlib.sha256(mac.read_bytes()).hexdigest()=='8f2a6f3a84aa49ffa95e5cd25878be3d0032c06a6e48bdd1f6ca5d82813cbfd3'
     with zipfile.ZipFile(mac) as archive:
         package=json.loads(archive.read('FrostFramework/Tools/Package.json'))
-        assert package['release']==CORE_RELEASE and package['build']==12
+        assert package['release']==CORE_RELEASE and package['build']==14
         names=['Developer/AppEntry/'+k+'.py' for k in CORE]
         names+=['Developer/AppEntry/frostbuilding.py','Developer/AppEntry/BuildingTypes.json']
         names+=['Developer/AppEntry/'+k+'.json' for k in PROFILES]
@@ -79,7 +153,7 @@ def assemble(folder,mac,python,loader):
             assert package['files'][name]['sha256']==hashlib.sha256(raw).hexdigest()
             dst=root/name if name.endswith('.lua') else target/Path(name).name
             dst.parent.mkdir(exist_ok=True,parents=True)
-            dst.write_bytes(raw)
+            dst.write_bytes(windows_source(dst.name,raw))
     assert '[FFBOOT] FrostFramework '+RELEASE+'"' in (root/'loader.lua').read_text()
     (target/'release.py').write_text('RELEASE='+repr(RELEASE)+'\n')
     sdk=HERE.parents[1]/'sdk/Behaviors'
@@ -89,10 +163,10 @@ def assemble(folder,mac,python,loader):
         (target/'Behaviors.dll').write_bytes(dll.read_bytes())
     (target/'LICENSE-Lua.txt').write_bytes((sdk/'LICENSE-Lua.txt').read_bytes())
     (root/'ModAPI.h').write_bytes((HERE/'ModAPI.h').read_bytes())
-    for name in ('city_windows.py','runtime.py','platform_windows.py','update_windows.py','Steam20303936.json','BuildingWindows.json'):
+    for name in ('city_windows.py','runtime.py','platform_windows.py','Steam20303936.json','BuildingWindows.json'):
         (target/name).write_bytes((HERE/name).read_bytes())
-    # Los lectores de modelos, funciones e Infinito también verifican índices
-    # directamente, fuera de members(). Conservar las huellas de autoría.
+    # Some readers check indices directly. Preserve the source fingerprints.
+
     sys.path.insert(0,str(target))
     try:
         from city_windows import INDEX
@@ -111,12 +185,6 @@ def assemble(folder,mac,python,loader):
             path.write_text(json.dumps(data,separators=(',',':'),sort_keys=True)+'\n')
     finally:
         sys.path.pop(0)
-    (root/'Actualizar.cmd').write_bytes(('@echo off\r\nsetlocal\r\nif "%~1"=="" exit /b 1\r\n'
-        '"%~dp0Runtime\\python.exe" -I -B -X utf8 "%~dp0Runtime\\update_windows.py" "%~f1"\r\npause\r\n').encode())
-    for name,action in [('Iniciar','start'),('Retirar','remove'),('Preparar','prepare'),('Comprobar','check')]:
-        script='@echo off\nsetlocal\ncd /d "%~dp0" || exit /b 1\n"Runtime\\python.exe" -I -B -X utf8 "Runtime\\runtime.py" '+action+'\nif errorlevel 1 (\n  pause\n  exit /b 1\n)\n'
-        if action!='start':script+='pause\n'
-        (root/(name+'.cmd')).write_bytes(script.replace('\n','\r\n').encode('ascii'))
     (root/'LEEME.txt').write_bytes((HERE/'LEEME.txt').read_bytes().replace(b'@RELEASE@',RELEASE.encode()))
     assert hashlib.sha256(loader.read_bytes()).hexdigest()==UAL
     with zipfile.ZipFile(loader) as archive:
@@ -126,20 +194,23 @@ def assemble(folder,mac,python,loader):
     assert hashlib.sha256(license_text).hexdigest()==LICENSE
     (root/'LICENSE-UAL.txt').write_bytes(license_text)
     assert RELEASE in (target/'release.py').read_text() and RELEASE in (root/'LEEME.txt').read_text()
-    with tempfile.TemporaryDirectory() as native:
-        plugin=Path(native)/'FrostFramework.asi'
-        subprocess.run(['zig','cc','-target','x86_64-windows-gnu','-Os','-s','-Wall','-Werror',
-                        '-shared','startup.c','-luser32','-o',str(plugin)],cwd=HERE,check=True)
-        (root/plugin.name).write_bytes(plugin.read_bytes())
+    compile_asi(headers,root/'FrostFramework.asi')
     manifest={p.relative_to(folder).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
               for p in sorted(folder.rglob('*')) if p.is_file()}
-    (root/'Package.json').write_text(json.dumps(dict(release=RELEASE,build=package['build'],files=manifest),indent=2)+'\n')
+    (root/'Package.json').write_text(json.dumps(dict(release=RELEASE,build=12,core_build=package['build'],files=manifest),indent=2)+'\n')
     return folder
 
 
 if __name__=='__main__':
-    mac,python,loader,out=map(Path,sys.argv[1:])
-    dest=out/f'FrostFramework-{RELEASE}-b12-Windows.zip'
+    if not __debug__:raise SystemExit('Run the packager without -O to validate its inputs.')
+    sys.path.insert(0,str(HERE))
+    from check_update import audit
+    mac,python,loader,headers,out=map(Path,sys.argv[1:])
+    dest=out/('FrostFramework-'+RELEASE+'-Windows.zip')
     with tempfile.TemporaryDirectory() as work:
-        pack(assemble(Path(work),mac,python,loader),dest,relative_to_folder=True)
+        pack(assemble(Path(work),mac,python,loader,headers),dest,relative_to_folder=True)
+    audit(dest)
+    expected = 'd43dee06be8ea2281d41d7b600416b41e64fcc39347e46bb83dc0bc06b6b02de'
+    if hashlib.sha256(dest.read_bytes()).hexdigest() != expected:
+        raise ValueError('Windows ZIP differs from the tested release.')
     print(dest,hashlib.sha256(dest.read_bytes()).hexdigest())

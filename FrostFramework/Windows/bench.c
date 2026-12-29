@@ -19,5 +19,11 @@ int main(void) {
         Sleep(50);
     }
     printf("DirectInput 0x%08lx, pid %lu\n", (unsigned long)hr, GetCurrentProcessId());
-    return FAILED(hr) ? 2 : 0;
+    // The Steam host uses UCRT. The MinGW test has a separate CRT.
+    fflush(stdout);
+    HMODULE crt=GetModuleHandleW(L"ucrtbase.dll");
+    void (__cdecl *finish)(int) = (void (__cdecl *)(int))GetProcAddress(crt,"exit");
+    if (!finish) return 4;
+    finish(FAILED(hr) ? 2 : 0);
+    return 5;
 }

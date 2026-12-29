@@ -1,4 +1,4 @@
-"""Pruebas con el paquete real sobre una copia de trabajo. Sin cambios en Steam."""
+"""Check the package on a temporary copy of the game data."""
 from pathlib import Path
 import subprocess,json,shutil,sys,tempfile,zlib
 home,root=map(lambda s:Path(s).resolve(),sys.argv[1:])
@@ -10,7 +10,7 @@ from platform_windows import gp,api,win,menu_recipe,ui,sha
 def reject(fn,*args):
     try:fn(*args)
     except (RuntimeError,ValueError,OSError):return
-    raise AssertionError('Se aceptó un estado incompatible')
+    raise AssertionError('Unexpectedly accepted an incompatible state')
 
 
 def get(files,family,key):
@@ -46,6 +46,7 @@ def dump(path,item):
 with tempfile.TemporaryDirectory() as work:
     fw=Path(work).resolve()/'FrostFramework'
     shutil.copytree(home,fw)
+    (fw/"Mods").mkdir(exist_ok=True)
     for name in ['steam_appid.txt','Frostpunk.exe']+[k+e for k in win.INDEX for e in ('.idx','.dat')]:
         subprocess.run(['/bin/cp','-c',root/name,fw.parent/name],check=True)
     root=fw.parent
@@ -58,7 +59,7 @@ with tempfile.TemporaryDirectory() as work:
     reject(p.badge,raw)
     for path in ('../bad','C:/bad','foo:bar','NUL','a/../b','a\\bad'):
         reject(p.safe_path,fw,path)
-    # Todos los miembros de los perfiles se verifican contra DAT e IDX locales.
+    # Verify profile members against the original local DAT and IDX files.
     for name in ('GameplayResearch','MapProfile','TreeProfile','EndlessProfile'):
         profile=api.read_json(home/'Runtime'/(name+'.json'))
         data=gp.members(fw,profile,dict.fromkeys(profile['members'],[]),terrain_sources=True)
@@ -84,7 +85,7 @@ with tempfile.TemporaryDirectory() as work:
                             names.append(body[pos+1:stop])
                         pos=stop+9
                 assert pos==end and names==sorted(set(names)) and names
-            print('14 listas de plantillas verificadas')
+            print('14 template lists verified')
         print(name,len(profile['members']))
     game=api.read_json(home/'Runtime/GameplayProfile.json')
     field=next(iter(game['fields']))
@@ -132,4 +133,4 @@ with tempfile.TemporaryDirectory() as work:
     for bad in (dict(result='0'*64),dict(key='962dd588'),dict(index='0'*64)):
         dump(update,dict(doc,resources=[dict(resource,**bad)]))
         reject(p.prepare,root,fw)
-    print('Menú, Gameplay, actualizaciones, reservas, dependencias y rutas OK')
+    print('Menu, gameplay, updates, reservations, dependencies and paths OK')

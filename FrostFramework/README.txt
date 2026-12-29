@@ -85,38 +85,43 @@ A larger file or insufficient free space skips the snapshot and is logged.
 The game manages its own HTML file. Save a copy before the next launch
 if you need the original. Session snapshots are temporary by default.
 
-Install.command creates the bootstrap files in Repository from the local Steam copy of GameMain.lua.
-Neither common_001.dat nor common_001.idx is included in the download. Update.command verifies and preserves the existing pair.
-
-UPDATE FROM r4.13, r4.14, r4.15, r4.16, r4.17, r4.18, r4.19, r4.20, r4.21, r4.22, r4.23, r4.24, r4.25, r4.26, r4.27, r4.28, r4.29, r4.30, r4.31, r4.32, r4.33 THROUGH r4.60 AND 0.5
-1. Quit Frostpunk and FrostShell. Leave the installed folder in place.
-2. Extract this ZIP in Downloads. Do not copy it over the installation.
-3. Double-click Update.command in the newly extracted folder. It finds
-   the active installation and verifies it before replacing managed files.
-   Wait for "Updated and verified" or "Already up to date".
-4. Keep your mods and original backup. Update each mod separately.
-If interrupted, keep both folders and run the same Update.command again.
-An unfinished installation needs recovery before it can be updated.
+MAC SETUP
+Use Terminal with Apple Command Line Tools and Python 3.9 or later.
+If needed, run xcode-select --install first. Apple silicon also needs Rosetta.
+The installer builds FrostAppEntry and RegisterApp from C, signs both locally
+and builds Behaviors.a from the bundled Lua 5.4.8 and host sources.
+Only the three Bridge commands need execute permission among the scripts.
+The installer sets it after verification. No sudo is needed.
 
 INSTALL
-1. Open the original game once, reach the main menu, then quit.
-2. Place the FrostFramework folder next to Frostpunk.app on an APFS volume.
-3. Double-click Install.command inside FrostFramework. Wait for confirmation.
-4. Open Frostpunk.app with Steam running. Terminal starts automatically.
+1. Open the original Steam game once, reach the main menu, then quit.
+2. Place FrostFramework next to Frostpunk.app on an APFS volume.
+3. In Terminal, change to the folder containing Frostpunk.app and run
+   python3 -I -B FrostFramework/Tools/setup.py install
+4. Wait for confirmation. Open Frostpunk.app with Steam running.
    At the main menu, look for FROST FRAMEWORK · READY.
 
-The installer needs Apple Command Line Tools with Python 3.9 or later and
-Clang. Apple silicon also requires Rosetta. The app is signed locally and
-has not been notarized. macOS may ask for permission.
+The installer creates the Repository bootstrap files from the local Steam
+copy of GameMain.lua. Updates preserve this pair. The app is signed locally
+and has not been notarized. macOS may ask for permission.
+
+UPDATE
+1. Quit Frostpunk and FrostShell. Leave the installed folder in place.
+2. Extract this ZIP in a separate empty folder outside the game.
+   Never overwrite an installed FrostFramework with an extracted copy.
+3. In Terminal, change to that separate folder and run
+   python3 -I -B FrostFramework/Tools/setup.py update
+4. Wait for "Updated and verified" or "Already up to date".
+   Keep your mods and original backup. Update each mod separately.
+If interrupted, keep both folders and repeat the same update command.
+An unfinished installation needs recovery before it can be updated.
 
 IF INSTALLATION STOPS
-Keep Frostpunk closed. Check the message in Logs/FrostFramework.log.
+Keep Frostpunk closed. Check Logs/FrostFramework.log.
 If macOS reports malware, stop. Do not disable system protections.
-The installer checks RegisterApp before copying game files. If registration
-is pending, keep the same folder and run Install.command again once the
-problem is resolved. It verifies both apps and reuses the original backup.
-To cancel a pending registration, run Uninstall.command. Do not replace
-Runtime or delete any backup. Earlier retired copies are left for review.
+For pending registration, resolve the reported problem and repeat the install
+command from the game folder. It verifies both apps and reuses the backup.
+To cancel pending registration, follow UNINSTALL below. Keep Runtime intact.
 
 MODS
 Quit the game. Extract a trusted mod into FrostFramework/Mods. For example,
@@ -200,7 +205,9 @@ Remove the flag to return to the single log. Check logs for private data
 before sharing them.
 
 UNINSTALL
-Quit the game and double-click Uninstall.command. Wait for confirmation
+Quit the game and FrostShell. From the game folder, run
+   python3 -I -B FrostFramework/Tools/setup.py remove
+Wait for confirmation
 before moving or deleting FrostFramework. Do this before updating or
 verifying game files with Steam.
 

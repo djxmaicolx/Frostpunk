@@ -143,7 +143,7 @@ def main():
             parser.error("Use --plans separately from Lua input")
     elif not args.luajit or not args.scripts:
         parser.error("Provide --plans or a LuaJIT library and at least one script")
-    digest = "ec7ef7974f6055cc89f3c4f5e54a33dd7cf8c38bd7a63555efebb36934057d1f"
+    digest = "8f2a6f3a84aa49ffa95e5cd25878be3d0032c06a6e48bdd1f6ca5d82813cbfd3"
     with args.framework.open("rb") as stream:
         if hashlib.sha256(stream.read()).hexdigest() != digest:
             parser.error("Expected the current FrostFramework 0.6 macOS ZIP")

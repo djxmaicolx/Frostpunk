@@ -1,16 +1,12 @@
 # FrostFramework 0.6
 
-[Download for macOS](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-macOS.zip) · [Download for Windows x64](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-b12-Windows.zip) · [Installation and recovery](../docs/install.md) · [SHA-256 checksums](../downloads/SHA256SUMS)
+[Download for macOS](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-macOS.zip) · [Download for Windows x64](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-Windows.zip) · [Installation and recovery](../docs/install.md) · [SHA-256 checksums](../downloads/SHA256SUMS)
 
 FrostFramework loads mods at startup. The macOS package targets Steam Frostpunk 1.6.1. Its release stays at **0.6** and its compatibility field stays at **build 14**. Use the ZIP checksum to identify the exact revision. Windows x64 remains at **0.6 b12** for Steam 1.6.2, build 20303936.
 
 ## Update an existing Mac installation
 
-1. Close Frostpunk and FrostShell. Keep the existing installation and original backup in place.
-2. Extract the new ZIP outside Steam. Run `Update.command` in the extracted folder. The updater validates the installed files and preserves mods, game updates and the original backup.
-3. Wait for **Updated and verified** or **Already up to date**. If the update stops midway, keep both folders and run the same command again. If it reports a local modification or an unsupported package, stop and check the [recovery instructions](../docs/install.md#recovery-and-removal).
-
-The upgrade from the previous public macOS b12 package passed an isolated installation test, including rollback, resumption and a second run. For a first installation, follow the [installation guide](../docs/install.md). The installer generates startup files from the local Steam copy.
+The [installation guide](../docs/install.md#update-an-existing-mac-installation) covers both migration from the previous GitHub ZIP and updates from supported versions. Keep the two folders separate. The Mac installer compiles and signs its helpers locally. Windows uses an embedded Python runtime and starts through Steam.
 
 ## How mods share a session on macOS
 
@@ -31,8 +27,20 @@ On macOS with Frost162, a play test confirmed scenario group switching, a day-on
 
 - [Bootstrap](Bootstrap/), [loader](loader.lua) and the [Lua core](Core/) provide the runtime interfaces. The [SDK](../sdk/) and [examples](../examples/) show how to author a gameplay preset.
 - [Mods](Mods/) contains the Mac utilities and experimental multiplayer code. Install the individual packages from the [download table](../README.md#source-and-downloads).
-- The public Mac sources correspond to the runtime in the ZIP. A complete native rebuild requires additional local build inputs and original game files. The ZIP supplies the compatibility profiles, helpers and manifests.
-- The [Windows host](Windows/) and its [utilities](Windows/Utilities/) use a separate build pipeline. The [Windows builder](Windows/build.py) requires its matching b12 Mac input from the repository history, the pinned Python and Ultimate ASI Loader packages, Zig and the [Lua behavior source](../sdk/Behaviors/). Its input check rejects the current Mac package.
+- The Mac download supplies generated compatibility profiles, manifests and native sources. Installation builds the helpers and static Lua library locally. Recreating the complete distribution also requires the original game and additional local inputs.
+- The [Windows builder](Windows/build.py) uses the current Mac ZIP and the [Lua behavior source](../sdk/Behaviors/). Its adapter preserves the Windows host's original shared modules. The 0.1.0 [utilities](Windows/Utilities/) require the old interpreter layout.
+
+### Rebuild the Windows ZIP
+
+Use Python 3.12 and Zig 0.14.1 on macOS. Place the official CPython 3.13.12 x64 embeddable ZIP, CPython 3.13.12 source tarball and Ultimate ASI Loader v10.1.4 x64 NoPDB ZIP in a separate input directory. The builder checks their digests. From the repository root, set `INPUT` to that directory and run the following commands with a fresh output directory.
+
+```sh
+mkdir build-windows
+python3.12 -IB FrostFramework/Windows/build.py downloads/FrostFramework-0.6-macOS.zip \
+  "$INPUT/python-3.13.12-embed-amd64.zip" "$INPUT/Ultimate-ASI-Loader-NoPDB_x64.zip" \
+  "$INPUT/Python-3.13.12.tar.xz" build-windows
+cmp build-windows/FrostFramework-0.6-Windows.zip downloads/FrostFramework-0.6-Windows.zip
+```
 
 ## Verify the published files
 

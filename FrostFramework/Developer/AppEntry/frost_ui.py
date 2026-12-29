@@ -371,17 +371,24 @@ ATLASES={'resources':(r'UI\Elements\Resources_Icos.dds',4,4),
 
 
 def validate_hud(hud):
-    require(isinstance(hud,dict) and set(hud)=={'version','prefix','icon','rows'} and
-            type(hud['version']) is int and hud['version'] in (1,2) and isinstance(hud['prefix'],str) and
+    require(isinstance(hud,dict) and type(hud.get('version')) is int and hud['version'] in (1,2,3),
+            'INVALID_CITY_HUD')
+    extra={'title','split'} if hud['version']==3 else set()
+    require(set(hud)=={'version','prefix','icon','rows'} | extra and isinstance(hud['prefix'],str) and
             re.fullmatch('[A-Z][A-Z0-9_]{1,9}',hud['prefix']) and
             isinstance(hud['rows'],list) and 1<=len(hud['rows'])<=14,'INVALID_CITY_HUD')
+    if extra:
+        title=hud['title']
+        require(type(hud['split']) is int and 0<hud['split']<len(hud['rows']) and
+                isinstance(title,str) and 1<=len(title)<=20 and title.strip()==title and
+                title.isprintable() and not set('<>[]')&set(title),'INVALID_CITY_SHEET')
     for cell in [hud['icon'],*hud['rows']]:
         require(isinstance(cell,list) and len(cell)==3 and isinstance(cell[0],str) and cell[0] in ATLASES and
                 all(type(i) is int and 0<=i<n for i,n in zip(cell[1:],ATLASES[cell[0]][1:])),
                 'INVALID_HUD_ICON')
 
 
-def add_card(b,hud,spec,slot):
+def add_card(b,hud,spec,slot,sheet=None):
     prefix=spec['prefix']
     def pict(parent,name,cell,x,y,size,color):
         texture,n,m=ATLASES[cell[0]]
@@ -392,6 +399,8 @@ def add_card(b,hud,spec,slot):
                  'Tile index X':cell[1],'Tile index Y':cell[2],'Mapping scale X':1.,'Mapping scale Y':1.})
         pic['events']={}
 
+    if spec['version']==3:
+        return add_selection_card(b,hud,spec,slot,pict,sheet)
     if spec['version']==2:
         return add_floating_card(b,hud,spec,slot,pict)
     tools=surface(b,hud,prefix+'_TOOLS',0,25,(1280,720),True)
@@ -499,3 +508,153 @@ def add_floating_card(b,hud,spec,slot,pict):
 
     for row in range(len(spec['rows'])):
         button(card,4+4*len(spec['rows'])+row,219,119+28*row,54,24,12,None,True,'fff1d2')
+
+
+
+
+def selection_sources(repo,b,row,header):
+    import ui
+    sources=((0xb30fcbf7,200424,'7f68fef983d099301a4d3f9cd16eb1413584967da06f67d94e15e69ac4b1246f'),
+             (0xb3c346e9,3432240,'8db09c9972e8134336f51fd6e77ea5df56908d79a020edb7a4238259c714dac8'))
+    index=(repo/'templates.idx').read_bytes()
+    require(index[:3]==header and len(index)==11+row.size*int.from_bytes(index[3:11],'little'),
+            'INVALID_SHEET_INDEX')
+    result=[]
+    with (repo/'templates.dat').open('rb') as data:
+        for ident,size,digest in sources:
+            match,=[r for r in row.iter_unpack(index[11:]) if r[0]==ident]
+            _,length,total,offset,flag=match
+            require(total==size and 0<length<=300000 and flag==1,'INVALID_SHEET_SOURCE')
+            data.seek(offset)
+            raw=zlib.decompressobj(31).decompress(data.read(length),size+1)
+            require(len(raw)==size and hashlib.sha256(raw).hexdigest()==digest,'UNSUPPORTED_CITY_SHEET')
+            tree=ui.parse(raw)
+            require(ui.serialize(tree)==raw,'SHEET_ROUNDTRIP')
+
+
+            nodes=list(ui.walk(tree['screen']))
+            for node in nodes:
+                b.presets[id(nodes),node['offset']].extend(node.pop('presets'))
+                node.pop('children')
+            result.append(nodes)
+    return result
+
+
+def add_selection_card(b,hud,spec,slot,pict,sheet):
+    frame,parts=sheet
+    require(frame[3]['name']=='Background' and parts[1017]['name']=='interior_picture_sfx_clip'
+            and parts[1027]['name']=='ENTITY_TEXT_NAME' and parts[1089]['name']=='graphic'
+            and parts[3309]['name']=='BUTTON_SELECT_ALL' and parts[3319]['name']=='TEXT','CITY_SHEET_LAYOUT')
+    prefix=spec['prefix']
+    tools=surface(b,hud,prefix+'_TOOLS',0,25,(216,62),True)
+    card=surface(b,hud,prefix+'_CARD',0,28,(460,644),True)
+    count=len(spec['rows'])
+    split=spec['split']
+
+    def place(table,index,parent,key,x,y,w,h,z,anchor=1):
+        obj=b.clone(table,table[index],parent,key)
+        b.set(obj,Position=(x,y,0,z),Size=(w,h),Dock=0,Scale=(1.,1.,1.),Anchor=(0,0),
+              Hidden=False,Tooltip=None,Disabled=0,**{'Anchor by':anchor,'Anchor left':False,
+              'Anchor top':False,'Anchor right':False,'Anchor bottom':False,'Focusable with mouse':False,
+              'Focusable with gamepad':False,'Clickable with gamepad':False,'Displayed shortcut':0})
+        obj['events']={}
+        return obj
+
+    def button(root,i,x,y,w,h,active=False):
+        btn=place(parts,3309,root,'FF_ROW_'+str(i),x,y,w,h,7 if active else 2,0)
+        b.set(btn,Transparent=True,Color='ffffffff0000803f',
+              **{'Bi-state':True,'Focusable with mouse':active})
+        if not active:
+            btn['sounds']=[]
+        b.runtime_visibility(btn)
+        return btn
+
+    def label(btn,x,y,w,h,points,tint='ffffff',left=False,title=None):
+
+        text=place(parts,1027 if title else 3319,btn,'HEADING' if title else 'TEXT',x,y,w,h,1,0)
+        b.set(text,Text=title or ' ',Localized=False,Transparent=False,Color=tint+'ff0000803f',
+              **{'Font size':points,'Horizontal alignment':0 if left else 2,'Vertical alignment':2,
+                 'Character spacing':1. if title else 0.,'Bottom color':tint+'ff0000803f',
+                 'Wrap text':True,'Line breaking':False,'Upper case':bool(title),'Adjust width':False,
+                 'Adjust height':False,'Shadow position':(1,1.5),'Shadow color':'000000ff0000803f'})
+
+    def key(i,x,y,w,points):
+        btn=button(card,i,x,y,w,24,True)
+
+
+        for layer in range(3):
+            for side,(at,width) in enumerate(((0,9),(9,w-18),(w-9,9))):
+                inset=2 if layer==2 else 0
+                piece=place(parts,3310+layer*3+side,btn,('BASE','EDGE','LIGHT')[layer]+str(side),
+                            at,inset,width,24-2*inset,12-layer)
+                if layer==2:
+                    continue
+                tones=({'ENABLED':'040910db','HIGHLIGHTED':'284451ff','PRESSED':'386070ff'},
+                       {'ENABLED':'fffffff0','HIGHLIGHTED':'ffdb97ff','PRESSED':'a6edffff'})[layer]
+                for item in b.owned[piece['offset']]:
+                    item['properties']['Color']['value']=tones.get(item['name'],tones['ENABLED'])+'0000803f'
+        label(btn,w/2,12,w-3,23,points)
+
+    def panel(btn,section,top,height):
+
+
+        for first,color in ((15,'0e1e2bfa'),(25,'ffffffa6')):
+            for j in range(3):
+                if first==25 and section==1 and j==1:
+                    continue
+                index=first+3*section+j-int(first==25 and (section==2 or (section==1 and j==2)))
+                x,width=((0,63),(63,334),(397,63))[j]
+                piece=place(frame,index,btn,('INK_' if first==15 else 'RIM_')+str(section)+str(j),
+                            x,top,width,height,18 if first==15 else 17)
+                b.set(piece,Color=color+'0000803f')
+
+    for root in (tools,card):
+        tool=button(root,0,21+slot*32,46,26,26,True)
+        pict(tool,'DISC',('hud',13,7),13,13,32,'090e14')
+        pict(tool,'RING',('hud',13,6),13,13,32,'b8c2c7')
+        pict(tool,'ICON',spec['icon'],13,13,17,'88deff' if root is card else 'eef3f6')
+        label(tool,13,13,20,20,10)
+
+    head=button(card,1,230,135,460,142)
+    panel(head,0,0,56)
+    panel(head,1,56,86)
+    mask=place(parts,1017,head,'INTERIOR_MASK',30,8,400,112,12)
+
+    photo=place(parts,1018,mask,'INTERIOR_PICTURE',0,-43,400,192,9)
+    b.set(photo,Texture=r'UI\BuildingInteriors\ResourceProcessing\Factory.dds',Color='ffffffff0000803f')
+    place(parts,1025,head,'SHADE',30,8,400,70,7)
+    label(head,230,28,296,32,20,title=spec['title'])
+    for i in range(3):
+        part=place(parts,1091+i,head,'RIBBON_'+str(i),21,89,418,56,5-i)
+        b.set(part,Color=('050b12fb' if i==0 else 'ffffffad')+'0000803f')
+    icon=place(parts,1018,head,'FACTORY',63,96,44,44,2)
+    b.set(icon,Texture=r'UI\Tiles\buldings_dds.dds',Color='ffffffff0000803f',
+          **{'Tile count X':16,'Tile count Y':8,'Tile index X':6,'Tile index Y':1})
+    label(head,240,117,256,28,14)
+    key(2,404,93,30,17)
+    foot=button(card,3,230,227+26*(count+1),460,42)
+    panel(foot,2,0,42)
+    label(foot,230,16,372,26,11,'c9d9e3')
+
+    def baseline(r):
+        return 219+26*(r+int(r>=split))
+
+    for r,cell in enumerate(spec['rows']):
+        i=4+4*r
+        y=baseline(r)
+        name=button(card,i,230,y,460,26)
+        panel(name,1,0,26)
+        pict(name,'ICON',cell,44,13,20,'ffc96c' if r<split else '9fe4ff')
+        label(name,132,13,146,26,11 if r<split else 12,left=True)
+        for j in range(3):
+            if r==split and j==0:
+                band=button(card,i+1,230,y-26,460,26)
+                panel(band,1,0,26)
+                for k,idx in enumerate((1091,1092,1093)):
+                    place(parts,idx,band,'DIVIDER_'+str(k),30,-2,400,30,6-k)
+                label(band,230,13,240,24,11)
+            else:
+                key(i+j+1,296+51*j,y,48,12)
+    for r in range(count):
+        amount=button(card,4+4*count+r,238,baseline(r),64,26)
+        label(amount,32,13,64,26,12,'ffe4ad' if r<split else 'b2eaff')

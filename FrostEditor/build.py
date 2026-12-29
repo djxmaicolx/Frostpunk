@@ -21,7 +21,7 @@ ROOT = SOURCE.parent
 SDK = ROOT / 'sdk'
 FRAMEWORK = ROOT / 'FrostFramework'
 NAME = 'FrostEditor-0.40.0'
-FRAMEWORK_SHA = 'ec7ef7974f6055cc89f3c4f5e54a33dd7cf8c38bd7a63555efebb36934057d1f'
+FRAMEWORK_SHA = '8f2a6f3a84aa49ffa95e5cd25878be3d0032c06a6e48bdd1f6ca5d82813cbfd3'
 
 
 def creator_data(archive, dest):

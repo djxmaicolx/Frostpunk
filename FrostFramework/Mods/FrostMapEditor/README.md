@@ -1,8 +1,8 @@
 # FrostMapEditor 0.4.0 for macOS
 
-FrostMapEditor adds the **Editor de mapas** option to the Frostpunk main menu. Use it to open the six campaign layouts, edit terrain and place objects in the game. The Windows utility has a separate installer and workflow.
+FrostMapEditor adds the **Editor de mapas** option to the Frostpunk main menu. Use it to open the six campaign layouts, edit terrain and place objects in the game. Keep the Windows 0.1.0 utility disabled with the current framework.
 
-This installer checks the exact [macOS 0.6 download](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-macOS.zip) and its managed files. If you have b12, update the framework first. Use the replacement option below if a previous editor is installed.
+This installer checks the exact [macOS 0.6 download](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-macOS.zip) and its managed files. Install the source-only edition first. The installer verifies the locally built helpers and Bridge permissions. Use the replacement option below if a previous editor is installed.
 
 ## Install from Steam
 

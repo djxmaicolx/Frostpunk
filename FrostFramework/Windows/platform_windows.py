@@ -18,6 +18,7 @@ import frostcity
 import frostmaps
 import frostmenu
 import frostupdates
+import frostconfig
 import menu_recipe
 import menu_templates
 import mods
@@ -56,10 +57,14 @@ def safe_path(root,relative):
     return p
 
 
-def read_verified(path,required_mode=None,max_bytes=2097152):
+def read_verified(path,required_mode=None,max_bytes=2097152,*,distributed=False):
     path=direct(Path(path))
     before=path.lstat()
-    require(before.st_nlink==1 and required_mode is None,'Archivo compartido · '+path.name)
+    # Un gestor puede desplegar los ficheros de distribución mediante enlaces
+    # físicos. Solo se leen. Mantener el rechazo en las entradas de usuario.
+    profile=path.parent==Path(__file__).parent and path.suffix=='.json'
+    require((before.st_nlink==1 or distributed or profile) and required_mode is None,
+            'Archivo compartido · '+path.name)
     raw=read(path,max_bytes)
     after=path.lstat()
     fields=lambda s:(s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_nlink)
@@ -78,6 +83,38 @@ def profile(source):
         origin=source['indices']
     require(all(MAC_INDEX.get(k)==v for k,v in origin.items()),'Perfil desconocido.')
     return dict(source,indices=INDEX,members={k:DIFF.get(k,v) for k,v in source['members'].items()})
+
+
+def read_member(home,family,ident):
+    """Leer bajo demanda un miembro original de Steam 20303936 verificado por índice."""
+    require(family in ('common','templates','localizations'),'CONFIG_FORBIDDEN_FAMILY')
+    base,occupied=current
+    require(ident in occupied.get(family,()),'CONFIG_MISSING_MEMBER %s/%08x'%(family,ident))
+    if ident in base:
+        return base[ident]
+    root=home.parent
+    idx=read(root/(family+'.idx'),2*1024*1024)
+    require(sha(idx)==INDEX[family] and idx.startswith(gp.HEADER) and
+            len(idx)==11+gp.ENTRY.size*int.from_bytes(idx[3:11],'little'),
+            'CONFIG_INVALID_INDEX '+family)
+    found=None
+    with direct(root/(family+'.dat')).open('rb') as stream:
+        length=os.fstat(stream.fileno()).st_size
+        for key,size,expanded,offset,flag in gp.ENTRY.iter_unpack(idx[11:]):
+            if key!=ident:continue
+            require(found is None and flag==1 and 0<size<=gp.LIMIT and
+                    0<expanded<=gp.LIMIT and offset+size<=length,
+                    'CONFIG_INVALID_MEMBER %s/%08x'%(family,ident))
+            stream.seek(offset)
+            raw=stream.read(size)
+            require(len(raw)==size,'CONFIG_INVALID_MEMBER %s/%08x'%(family,ident))
+            codec=zlib.decompressobj(31)
+            body=codec.decompress(raw,expanded+1)
+            require(not codec.unused_data and not codec.unconsumed_tail and len(body)==expanded,
+                    'CONFIG_INVALID_GZIP %s/%08x'%(family,ident))
+            found=body
+    require(found is not None,'CONFIG_MISSING_MEMBER %s/%08x'%(family,ident))
+    return found
 
 
 def city(home,payload,path,digest,name):
@@ -138,8 +175,8 @@ def discover(home):
     packed_bytes=0
     def activate(spec,folder,path,digest):
         mods.validate(dict(spec,type='native'),win.EXE)
-        require(spec['id']==folder.name and len(plugins)<mods.LIMIT,'Identidad o límite de DLL.')
-        binary,record=read_verified(safe_path(folder,path),max_bytes=mods.MAX_BINARY)
+        require(spec['id']==folder.name and len(plugins)<16,'Identidad o límite de DLL.')
+        binary,record=read_verified(safe_path(folder,path),max_bytes=4*1024**2)
         require(record['sha256']==digest and binary[:2]==b'MZ','DLL modificada.')
         at=struct.unpack_from('<I',binary,60)[0]
         require(binary[at:at+6]==b'PE\0\0d\x86' and struct.unpack_from('<H',binary,at+24)[0]==523
@@ -224,6 +261,10 @@ def prepare(root,home):
     base,_=current
     updates=frostupdates.load(home,'1.6.2')
     packages,menus,plugins=discover(home)
+    # FrostCampaign y sus árboles usan Frost162 y el selector nativo exclusivo de macOS.
+    for _,spec,content in packages:
+        require(not any(key.startswith('Campaigns/') for key in content),
+                'FrostCampaign is only supported on macOS · '+spec['id'])
     payload,report=gp.compile_content(home,packages)
     if menus:
         merge(payload,'templates',menu_templates.compile_menu(root,menus,digests=MENU))
@@ -236,20 +277,20 @@ def prepare(root,home):
     require(MAIN not in common,'GameMain reservado.')
     common[MAIN]=base[MAIN]+b'\ngLua:ExecuteFile("FrostFramework/Bootstrap/entry", "project");\n'
     from release import RELEASE
-    meta=api.parse_json(read_verified(home/'Package.json')[0])
+    meta=api.parse_json(read_verified(home/'Package.json',distributed=True)[0])
     require(meta['release']==RELEASE,'Versión incoherente.')
     for name in ('Bootstrap/entry.lua','Bootstrap/options.lua','loader.lua','Core/Core.lua',
                  'Core/Content.lua','Core/HookManager.lua','Core/Logger.lua','Core/LifecycleManager.lua',
                  'Bridge/bridge.lua','Bridge/session.lua'):
-        require(read_verified(safe_path(home,name))[1]['sha256']==meta['files']['FrostFramework/'+name],
+        require(read_verified(safe_path(home,name),distributed=True)[1]['sha256']==meta['files']['FrostFramework/'+name],
                 'Script alterado · '+name)
     report['native']=[name for name,_ in plugins]
     report['menus']=[m['prefix'] for m in menus]
     binaries=SessionPlugins(raw for _,raw in plugins)
     if 'behaviors' in report:
         data=mods.behavior_plan(packages)
-        require(data and sha(data)==report['behaviors'] and len(binaries)<mods.LIMIT,'BEHAVIOR_CHANGED')
-        dll,digest=read_verified(safe_path(home,'Runtime/Behaviors.dll'))
+        require(data and sha(data)==report['behaviors'] and len(binaries)<16,'BEHAVIOR_CHANGED')
+        dll,digest=read_verified(safe_path(home,'Runtime/Behaviors.dll'),distributed=True)
         require(digest['sha256']==meta['files']['FrostFramework/Runtime/Behaviors.dll'],'BEHAVIOR_PLUGIN')
         binaries.append(dll)
         binaries.behaviors=data

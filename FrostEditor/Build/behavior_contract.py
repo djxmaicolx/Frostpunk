@@ -13,7 +13,7 @@ def bundle(archive, res):
         current=hashlib.sha256(manifest).hexdigest()
         if current!=package['files']['Developer/AppEntry/Manifest.json']['sha256']:
             raise ValueError('Manifiesto alterado')
-        stable='670514ad0120773569bf6a3ab52ce4d2642353b40832b92e77e11a80f83eaebc'
+        stable='85608d12445a8a0bb62b7175c6c9134899a3680450d85405241a5f7cba761009'
         if current!=stable:raise ValueError('Unsupported macOS AppEntry manifest')
         (res/'FrameworkPins.json').write_text(json.dumps(dict(stable=stable,candidate=current)))
         for name,record in package['files'].items():

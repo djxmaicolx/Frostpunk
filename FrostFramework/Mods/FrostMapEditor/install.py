@@ -14,7 +14,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 MOD = "FrostMapEditor"
-FRAMEWORK_SHA = "53c736403c4d86309b15aaa4aba53cceb9694490a2fbe43ac9abe33369222c4f"
+FRAMEWORK_SHA = "d9108cf1bb881042a2e36643e2f2e603353b44099ba045cb95b75b70ea5fde77"
 PATCH_SHA = "d94980a97191c3abc355a12d1c3d8853cc980fb347cf8a0ba2cae4873f92e9ab"
 DEFAULT_GAME = Path.home() / "Library/Application Support/Steam/steamapps/common/Frostpunk"
 
@@ -33,6 +33,7 @@ def check_framework(game):
         raise ValueError("Install the public FrostFramework 0.6 macOS package first.")
     # Verify the pinned framework files before importing its Python modules.
     files = json.loads(raw)["files"]
+    commands = {"Bridge/frostcmd", "Bridge/frostctl", "Bridge/frostshell"}
     for name, record in files.items():
         path = fw / name
         info = path.stat()
@@ -40,9 +41,12 @@ def check_framework(game):
             raise ValueError(f"Unexpected FrostFramework file: {name}")
         with path.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        if digest != record["sha256"] or stat.S_IMODE(info.st_mode) != record["mode"]:
+        mode = 0o755 if name in commands else record["mode"]
+        if digest != record["sha256"] or stat.S_IMODE(info.st_mode) != mode:
             raise ValueError(f"FrostFramework file changed: {name}")
     sys.path[:0] = [str(fw / "Developer/AppEntry"), str(fw / "Tools")]
+    import integration as api
+    api.verify_native(fw / "Developer/AppEntry")
     return fw
 
 

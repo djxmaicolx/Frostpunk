@@ -419,6 +419,97 @@ def _patch_cloned_template(
     return bytes(body)
 
 
+def _move_city_entities(city, moves):
+    """Trasladar raíces y vértices peatonales del clon conservando ejes, enlaces y W."""
+    by_id = {item['guid']: item for item in city['items']}
+    moved = set()
+    require(isinstance(moves, list) and len(moves) <= len(by_id), 'CAMPAIGN_CITY_MOVES')
+    for move in moves:
+        require(isinstance(move, dict) and set(move) == {'guid', 'bodySHA', 'xyz'},
+                'CAMPAIGN_CITY_MOVE_SCHEMA')
+        guid = _check_guid(move['guid'], 'city.entityMoves')
+        item = by_id.get(guid)
+        require(item and guid not in moved and len(item['body']) >= 107
+                and api.sha(item['body']) == move['bodySHA'], 'CAMPAIGN_CITY_MOVE_TARGET')
+        moved.add(guid)
+        xyz = move['xyz']
+        require(isinstance(xyz, list) and len(xyz) == 3 and
+                all(type(v) in (float, int) and -10000 <= v <= 10000 for v in xyz),
+                'CAMPAIGN_CITY_MOVE_COORDINATES')
+        if item['kind'] == 2:
+            graph = by_id.get(item['parent'])
+            mesh = graph and by_id.get(graph['parent'])
+            require(graph and graph['kind'] == 3 and mesh and mesh['kind'] == 1
+                    and mesh['name'] in ('AGENT_MOVEMENT_BOUNDS', 'AGENT_VISIBILITY_BOUNDS')
+                    and graph['layer'] == item['layer'] == mesh['layer']
+                    and mesh['parent'] == mesh['body'][8:24].hex()
+                    and xyz[1] == struct.unpack_from('<f', item['body'], 95)[0],
+                    'CAMPAIGN_CITY_MOVE_AGENT_BOUNDS')
+        else:
+            require(item['kind'] in (1, 5, 1281) and item['parent'] == item['body'][8:24].hex(),
+                    'CAMPAIGN_CITY_MOVE_TARGET')
+        item['body'] = item['body'][:91] + struct.pack('<3f', *xyz) + item['body'][103:]
+
+
+def _clone_city_terrain(framework, bus, owner, doc, city, reslist, folder, content, stock):
+    """Aislar la familia de alturas y materiales de Builders para las dos nevadas."""
+    import frostterrain
+    from frost_ids import murmur2
+    from frost_ui import TEXTURE_INDEX
+
+    spec = doc['city']['terrain']
+    targets = [it for it in city['items'] if it['name'] == 'SNOW_TERRAIN' and it['kind'] == 22]
+    require(doc['city']['baseScene'] == '0d8ed6c5' and doc['city']['baseReslist'] == '1f35b360'
+            and len(targets) == 1 and folder is not None and type(spec) is dict
+            and spec.keys() == {'hm', 'hm_low', 'hm_stage1', 'hm_stage2'}, 'CAMPAIGN_TERRAIN_PROFILE')
+    templates = [t for t in doc['templates'] if t['guid'] == targets[0]['template']]
+    require(len(templates) == 1 and templates[0]['kind'] == 22
+            and templates[0].get('baseTemplateId') == '9dcaec08'
+            and templates[0].get('baseGuid') == 'feaa4d843236d38fbe4f7a4a01dd5bbd'
+            and not {'file', 'replaceGuids', 'replaceStrings'}.intersection(templates[0]),
+            'CAMPAIGN_TERRAIN_TEMPLATE')
+    old = 'graphics/environment/snowpro/builders/stage0/snowterrainbuilders'
+    new = templates[0]['vfsPath'].removesuffix('.binarytemplate')
+    require(re.fullmatch(r'graphics/(?:[a-z0-9_]+/)*[a-z0-9_]+', new)
+            and ('templates/' + new, 22, 0) in reslist['Templates'], 'CAMPAIGN_TERRAIN_PRELOAD')
+    index, _ = _read_family_index(framework, 'textures-s3')
+    require(api.sha(index) == TEXTURE_INDEX, 'CAMPAIGN_TERRAIN_INDEX')
+
+
+    base_sha = b'2bf86f7c18967e022cc358f5bd8862e8963e04c1a37634b7b6b47246faacaccf'
+    prefix = frostterrain.MAGIC + b'0d8ed6c5' + base_sha + b'H'
+    changed = set()
+    copied = 0
+    updated = []
+    for name, param, flags in reslist['Textures']:
+        if not name or not name.startswith(old + '.'):
+            updated.append((name, param, flags))
+            continue
+        suffix = name[len(old):]
+        resource = suffix.removesuffix('.dds') + '.texture' if suffix.endswith('.dds') else suffix
+        ident = murmur2((old + resource).encode('ascii'))
+        data = _read_stock_member(framework, 'textures-s3', ident)
+        stage = suffix[1:].removesuffix('.dds')
+        if stage in spec:
+            path = spec[stage]
+            require(type(path) is str and path in content and path.startswith('Campaigns/Assets/'),
+                    'CAMPAIGN_TERRAIN_ASSET')
+            patch, record = api.read_verified(api.safe_path(folder, path), max_bytes=frostterrain.LIMIT)
+            side = 1024 if stage == 'hm_low' else 4096
+            require(record['sha256'] == content[path] and patch.startswith(prefix)
+                    and struct.unpack_from('<4I2HI', data) == (side, side, 111, 1, side, side, 2 * side**2)
+                    and len(data) == 144 + 2 * side**2, 'CAMPAIGN_TERRAIN_DELTA')
+            data = bytearray(data)
+            end, _ = frostterrain.apply_runs(data, patch, len(prefix), 'H', 0)
+            require(end == len(patch), 'CAMPAIGN_TERRAIN_TRAILING')
+            changed.add(stage)
+        bus.register_new_member('textures-s3', new + resource, data, owner, stock_ids=stock)
+        updated.append((new + suffix, param, flags))
+        copied += 1
+    require(changed == spec.keys() and copied == 38, 'CAMPAIGN_TERRAIN_INCOMPLETE')
+    reslist['Textures'] = sorted(updated, key=lambda row: row[0] or '')
+
+
 def _validate_group(gid, label):
     require(isinstance(gid, str) and bool(GROUP_ID_RE.fullmatch(gid)) and gid != 'main',
             'CAMPAIGN_GROUP_ID')
@@ -703,6 +794,9 @@ def apply(
                 f'CAMPAIGN_DUPLICATE_SCENE_NAME {city_scene_name}')
         city_model['name'] = city_scene_name
 
+        if 'entityMoves' in city_spec:
+            _move_city_entities(city_model, city_spec['entityMoves'])
+
         for ov in city_spec.get('entityReplacements', ()):
             require(isinstance(ov, dict) and isinstance(ov.get('entityName'), str),
                     f'CAMPAIGN_CITY_REPLACEMENT {owner}')
@@ -739,6 +833,8 @@ def apply(
                 _, param, flags = known_tpl[src_p]
                 known_tpl[dst_p] = (dst_p, param, flags)
             rl_doc['Templates'] = [known_tpl[k] for k in sorted(known_tpl)]
+        if 'terrain' in city_spec:
+            _clone_city_terrain(framework, bus, owner, doc, city_model, rl_doc, pkg_folder, pkg_content, tex_stock)
         city_rl_out = encode_reslist(rl_doc)
         require(encode_reslist(parse_reslist(city_rl_out)) == city_rl_out, f'CAMPAIGN_RESLIST_ROUNDTRIP {owner}')
 

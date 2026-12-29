@@ -12,7 +12,7 @@ import zlib
 import integration as api
 
 ID = 'FrostMapEditor'
-CONTROLLER = Path(__file__).with_name('MapDocuments.zip')
+CONTROLLER = Path(__file__).with_name('MapDocuments')
 
 
 def compose(framework, plan, layer, compiled, expected_update):

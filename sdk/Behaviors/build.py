@@ -9,8 +9,8 @@ DIGEST='4f18ddae154e793e46eeab727c59ef1c0c0c2b744e7b94219710d76f530629ae'
 
 def runtime_bundle(kind):
     runtime = (ROOT / 'runtime.lua').read_bytes()
-    if kind in ('plugin', 'fixture', 'windows'):
-        # The Windows b12 host and 0.39.0 editor still limit each graph to 256 nodes.
+    if kind == 'windows':
+        # The Windows 0.39.0 editor still limits each graph to 256 nodes.
         marker = b"    local nodes=list(b.nodes or {})\n"
         limit = b"    assert(#nodes<=256,'node count')\n"
         if runtime.count(marker) != 1 or limit in runtime:

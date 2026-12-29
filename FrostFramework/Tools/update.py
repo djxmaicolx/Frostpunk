@@ -3,6 +3,7 @@ from pathlib import Path
 import base64
 import contextlib
 import os
+import re
 import subprocess
 import tempfile
 
@@ -80,7 +81,7 @@ BASES={
     'r4.16':'362e07da7666fdc932074d501e97868c2baa80a9426a9de485ea2561083db4a2',
     'r4.15':'f73f0126fbf331e26435a5046c03518ad46c5115e1c75d51333a4e649b26ffb7',
 }
-NEW={'Developer/AppEntry/frostupdates.py','Developer/AppEntry/frostroles.py','Developer/AppEntry/frostterrain.py','Developer/AppEntry/TerrainProfile.json','Developer/AppEntry/frostsnow.py','Developer/AppEntry/frostmesh.py','Developer/AppEntry/frostmaps.py','Developer/AppEntry/MapProfile.json','Developer/AppEntry/GameplayResearch.json','Developer/AppEntry/GameplayAccelerated.json','Developer/AppEntry/GameplayRange.json','Developer/AppEntry/GameplayExtended.json','Update.command','Tools/update.py','Developer/AppEntry/gameplay_resources.py','Developer/AppEntry/GameplayProfile.json'}
+NEW={'Developer/AppEntry/frostupdates.py','Developer/AppEntry/frostroles.py','Developer/AppEntry/frostterrain.py','Developer/AppEntry/TerrainProfile.json','Developer/AppEntry/frostsnow.py','Developer/AppEntry/frostmesh.py','Developer/AppEntry/frostmaps.py','Developer/AppEntry/MapProfile.json','Developer/AppEntry/GameplayResearch.json','Developer/AppEntry/GameplayAccelerated.json','Developer/AppEntry/GameplayRange.json','Developer/AppEntry/GameplayExtended.json','Tools/update.py','Developer/AppEntry/gameplay_resources.py','Developer/AppEntry/GameplayProfile.json'}
 NEW.update('Developer/AppEntry/'+n for n in ('frostcity.py','frostendless.py','EndlessProfile.json','TreeProfile.json','frosttrees.py','ui.py','menu_recipe.py','menu_catalog.py','frostmenu.py'))
 NEW.update('Developer/AppEntry/tree_'+n+'.py' for n in
            'tables society scenarios difficulty economy modifiers agent_statistics abilities effects dilemmas gameevents'.split())
@@ -91,12 +92,24 @@ NEW.update('Developer/AppEntry/'+n for n in (
     'tree_quests.py','Native/ScenarioGroupSelector.h'))
 NEW.add('Developer/AppEntry/BuildingTypes.json')
 NEW.update('Developer/AppEntry/Native/'+n for n in ('BuildingSheet.h','CityHUD.h','BehaviorHost.m','Behaviors.a','Behaviors.h','TrainerGate.h','LICENSE-Lua.txt'))
-NEW.update('Developer/AppEntry/'+n for n in ('editor_menu.py','editor_resources.py','MapDocuments.zip'))
+NEW.update('Developer/AppEntry/'+n for n in ('editor_menu.py','editor_resources.py'))
 ALLOWED={'Developer/AppEntry/Native/ModLoader.m','Developer/AppEntry/Native/AutoMenu.m'}|NEW | {'Core/Content.lua','Developer/AppEntry/entry_host.py'} | {'Developer/AutoDevConsole/'+n for n in ('activation.py','developer.py','Manifest.json')} | {
     'Developer/AppEntry/DeveloperR2.json','Developer/AppEntry/auto_start.py','Console/Manifest.json','Console/Support/L3b/Bundle.json','loader.lua',
     'README.txt','Tools/setup.py','Tools/frostinstall.py'} | {
     'Developer/AppEntry/'+n for n in ('Manifest.json','Native/RegisterApp.c','RegisterApp',
                                      'Native/Interface.m','menu_resources.py','frost_ui.py','menu_templates.py','mods.py','integration.py','manage.py','universal_log.py')}
+
+
+
+RETIRED={'Install.command','Uninstall.command','Update.command','Developer/AppEntry/MapDocuments.zip'}
+LOCAL={api.MODULE+'/'+name for name in (*api.LOCAL_NATIVE,api.NATIVE_RECORD)}
+LOCAL_FILE=api.MODULE+'/'+api.NATIVE_RECORD
+ALLOWED.update(LOCAL | {'Tools/frostarchive.py','Tools/frostconfig.py'})
+SITE113_PACKAGE='6f367ea2d851437917e2469a38a4a9d3388d213b31e4a439e6661f730ad478e0'
+
+
+def is_source(name):
+    return re.fullmatch(r'Developer/AppEntry/(MapDocuments/[a-z_]+[.]py|Native/Behaviors/[a-z0-9_]+[.](c|h|lua))',name)
 
 
 def closed():
@@ -156,7 +169,7 @@ def apply(source,paths,support,version):
     build=new.get('build',1)
     api.require(type(build) is int and 1<=build<=9999,'Invalid build number.')
     label=version if version=='0.6' and build==14 else version+('-b'+str(build) if build>1 else '')
-    before,after=old['files'],new['files']
+    before,after=api.installed_files(old['files']),api.installed_files(new['files'])
 
     vfs.verify_overlay(fw/'Repository')
     before=before.copy()
@@ -168,18 +181,20 @@ def apply(source,paths,support,version):
         for name,item in after.items():
             api.require(read(fw,name)[1]==item,'Installed file changed · '+name)
         api.verify_r2(fw)
+        api.verify_native(paths.module)
+        manage.check_helpers(paths)
         print('Already up to date · '+label)
         return
     revision=old['release']+('-b'+str(old['build']) if old.get('build',1)>1 else '')
     trusted=BASES.get(revision)==old_record['sha256']
     if revision=='0.6-b14':
-        trusted=version=='0.6' and build==14 and new.get('previous')==old_record['sha256']
+        trusted=version=='0.6' and build==14 and old_record['sha256'] in (new.get('previous'),SITE113_PACKAGE)
     if revision=='0.6-b13':
         trusted=build>=14 and version=='0.6' and (trusted or old_record['sha256'] in LOCAL_B13)
-    api.require(trusted and set(after)==set(before)|NEW,'Unsupported installed package. Nothing changed.')
-    additions=NEW-set(before)
-    changes=sorted(name for name,item in after.items() if before.get(name)!=item)
-    api.require(set(changes)<=ALLOWED and set(changes)>=additions,'Update requires a different installer.')
+    stable=lambda files: {n for n in files if n not in RETIRED|LOCAL and not is_source(n)}
+    api.require(trusted and stable(after)==stable(set(before)|NEW) and not (RETIRED|LOCAL)&after.keys(),
+                'Unsupported installed package. Nothing changed.')
+    api.require(source!=fw, 'Extract the update into a separate folder.')
     journal=paths.runtime/('Update-current.json' if version=='0.6' and build==14 else 'Update-'+label+'.json')
     saved=api.read_json(journal,0o600) if os.path.lexists(journal) else None
 
@@ -189,15 +204,35 @@ def apply(source,paths,support,version):
     if saved is not None:
         api.require(saved['from']==old_record and saved['to']==new_record,
                     'A different update is pending. Keep the existing files.')
+    if old.get('localBuild'):
+        raw=(base64.b64decode(saved['files'][LOCAL_FILE],validate=True)
+             if saved and LOCAL_FILE in saved['files'] else read(fw,LOCAL_FILE)[0])
+        records=api.native_records(raw,before[api.MODULE+'/Manifest.json']['sha256'])
+        before[LOCAL_FILE]=dict(sha256=api.sha(raw),bytes=len(raw),mode=0o600)
+        before.update({api.MODULE+'/'+n:r for n,r in records.items()})
+    for name in (set(before)|set(after))-LOCAL:
+        current=read(fw,name)[1]
+        api.require(current==before.get(name) or (saved and current==after.get(name)),
+                    'Local change or name conflict · '+name)
+    with tempfile.TemporaryDirectory(dir=paths.runtime) as work:
+        generated=manage.compile_native(Path(work))
+    after.update({name:record for name,(_,record) in generated.items()})
+    for name in LOCAL:
+        current=read(fw,name)[1]
+        api.require(current==before.get(name) or (saved and current==after[name]),
+                    'Local build changed · '+name)
+    additions=set(after)-set(before)
+    removals=set(before)-set(after)
+    changes={name for name in set(before)|set(after) if before.get(name)!=after.get(name)}
+    api.require(all(n in ALLOWED|RETIRED or is_source(n) for n in changes),
+                'Update requires a different installer.')
     originals={}
     payload={}
-    for name,item in after.items():
+    for name in sorted(changes):
+        item=after.get(name)
         raw,current=read(fw,name)
-        if name not in changes:
-            api.require(current==item,'Installed file changed · '+name)
-            continue
-        data,record=read(source,name)
-        api.require(record==item and api.valid_item(item),'Update file changed · '+name)
+        data,record=generated[name] if name in generated else read(source,name) if item else (None,None)
+        api.require(record==item and (item is None or api.valid_item(item)),'Update file changed · '+name)
         previous=before.get(name)
         api.require(current==previous or (saved is not None and current==item),
                     'Local change or name conflict · '+name)
@@ -222,11 +257,19 @@ def apply(source,paths,support,version):
     try:
 
         for name,data in payload.items():
+            if name==PACKAGE:
+                api.verify_native(paths.module)
+                manage.check_helpers(paths)
             current=read(fw,name)[1]
-            if current==after[name]:
+            if current==after.get(name):
                 continue
             api.require(current==before.get(name),'Concurrent change · '+name)
-            replace(api.safe_path(fw,name),data,after[name]['mode'])
+            path=api.safe_path(fw,name)
+            if name in removals:
+                path.unlink()
+            else:
+                path.parent.mkdir(exist_ok=True)
+                replace(path,data,after[name]['mode'])
         for name,item in after.items():
             api.require(read(fw,name)[1]==item,'Verification failed · '+name)
         validate_target(paths,support)
@@ -234,20 +277,25 @@ def apply(source,paths,support,version):
         host.verify_backend(fw,host.components()[-1])
     except BaseException:
         for name in reversed(payload):
-            if read(fw,name)[1]!=after[name]:
+            if read(fw,name)[1]!=after.get(name):
                 continue
             path=api.safe_path(fw,name)
             if name in additions:
                 path.unlink()
             else:
                 replace(path,originals[name],before[name]['mode'])
+        for name in ('MapDocuments','Native/Behaviors'):
+            path=api.safe_path(paths.module,name)
+            if path.is_dir() and not any(path.iterdir()) and any(
+                    n.startswith(api.MODULE+'/'+name+'/') for n in additions):
+                path.rmdir()
         raise
     print('Updated and verified · '+label+' · Mods and the original game backup are unchanged.')
 
 
 def update(source,support,version):
     link=support/'FrostFramework'
-    api.require(link.is_symlink(),'No active installation. Use Install.command for a clean install.')
+    api.require(link.is_symlink(),'No active installation. Run python3 -I -B FrostFramework/Tools/setup.py install in the game folder.')
     fw=link.resolve(strict=True)
     paths=api.paths_for_game(fw.parent)
     api.require(fw==paths.framework and (source==fw or fw not in source.parents),

@@ -19,16 +19,24 @@ import universal_log as log
 
 def check_package():
     manifest = api.read_json(TOOLS/'Package.json')
-    api.require(manifest['version']==api.VERSION,'Incompatible package.')
+    api.require(manifest['version']==api.VERSION and manifest.get('localBuild') is True,'Incompatible package.')
+    modes = []
+    api.require(api.BRIDGE_COMMANDS <= manifest['files'].keys(), 'Missing bridge commands.')
     for rel, item in manifest['files'].items():
+        api.require(api.valid_item(item) and item['mode'] in (0o600,0o644), 'Invalid package permissions.')
         path=api.safe_path(FW,rel)
         raw=api.file_record(path)
         api.require(raw['sha256']==item['sha256'] and path.stat().st_nlink==1 and
                     path.stat().st_uid==os.geteuid(), 'Package file mismatch · '+rel)
-        if raw['mode']!=item['mode']:
-            api.require(item['mode'] in (0o600,0o644,0o755),'Invalid permissions.')
-            path.chmod(item['mode'])
-    api.module_manifest()
+        if raw['mode']!=item['mode'] and not (rel in api.BRIDGE_COMMANDS and raw['mode']==0o755):
+            modes.append((path,item['mode']))
+    for path,mode in modes:
+        path.chmod(mode)
+    app = api.module_manifest(package_only=True)
+    api.require(app.get('localBuild') and app['files']=={
+        name[len(api.MODULE)+1:]:item for name,item in manifest['files'].items()
+        if name.startswith(api.MODULE+'/') and name!=api.MODULE+'/Manifest.json'},
+        'AppEntry inventory mismatch.')
     api.verify_r2(FW)
 
 
@@ -48,6 +56,8 @@ def say(text):
 def setup(action):
     api.require(sys.platform=='darwin' and os.geteuid()!=0 and sys.version_info>=(3,9),
                 'Requires macOS, Apple Command Line Tools and Python 3.9 or later. Run without sudo.')
+    if action in ('install','update'):
+        manage.require_toolchain()
     if action=='update':
         import update
         check_package()
@@ -63,7 +73,7 @@ def setup(action):
     if action=='install':
         check_package()
         api.require((SUPPORT/'config.bin').is_file(),
-                    'Open Frostpunk once, reach the main menu, quit the game and run Install.command again.')
+                    'Open Frostpunk once, reach the main menu, quit the game and run python3 -I -B FrostFramework/Tools/setup.py install again.')
     for d in ('Runtime','Runtime/Developer','Runtime/Developer/AutoDevConsole',api.RUNTIME):
         private(FW/d)
     with manage.lock(FW/'Runtime/Developer/AutoDevConsole/session.lock'), manage.lock(paths.runtime/'install.lock'):
@@ -78,7 +88,10 @@ def setup(action):
                     import menu_resources
                     menu_resources.sync(FW,[])
                 if app_state.exists():
-                    manage.restore(paths,api.read_json(app_state,0o600))
+                    state=api.read_json(app_state,0o600)
+                    if state['status'] not in ('REMOVED','ROLLED_BACK'):
+                        manage.verify_registration_helper(paths.module)
+                    manage.restore(paths,state)
                 if repo_state.exists():
                     vfs.uninstall(FW,paths.app,SUPPORT)
             say('Uninstall complete. You can now remove the FrostFramework folder.')
@@ -88,6 +101,9 @@ def setup(action):
         api.safe_path(FW,'Maps').mkdir(exist_ok=True)
         api.safe_path(FW,'updates').mkdir(exist_ok=True)
         old=api.read_json(app_state,0o600) if os.path.lexists(app_state) else None
+        manage.prepare_native(paths)
+        for name in api.BRIDGE_COMMANDS:
+            api.safe_path(FW,name).chmod(0o755)
         retired=sum(1 for p in (paths.runtime/'Transactions').glob('*/Retired-*/Frostpunk.app')
                     if p.resolve()==p and p.is_dir())
         if retired:
@@ -107,9 +123,9 @@ def setup(action):
             vfs.verify_overlay(FW/'Repository')
             say('FrostFramework is already installed.')
         else:
-            api.require(not repo_state.exists(),'Previous installation detected. Run Uninstall.command first.')
+            api.require(not repo_state.exists(),'Previous installation detected. Run python3 -I -B FrostFramework/Tools/setup.py remove first.')
             if old is not None:
-                api.require(old['status'] in ('ROLLED_BACK','REMOVED'),'Run Uninstall.command to recover the installation.')
+                api.require(old['status'] in ('ROLLED_BACK','REMOVED'),'Run python3 -I -B FrostFramework/Tools/setup.py remove to recover.')
                 folder,backup=manage.transaction_paths(paths,old)
                 api.require(not os.path.lexists(backup),'Original backup still present. Files preserved.')
                 manage.require_tree(paths.app,api.read_json(folder/'OriginalManifest.json'))
@@ -125,7 +141,7 @@ def setup(action):
             except BaseException:
                 status=api.read_json(app_state,0o600)['status'] if app_state.exists() else None
                 if status=='REGISTRATION_PENDING':
-                    say('Registration pending. Keep the game closed and retry Install.command in this folder. Uninstall.command restores the original.')
+                    say('Registration pending. Keep the game closed and retry python3 -I -B FrostFramework/Tools/setup.py install in the game folder. Use remove to restore the original.')
                 if repo_state.is_file() and status in (None,'ROLLED_BACK'):
                     vfs.uninstall(FW,paths.app,SUPPORT,rollback=True)
                 raise

@@ -712,9 +712,10 @@ def compile_menu(repo,menus,*,digests=None,composer=None):
         for slot,menu in enumerate(cities):
             hud.contribute(menu['prefix'])
             frost_ui.add_city(hud,root,menu['prefix'],menu['frostUI']['version'],slot)
+        sheet=frost_ui.selection_sources(repo,hud,ROW,HEADER) if any(c['version']==3 for c in cards) else None
         for slot,card in enumerate(cards):
             hud.contribute(card['prefix'])
-            frost_ui.add_card(hud,root,card,slot)
+            frost_ui.add_card(hud,root,card,slot,sheet)
         panels[frost_ui.CITY[0]]=hud
     if unified:
         editor=Builder(sources[2],b.selector,sources[3],composer=composer,ident=0x27f609fb)

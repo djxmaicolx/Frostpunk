@@ -262,7 +262,34 @@ def file_record(path):
             'mode': stat.S_IMODE(after.st_mode)}
 
 
-def module_manifest():
+LOCAL_NATIVE = {'FrostAppEntry': 0o755, 'RegisterApp': 0o755, 'Native/Behaviors.a': 0o644}
+NATIVE_RECORD = 'NativeBuild.json'
+BRIDGE_COMMANDS = {'Bridge/' + name for name in ('frostcmd', 'frostctl', 'frostshell')}
+
+
+def installed_files(files):
+    return {name: dict(item, mode=0o755) if name in BRIDGE_COMMANDS else item
+            for name, item in files.items()}
+
+
+def native_records(raw, manifest_hash):
+    record = parse_json(raw)
+    files = record['files']
+    require(record['manifest'] == manifest_hash and files.keys() == LOCAL_NATIVE.keys(),
+            'Local build does not match AppEntry.')
+    for name, item in files.items():
+        require(valid_item(item) and item['mode'] == LOCAL_NATIVE[name], 'Invalid local build record.')
+    return files
+
+
+def verify_native(module):
+    raw, _ = read_verified(safe_path(module, NATIVE_RECORD), 0o600)
+    records = native_records(raw, file_record(module / 'Manifest.json')['sha256'])
+    for name, item in records.items():
+        require(read_verified(safe_path(module, name))[1] == item, 'Local build changed · ' + name)
+
+
+def module_manifest(*, package_only=False):
     manifest = read_json(HERE / 'Manifest.json', 0o644)
     require(manifest.get('version') == VERSION and manifest.get('schema') == 1,
             'Incompatible AppEntry manifest.')
@@ -272,7 +299,15 @@ def module_manifest():
                 'Native/MenuGate.h', 'Native/Interface.m', 'Native/ObjectReader.h',
                 'mods.py', 'Native/ModAPI.h', 'Native/ModLoader.m',
                 'Native/SceneGate.h', 'Native/JosefinSans.ttf', 'Native/JosefinSans-OFL.txt',
-                'Native/InputOwnership.h', 'Native/AppEntry.c', ENTRY, 'RegisterApp'}
+                'Native/InputOwnership.h', 'Native/AppEntry.c', 'Native/RegisterApp.c'}
+    local = manifest.get('localBuild', False)
+    if local:
+        required.update({'Native/Behaviors.h', 'Native/Behaviors/host.c', 'Native/Behaviors/lua.h',
+                         'Native/Behaviors/json.lua', 'Native/Behaviors/runtime.lua',
+                         'MapDocuments/controller.py', 'editor_resources.py'})
+        require(not (set(LOCAL_NATIVE) | {NATIVE_RECORD}).intersection(files), 'Unexpected native binary.')
+    else:
+        required.update({ENTRY, 'RegisterApp'})
     required.update({
         'session_composer.py', 'gameplay_resources.py', 'frostconfig.py', 'frostupdates.py',
         'frostcampaign.py', 'frostmenu.py', 'frost_ui.py', 'menu_templates.py', 'menu_resources.py',
@@ -291,6 +326,8 @@ def module_manifest():
     for rel, expected in files.items():
         require(canonical(rel) and valid_item(expected), 'Invalid manifest entry.')
         require(file_record(safe_path(HERE, rel)) == expected, 'AppEntry component changed · ' + rel)
+    if local and not package_only:
+        verify_native(HERE)
     return manifest
 
 
@@ -305,9 +342,9 @@ def verify_links(app, links):
 
 def effective_baseline(paths, state, original):
     require(state.get('status') != 'REGISTRATION_PENDING',
-            'Registration pending. Close the game and run Install.command again in the same folder.')
+            'Registration pending. Close the game and run python3 -I -B FrostFramework/Tools/setup.py install again in the same folder.')
     require(state.get('version') == VERSION and state.get('status') == 'INSTALLED',
-            'Installation is incomplete. Close the game and run Uninstall.command to recover.')
+            'Installation is incomplete. Close the game and run python3 -I -B FrostFramework/Tools/setup.py remove to recover.')
     require(state.get('game') == str(paths.game) and state.get('framework') == str(paths.framework),
             'Journal belongs to another installation.')
     expected = state['installed_protected']

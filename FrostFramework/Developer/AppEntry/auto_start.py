@@ -186,6 +186,70 @@ def compile_resources(framework, output, plan, packages, menus, layer):
         raise
 
 
+def retire_interrupted_probe(framework, output, host, session, reader, install, environment):
+
+
+
+    require = integration.require
+    flag = framework / 'Bridge/pending.flag'
+    if not os.path.lexists(flag):
+        return False
+    session.require_developer_output(output, framework)
+    with session.bridge_guard(framework):
+        session.game_closed(environment)
+        host.verify_backend(framework, install)
+        for name in ('Console/active.json', 'L3b/active.json', 'L3b/TrialState.json'):
+            require(not os.path.lexists(framework / 'Runtime' / name), 'Native session retained.')
+        result = integration.read_json(output / 'Result.json', 0o600)
+        probe = integration.read_json(output / 'Connection.json', 0o600)
+        require(result['run'] == output.name and result['status'] == 'BLOCKED'
+                and result['game_started'] is True and result['evidence_scope'] == 'POST_EXIT'
+                and result['process_still_running'] is False and result['game_exit_code'] == 0
+                and 'connection' not in result and 'shell_exit_code' not in result
+                and all(result['integrity'][key] is True for key in
+                        ('game_files_match_reference', 'framework_sources_unchanged', 'config_unchanged')),
+                'Incomplete game exit.')
+        sid, rid = integration.read_verified(flag, 0o600, 128)[0].decode('ascii').split()
+        token = 'FROST DEVELOPER ' + output.name[:8]
+        require(all(str(uuid.UUID(v)).upper() == v for v in (sid, rid))
+                and result['pid'] == probe['identity']['pid'] and result['bridge'] == probe['identity']
+                and result['bridge']['session'] == sid and probe['attempts'] == 1
+                and probe['automatic_retries'] is False and probe['status'] == 'UNVERIFIED'
+                and probe['verified'] is False and probe['returncode'] == 2
+                and probe['code'] == 'print("' + token + '")' and probe['expected_output'] == token,
+                'Not an interrupted startup probe.')
+        receipt = (f'[frostcmd] Request: {rid}\n'
+                   '[frostcmd] ERROR: Expected exactly one Frostpunk process\n')
+        require(integration.read_verified(output / 'Connection.stdout.txt', 0o600, 1024)[0]
+                == receipt.encode('ascii'), 'Unexpected startup receipt.')
+        log = result['console_output']
+        assessment = log['assessment']
+        require(assessment['status'] == 'FRESH_NO_EXACT_OUTPUT' and assessment['fresh'] is True
+                and assessment['expected_output'] == token and assessment['exact_output_line_count'] == 0,
+                'Ambiguous probe output.')
+        lines = host.archived_probe_lines(output / 'ConsoleOutput.After.html', reader,
+                                          log['after']['file']['sha256'], token)
+        require(lines == ['[FFBRIDGE] VERSION 0.1.4-l3b.1', f'[FFBRIDGE] READY {sid}'],
+                'Unexpected Bridge activity.')
+        client = host.bridge_client(framework)
+        original = host.probe_mailbox(framework, reader, client, sid, rid, token)
+        require(integration.read_json(output / 'Mailbox.Blocked.json', 0o600) == probe['mailbox'],
+                'Mailbox report changed.')
+        for name, snapshot in original.items():
+            saved = integration.read_verified(output / ('Mailbox.Blocked.' + name), 0o600, 1024)[1]
+            require(saved['sha256'] == snapshot['sha256']
+                    and probe['mailbox']['files'][name]['snapshot'] == snapshot, 'Probe backup mismatch.')
+
+
+        target = output / 'Mailbox.Unconfirmed.pending.flag'
+        session.game_closed(environment)
+        require(not os.path.lexists(target) and
+                host.probe_mailbox(framework, reader, client, sid, rid, token) == original,
+                'Mailbox changed before retirement.')
+        flag.rename(target)
+        return True
+
+
 def run_start(host, session, reader, codec, terminal, baseline, install, game, output, environment):
     act = host.act
     state = {'schema': 1, 'kind': 'FROSTFRAMEWORK_DEVELOPER_SESSION', 'version': act.VERSION,
@@ -389,6 +453,14 @@ def run_start(host, session, reader, codec, terminal, baseline, install, game, o
         if process is not None and not running and process.returncode != 0:
             state['status'] = 'GAME_EXIT_REVIEW_REQUIRED'
         reader.write_json(output / 'Result.json', state)
+        if (state['status'] == 'BLOCKED' and state['evidence_scope'] == 'POST_EXIT'
+                and 'bridge' in state and 'connection' not in state and context is not None):
+            try:
+                if retire_interrupted_probe(framework, output, host, session, reader, install, environment):
+                    universal_log.append(framework, 'Bridge',
+                                         'Startup probe archived without confirmation or replay', output.name)
+            except (OSError, ValueError, RuntimeError, TypeError, KeyError, subprocess.SubprocessError) as error:
+                universal_log.event(framework, 'Bridge', 'Probe review required · ' + str(error), 'WARN')
         archive = host.finish_log(reader, output)
         if state['status'] != 'SESSION_COMPLETE':
             print('Review session', state['status'], flush=True)

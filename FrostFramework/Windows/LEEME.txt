@@ -1,15 +1,43 @@
 FrostFramework @RELEASE@ · Windows x64 · Steam 1.6.2 (20303936)
-Revisión b12 de prueba. Versión compartida con macOS. Usa NTFS.
+Instalación
+Cierra el juego. Usa una instalación de Steam 1.6.2 sobre NTFS y una carpeta
+con permiso de escritura. Si ya hay otro dinput8.dll, respáldalo y comprueba
+la compatibilidad antes de continuar. No mezcles cargadores.
+Extrae dinput8.dll, dinput8.ini y FrostFramework/ junto a Frostpunk.exe.
+Pulsa Jugar en Steam. El framework incluye Python y prepara los mods en el
+proceso del juego. En el primer inicio crea FrostFramework/Mods si falta.
+
+Prueba
+Busca FROST FRAMEWORK · READY arriba a la izquierda del menú. Comprueba Lua y
+los mods por separado. Abre FrostFramework/FrostFramework.log y localiza
+AUTO OK. Si aparece ERROR, cierra sin guardar antes de revisar la instalación.
+Al cerrar, EXIT OK indica que se retiró la sesión con el mismo identificador.
+EXIT DEFERRED indica que la limpieza continuará en el siguiente inicio.
+Puede quedar Active si un archivo sigue en uso, por ejemplo una DLL de mod.
+Tras un cierre forzado puede faltar la línea de salida. Vuelve a abrir desde
+Steam y comprueba «Sesión anterior retirada». Si hay una colisión, conserva
+Active y el registro. No borres manualmente los DAT o IDX del juego.
+
+Actualización
+Con el juego cerrado, extrae el ZIP nuevo sobre la misma carpeta y acepta
+reemplazar los archivos del paquete. Conserva Mods, Maps, updates, Behaviors,
+Active y tus registros. Usa la opción de combinar carpetas del gestor.
+Si vienes de la edición con iniciadores, aparta una sola vez la antigua
+carpeta Runtime y los cinco iniciadores de FrostFramework antes de extraer.
+Las utilidades antiguas de Windows FrostTrainer y FrostMapEditor necesitan
+el intérprete externo anterior. Déjalas desactivadas con esta edición.
+
+Desinstalación
+Si queda Active, crea el archivo vacío FrostFramework/Retirar.txt con el juego
+cerrado. Pulsa Jugar, espera REMOVE OK en el registro y cierra sin guardar.
+Este archivo impide activar mods hasta que lo quites. Si persiste Active,
+conserva la instalación y revisa el registro. Cuando ya no haya Active, guarda
+tus datos y aparta FrostFramework, dinput8.dll y dinput8.ini del directorio del
+juego. Restaura los archivos previos si los habías respaldado.
+
+Mods
 Los mods de datos usan framework >=0.5 y gameVersion 1.6.1 como perfil de origen.
-El lector verifica Steam 1.6.2 por separado. Se mantienen los perfiles anteriores.
-
-Pulsa Jugar en Steam. En el menú principal busca FROST FRAMEWORK · READY arriba
-a la izquierda. El texto pertenece a la plantilla del panel. Comprueba por
-separado la ejecución de Lua y los mods. Al salir espera la línea EXIT OK en
-FrostFramework.log. La preparación se registra con AUTO OK y el mismo token.
-El auxiliar de cierre espera al proceso concreto. Si hay un corte, la siguiente
-apertura recupera la sesión. Conserva Active si se notifica una colisión.
-
+El lector verifica Steam 1.6.2 por separado.
 Cierra el juego antes de cambiar Mods. Coloca cada ZIP de datos de un mod
 sin extraer o su carpeta, nunca ambos. Para ZIP con varios mods, extrae sus
 carpetas con mod.json. Solo una ciudad por sesión. Prueba FrostCity en una
@@ -31,15 +59,6 @@ Para datos usa updates/<id>/update.json con FrostUpdate/1 o /2, gameVersion
 1.6.2 y las huellas de esta edición. Se procesan antes de los mods y conservan
 prioridad sobre los cambios de estos. Frost162 y la reparación de vídeo de Mac
 no corresponden a Windows. No copies ejecutables ni archivos del juego allí.
-
-Para instalar en una copia limpia, coloca dinput8.dll, dinput8.ini y la carpeta
-FrostFramework junto a Frostpunk.exe. Para actualizar, extrae el paquete de
-confianza fuera del juego. Arrastra la carpeta que contiene Frostpunk.exe a
-Actualizar.cmd del paquete nuevo. Se conservan Mods, Maps, updates y registros.
-Si la copia anterior carece de Package.json, requiere migración supervisada.
-Comprobar.cmd valida sin publicar. Preparar.cmd prepara una sesión manual.
-Usa Retirar.cmd con el juego cerrado antes de desinstalar. Una vez retirados
-los enlaces, aparta los tres elementos instalados. No borres los DAT/IDX base.
 
 Incluye CPython 3.13.12 x64 de python.org (Runtime/LICENSE.txt) y Ultimate ASI
 Loader v10.1.4 x64 de ThirteenAG (LICENSE-UAL.txt). No modifica Frostpunk.exe.

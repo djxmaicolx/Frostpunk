@@ -1,4 +1,4 @@
-"""Arranque ASI en una botella temporal existente de CrossOver. Sin Steam ni juego."""
+"""Run the ASI in an existing test bottle without Steam or the game."""
 import json,time
 import os
 from pathlib import Path
@@ -17,19 +17,23 @@ with zipfile.ZipFile(package) as z:
     assert all(not n.endswith(('.lib','.obj','.pdb')) for n in z.namelist())
     z.extractall(folder)
 home=folder/'FrostFramework'
+(home/'Mods').mkdir(exist_ok=True)
 sys.path.insert(0,str(home/'Runtime'))
 import city_windows as win
 import platform_windows as platform
 
-# Conservar el lector auténtico para calcular la referencia desde el perfil real.
+# Use the original reader to establish the reference.
 base,occupied=win.originals(game)
 exe=folder/'Frostpunk.exe'
 subprocess.run(['zig','cc','-target','x86_64-windows-gnu','-Os','-s','-Wall','-Werror',
                 '-DDIRECTINPUT_VERSION=0x0800','bench.c','-ldinput8','-ldxguid','-o',str(exe)],
                cwd=HERE,check=True)
-# Solo la copia desechable del banco reconoce la huella del ejecutable sintético.
+# Only the temporary copy knows the test executable fingerprint.
 reader=home/'Runtime/city_windows.py'
 reader.write_text(reader.read_text().replace(win.EXE,win.sha(exe.read_bytes())))
+runtime=home/'Runtime/runtime.py'
+original_runtime=runtime.read_bytes()
+runtime.write_bytes(original_runtime+b'\n'+(HERE/'check_imports.py').read_bytes())
 (folder/'steam_appid.txt').write_bytes((game/'steam_appid.txt').read_bytes())
 for family in win.INDEX:
     idx=(game/(family+'.idx')).read_bytes()
@@ -94,16 +98,43 @@ def launch(source,plugin=False,behavior=False):
     stdout,stderr=run.communicate(timeout=50)
     flag.unlink()
     assert run.returncode==0,(stdout,stderr)
-    lines=wait_for('EXIT OK')
+    lines=wait_for('EXIT DEFERRED' if plugin or behavior else 'EXIT OK')
     print(stdout.strip(),lines,flush=True)
     assert 'DirectInput 0x00000000' in stdout
     assert 'PID '+stdout.strip().split()[-1] in lines
-    assert lines.count('AUTO OK')==lines.count('EXIT OK')==1
-    assert not (home/'Active').exists()
+    assert lines.count('AUTO OK')==lines.count('EXIT OK')+lines.count('EXIT DEFERRED')==1
+    assert (home/'Active').exists()==(plugin or behavior)
     win.clean_slots(folder)
 
-for source in [None,*sources[:2],None]:launch(source)
+launch(None)
+assert 'IMPORT OK' in (home/'FrostFramework.log').read_text()
+runtime.write_bytes(original_runtime)
+for source in [*sources[:2],None]:launch(source)
 if len(sources)==3:
     launch(None,behavior=True)
     (home/'Mods/red_electrica').rename(home/'Mods/red_electrica.disabled')
 launch(None,True)
+
+(home/'Mods/Probe').rename(home/'Mods/Probe.disabled')
+(home/'Mods/Enabled.json').unlink()
+launch(None)
+
+# A Python failure must return control to the host. Exit 3 means no new session.
+# Exercise removal without activating a new session.
+def without_session(term):
+    log=home/'FrostFramework.log'
+    previous=log.stat().st_size
+    result=subprocess.run([wine,'--bottle',bottle,'--dll','dinput8=n,b',str(exe)],
+                          capture_output=True,cwd=folder,timeout=50)
+    lines=log.read_bytes()[previous:].decode()
+    assert result.returncode==3 and term in lines,(result.returncode,lines)
+    assert 'AUTO OK' not in lines and not (home/'Active').exists()
+    win.clean_slots(folder)
+    print(term,'OK',flush=True)
+
+bad=home/'Mods/bad.zip'
+bad.write_bytes(b'broken')
+without_session('AUTO ERROR runtime.auto')
+bad.unlink()
+(home/'Retirar.txt').touch()
+without_session('REMOVE OK')

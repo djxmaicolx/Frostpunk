@@ -4,19 +4,33 @@ Use [the ZIP for your platform](../README.md#source-and-downloads). Back up your
 
 ## macOS · Steam Frostpunk 1.6.1
 
-1. Use an APFS game volume, Apple Command Line Tools with Clang and system Python 3.9 or later. Apple silicon also needs Rosetta for the x86_64 game.
-2. Launch the unmodified game once, reach the main menu and quit. Extract the framework ZIP beside `Frostpunk.app` and open `FrostFramework/Install.command`.
-3. Keep Steam running and open Frostpunk normally. Look for **FROST FRAMEWORK · READY**. Type `:help` in FrostShell for commands.
+Use an APFS game volume, Apple Command Line Tools with Clang and Python 3.9 or later. Apple silicon also needs Rosetta for the x86_64 game. If the tools are missing, run `xcode-select --install` and wait for installation to finish.
 
-The installer reads startup resources from the local Steam installation and preserves the original application in its transaction directory. It generates a supplementary startup archive and configures the game's external repository. [How the macOS entry point works](research/engine.md#how-the-macos-entry-point-works)
+1. Launch the unmodified game once, reach the main menu and quit.
+2. Extract the [macOS ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-macOS.zip) and place `FrostFramework` beside `Frostpunk.app`. For an existing installation, use the [update instructions](#update-an-existing-mac-installation) first.
+3. In Terminal, type `cd` followed by a space. Drag the folder containing `Frostpunk.app` from Finder into Terminal and press Return. Run the following command without sudo.
+
+```sh
+python3 -I -B FrostFramework/Tools/setup.py install
+```
+
+Wait for confirmation. With Steam running, open the same `Frostpunk.app`. Look for **FROST FRAMEWORK · READY** at the main menu. Type `:help` in FrostShell for commands.
+
+The installer builds and signs two helpers, compiles the Lua 5.4.8 behavior library and enables three Bridge commands. It keeps the original app in its transaction directory and prepares startup resources from your Steam installation. If registration is pending, keep the backup, correct the reported problem and repeat the install command. [How the macOS entry point works](research/engine.md#how-the-macos-entry-point-works)
 
 ### Update an existing Mac installation
 
-The previous public macOS b12 package can update directly. Close Frostpunk and FrostShell. Keep the existing installation and its original backup in place.
+Close Frostpunk and FrostShell. Back up your saves, mods, maps and updates. Leave the installed framework and its original app backup in place. Extract the new ZIP into an empty folder outside Steam. Never merge Mac framework folders.
 
-1. Extract the [macOS 0.6 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-macOS.zip) into a separate folder outside Steam. Never merge its contents into the installed folder.
-2. Run `Update.command` from the extracted copy. Wait for **Updated and verified** or **Already up to date**. The updater preserves `Mods` and `updates`. If interrupted, retain both folders and rerun the same command.
-3. Start the intended `Frostpunk.app` with Steam running. Check the readiness indicator and your mod list before loading a city. If the updater rejects a modified installation, keep the backup and follow [recovery and removal](#recovery-and-removal).
+**Coming from the previous GitHub ZIP with `Install.command`?** Its package fingerprint starts with `53c73640` (SHA-256 of `FrostFramework/Tools/Package.json`). The new updater does not accept that revision even though both versions say 0.6. Follow [Mac removal](#recovery-and-removal) using the installed copy. Once restoration succeeds, move the entire old framework folder to a safe location outside Steam. Follow the fresh install steps above. Restore compatible user content selectively. Keep the new `Runtime`, `Repository` and managed files intact.
+
+**For supported installations**, open Terminal in the separate folder containing the newly extracted `FrostFramework` directory and run the following command.
+
+```sh
+python3 -I -B FrostFramework/Tools/setup.py update
+```
+
+Wait for **Updated and verified** or **Already up to date**. If interrupted, retain both folders and rerun the same command. If the updater reports modified files or a missing backup, stop and check the log before making changes. Once complete, check the readiness indicator and your mod list before loading a city.
 
 ### FrostEditor on macOS
 
@@ -32,16 +46,18 @@ The current installer requires the matching macOS 0.6 package and Frost162 as th
 
 ## Windows x64 · Steam Frostpunk 1.6.2
 
-1. Use Steam build 20303936 on NTFS. Launch the original game to the main menu and quit.
-2. Extract the ZIP. Place `FrostFramework`, `dinput8.dll` and `dinput8.ini` beside `Frostpunk.exe`. Check the package’s `FrostFramework\LEEME.txt` before replacing a loader you already use.
-3. Run `FrostFramework\Comprobar.cmd` to validate the installation. Keep Steam running for the normal launch.
-4. For an existing installation, close the game. Drag the new ZIP onto `Actualizar.cmd` from the extracted update package rather than overlaying folders.
+1. Use Steam build 20303936 on a writable NTFS volume. Launch the original game to the main menu and quit. Back up any existing loader and check compatibility before proceeding. Use one loader at a time.
+2. Extract [the Windows ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-Windows.zip) so that `FrostFramework`, `dinput8.dll` and `dinput8.ini` sit beside `Frostpunk.exe`.
+3. Press **Play** in Steam. The framework includes Python and creates `FrostFramework/Mods` on first launch. Look for **FROST FRAMEWORK · READY** at the menu and `AUTO OK` in `FrostFramework/FrostFramework.log`. If you see an error, quit without saving and check the log.
+4. After quitting, look for `EXIT OK`. With `EXIT DEFERRED`, the next launch will retry cleanup. After a forced exit, keep `Active` intact and start through Steam again. If recovery reports a conflict, keep the files and the log. Never manually remove game DAT or IDX files.
+
+**Updating Windows**. Close the game. If migrating from the previous edition, first move the old `FrostFramework/Runtime` and its five launchers (`Actualizar.cmd`, `Comprobar.cmd`, `Iniciar.cmd`, `Preparar.cmd`, `Retirar.cmd` in `FrostFramework`) outside the game. Extract the new ZIP beside the executable, merge folders and replace package files. Preserve `Mods`, `Maps`, `updates`, `Behaviors`, `Active` and logs.
 
 ### Windows FrostEditor and utilities
 
 Extract FrostEditor outside Steam, open `FrostEditor.exe`, and select the Steam copy of `Frostpunk.exe`. The app uses a local browser and includes its Python runtime. In the editor, save an editable project or export a mod ZIP for use in the game.
 
-For FrostMapEditor and FrostTrainer, extract each mod folder into `FrostFramework\Mods` and run its `Activar.cmd` with the game closed. Use `Abrir.cmd` for its browser UI. Export changes, close the game, place the generated data ZIP in `Mods`, and run `Comprobar.cmd` before launching again. Use `Desactivar.cmd` to disable a native Windows panel.
+Leave Windows FrostMapEditor and FrostTrainer 0.1.0 disabled. Both require the previous interpreter layout. The standalone Windows FrostEditor has its own runtime.
 
 ## Add a mod
 
@@ -55,6 +71,14 @@ Close the game and FrostShell first. FrostFramework 0.6 accepts a supported sing
 
 If `MOD_CONFLICT` reports two mods, close the game and move one of them out of `Mods`. Recheck with a fresh city. Removing a mod can leave saved changes behind. Retain the original mod for cities that depend on it.
 
-Move an unwanted mod or preset out of `Mods` with the game closed. For complete removal on macOS, run `Uninstall.command` and wait for restoration before verifying files through Steam. On Windows use `Retirar.cmd` and follow the package guide to remove the loader. Retain the framework directory and backups if restoration reports an error.
+**macOS**. Close Frostpunk and FrostShell. Open Terminal in the game folder containing the installed framework and run the following command.
+
+```sh
+python3 -I -B FrostFramework/Tools/setup.py remove
+```
+
+Wait for restoration to finish before moving the folder, updating the game or verifying files through Steam. If removal fails, keep the entire framework and its backups. Check `FrostFramework/Logs/FrostFramework.log`.
+
+**Windows**. With the game closed, check for `FrostFramework/Active`. If present, create an empty `FrostFramework/Retirar.txt`, press **Play** in Steam, wait for `REMOVE OK` in the log and close without saving. If `Active` remains, keep the installation and investigate the log. Once `Active` is gone, back up your data, move `FrostFramework`, `dinput8.dll` and `dinput8.ini` out of the game directory and restore any previous files you backed up.
 
 [Back to the project](../README.md)
