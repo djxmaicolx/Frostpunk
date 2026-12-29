@@ -38,7 +38,7 @@ The external FrostEditor can prepare terrain from a height map, place objects an
 
 ## In-game map editor
 
-FrostMapEditor opens from the Frostpunk main menu on macOS. Development sessions tested terrain height, leveling, placement, movement, undo, project save and reopen, and loading an edited scene as a city in The Last Autumn. The public 0.4.0 installer generates six campaign layouts and 150 object entries from a local Steam copy. It passed installation, upgrade with backup, AUTO mounting and removal checks in an isolated game copy. The clean-install interactive test of that package remains open. The Windows edition exports edits for the next launch through its companion utility. [macOS editor and requirements](../../FrostFramework/Mods/FrostMapEditor/) · [Windows utility](../../FrostFramework/Windows/Utilities/Map/)
+FrostMapEditor opens from the Frostpunk main menu on macOS. Development sessions tested terrain height, leveling, placement, movement, undo, project save and reopen, and loading an edited scene as a city in The Last Autumn. The public 0.4.0 installer generates six campaign layouts and 150 object entries from a local Steam copy. It passed installation, upgrade with backup, AUTO mounting and removal checks in an isolated game copy. The clean-install interactive test of that package remains open. The Windows edition exports edits for the next launch through its companion utility. [macOS editor and requirements](../install.md#frostmapeditor-for-macos) · [Windows utility](../../FrostFramework/Windows/Utilities/Map/)
 
 ### Exchanging map revisions
 

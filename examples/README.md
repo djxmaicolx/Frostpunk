@@ -18,7 +18,7 @@ From the repository root, run the following command with Python 3.9 or later. Ch
 python3 -B sdk/pack_example.py ThermalCharter ThermalCharter.zip
 ```
 
-1. Install [FrostFramework 0.6 and Frost162 1.0.0 on macOS](../docs/install.md). Back up your saves. Close Frostpunk and FrostShell.
+1. Install [FrostFramework 0.6 on macOS](../docs/install.md#macos--steam-frostpunk-161). For the optional update, follow the [Frost162 guide](../FrostFramework/Updates/Frost162/). Back up your saves. Close Frostpunk and FrostShell.
 2. Place only the resulting ZIP in `FrostFramework/Mods`. Keep one copy of each mod ID. Start in AUTO mode.
 3. For ThermalCharter, start a disposable A New Home city and check the new law, the change in hope and the wait until another law is available.
 4. Quit and remove the ZIP. Start another fresh city to compare the original rules. Keep any saves made with the mod separate.

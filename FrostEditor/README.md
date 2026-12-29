@@ -4,7 +4,11 @@ FrostEditor is a standalone editor for the original Frostpunk. Build a mod in a 
 
 [Download the Apple silicon app](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.40.0-macOS.zip) · [Verify the ZIP](../downloads/SHA256SUMS) · [Install FrostFramework](../docs/install.md) · [Screenshot gallery](../docs/gallery.md) · [Research and tests](../docs/research/)
 
+New releases are on hold while I finish a campaign and its step-by-step authoring guide. The current Mac and Windows downloads remain available.
+
 ## First launch
+
+**Check compatibility first.** FrostEditor 0.40.0 can use the base game. If you have Frost162 installed, the editor expects 1.0.0. For validation and export, see the [matching Mac framework and update](../docs/install.md#frosteditor-on-macos).
 
 1. Use an Apple silicon Mac with macOS 14 or later and Steam Frostpunk 1.6.1 installed. Install Apple Command Line Tools with Python 3.9 or later and FFmpeg. Keep at least 5 GiB free for preparation.
 2. Extract the application to a writable folder and keep the adjacent `FrostEditor Cache` folder with it. Back up existing projects before changing versions. The app has an ad hoc signature and is not notarized.
@@ -23,20 +27,21 @@ The **Library** lists the resources prepared on this Mac. A clean Steam cache te
 
 Before exporting, review the list of changes, apply wanted drafts, save the project and validate its current revision. Keep a backup before opening a project in an older editor. A scene placement can be removed independently of its source model.
 
-Install only supported exports with the [matching macOS framework](../docs/install.md#add-a-mod). Some validation and export paths require that installation. Keep editor-only building profiles out of the game. Use a disposable city to check placement, behavior, save and reload, then remove the mod with the game closed.
+Install only supported exports with the [matching macOS framework](../docs/install.md#frosteditor-on-macos). Some validation and export paths require that installation. Keep editor-only building profiles out of the game. Use a disposable city to check placement, behavior, save and reload, then remove the mod with the game closed.
 
 ## Build inputs
 
-Close Frostpunk before compiling. From the repository root, use Apple Command Line Tools and Python 3.12. Choose an unused application path. Keep both macOS ZIPs in `downloads` and verify their checksums first.
+Close Frostpunk before compiling. Use Apple Command Line Tools, Python 3.12 and a full Git checkout. The released editor checks an earlier framework ZIP and its matching SDK. From the repository root, extract [the matching revision](https://github.com/djxmaicolx/Frostpunk/tree/0762fc3328242c9577a3b45aec22f54b97c7bb1e) into a new directory.
 
 ```sh
+mkdir editor-source
+git archive 0762fc3328242c9577a3b45aec22f54b97c7bb1e | tar -x -C editor-source
+cd editor-source
 python3 -B FrostFramework/check.py
 mkdir -p build
 python3.12 -B FrostEditor/build.py --output "$PWD/build/FrostEditor-0.40.0.app"
 codesign --verify --deep --strict build/FrostEditor-0.40.0.app
 ```
-
-The current 0.40.0 Mac download includes updated SDK files and validation hashes for the source-only framework. Use the matching pair of downloads.
 
 The [builder](build.py) compiles Swift and the behavior runtime, takes the compatibility profiles from the framework ZIP and imports the original Creator model, textures and tracks from the editor ZIP. The [bundle audit](Build/audit_bundle.py) checks the resource inventory. Keep the release ZIPs available for local rebuilds. Tests of the extended research catalog require additional local inputs.
 

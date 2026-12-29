@@ -4,6 +4,8 @@ Create a city, change a recipe or write a campaign for the original **Frostpunk*
 
 [Install or update](docs/install.md) · [Download packages](#source-and-downloads) · [Make a first mod](#make-your-own-mod) · [Screenshots](docs/gallery.md) · [Read the test results](docs/research/)
 
+**FrostEditor release update.** New editor releases are on hold while I finish a campaign and a step-by-step guide to building it in FrostEditor. You can still [download the current editors](#source-and-downloads). FrostFramework and mod updates continue.
+
 [![Winterhome at dusk in FrostEditor with lit streets around the Generator](docs/images/editor/winterhome.jpg)](docs/gallery.md#city-views)
 
 *The Fall of Winterhome in FrostEditor 0.40.0 for macOS.* [Explore all 17 editor screenshots](docs/gallery.md)
@@ -40,15 +42,15 @@ Choose a ZIP for your platform. Source folders are for development. Back up save
 | --- | --- | --- | --- |
 | Frostland | [Atlas and Python tools](Frostland/) | [Python kit ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/Frostland-Atlas.zip) | — |
 | FrostFramework | [Core and macOS host](FrostFramework/) · [Windows host](FrostFramework/Windows/) | [0.6 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-macOS.zip) | [0.6 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-Windows.zip) |
-| Frost162 · **Unofficial 1.6.2 update** | [Source and installation guide](FrostFramework/Updates/Frost162/) | [Nexus Mods · Update files](https://www.nexusmods.com/frostpunk/mods/18?tab=files) | — |
+| Frost162 · Unofficial 1.6.2 update | [Install guide and 1.0.0 generator](FrostFramework/Updates/Frost162/) | [1.0.1 · Nexus Mods → Update files](https://www.nexusmods.com/frostpunk/mods/18?tab=files) | — |
 | FrostEditor | [macOS editor](FrostEditor/) · [Windows editor](FrostEditor/Windows/) | [0.40.0 arm64 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.40.0-macOS.zip) | [0.39.0 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-Windows.zip) |
-| FrostMapEditor | [macOS mod](FrostFramework/Mods/FrostMapEditor/) · [Windows utility](FrostFramework/Windows/Utilities/Map/) | [0.4.0 installer ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.4.0-macOS-Installer.zip) | [Legacy 0.1.0 · incompatible](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.1.0-Windows.zip) |
+| FrostMapEditor | [macOS requirements](docs/install.md#frostmapeditor-for-macos) · [Windows utility](FrostFramework/Windows/Utilities/Map/) | [0.4.0 installer · requires earlier Mac files](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.4.0-macOS-Installer.zip) | [Legacy 0.1.0 · incompatible](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.1.0-Windows.zip) |
 | FrostTrainer | [Shared HUD and native modules](FrostFramework/Mods/FrostTrainer/) | [1.4.0 universal ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-1.4.0.zip) | [Same 1.4.0 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-1.4.0.zip) |
 | FrostMultiplayer | [macOS mod](FrostFramework/Mods/FrostMultiplayer/) · [test setup](docs/multiplayer.md) | [0.16.1 alpha ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMultiplayer-0.16.1-alpha-macOS.zip) | — |
 
 ### Windows and macOS compatibility
 
-- **macOS** targets Steam Frostpunk 1.6.1. FrostEditor runs on Apple silicon with macOS 14 or later. The game uses Rosetta on Apple silicon. For the existing editor and map installer, check [Mac version compatibility](docs/install.md#frosteditor-on-macos) before updating.
+- **macOS** targets Steam Frostpunk 1.6.1. FrostEditor runs on Apple silicon with macOS 14 or later. The game uses Rosetta on Apple silicon. For the Winterhome introduction fix, use [Frost162 1.0.1](FrostFramework/Updates/Frost162/). Before using the released editors, check [which Mac files they accept](docs/install.md#frosteditor-on-macos).
 - **Installing or updating on Mac** requires Terminal. The installer compiles the native helpers locally. [Check the migration steps](docs/install.md#update-an-existing-mac-installation) before replacing any files. Several releases share version 0.6 and build 14.
 - **Windows x64** targets Steam 1.6.2, build 20303936. Extract the loader and framework beside the game and press **Play** in Steam. Python is included. Replace the old Trainer folder before using 1.4.0. Keep the legacy Windows map utility disabled. [See the Windows test results](docs/research/tools.md#framework-and-platform-scope).
 - **Multiplayer** is an experimental alpha with a [separate test setup](docs/multiplayer.md). Compatibility with the current framework is unconfirmed.

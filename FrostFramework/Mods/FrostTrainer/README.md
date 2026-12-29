@@ -4,7 +4,7 @@
 
 1. Close Frostpunk and FrostShell. Move older copies of FrostTrainer out of `Mods`.
 2. Extract the entire `FrostTrainer` folder into `FrostFramework/Mods`. Keep `mod.json`, `mod.dll` and `mod.dylib` together. The game selects the library for your platform.
-3. Launch Frostpunk normally. In a city, use the hammer below Settings. On a fresh installation the mod loads automatically. Check earlier preferences in `Mods/Enabled.json` if you previously disabled it.
+3. Launch Frostpunk normally. On Windows, use a borderless window and a mouse. In a city, use the hammer below Settings. On a fresh installation the mod loads automatically. Check earlier preferences in `Mods/Enabled.json` if you previously disabled it.
 
 Use a disposable save to try resource or morale changes. Restore research and gathering to ×1 for normal speed. Removing the mod does not undo changes saved in a city.
 

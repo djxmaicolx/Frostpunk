@@ -4,6 +4,8 @@ Use [the ZIP for your platform](../README.md#source-and-downloads). Back up your
 
 ## macOS · Steam Frostpunk 1.6.1
 
+Installing **FrostMapEditor 0.4.0**? Follow its [Mac installation steps](#frostmapeditor-for-macos) before choosing a framework ZIP.
+
 Use an APFS game volume, Apple Command Line Tools with Clang and Python 3.9 or later. Apple silicon also needs Rosetta for the x86_64 game. If the tools are missing, run `xcode-select --install` and wait for installation to finish.
 
 1. Launch the unmodified game once, reach the main menu and quit.
@@ -34,19 +36,26 @@ Wait for **Updated and verified** or **Already up to date**. If interrupted, ret
 
 ### FrostEditor on macOS
 
-The existing macOS editor and map installer target the [earlier 0.6 package](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/0762fc3328242c9577a3b45aec22f54b97c7bb1e/downloads/FrostFramework-0.6-macOS.zip) (SHA-256 `8f2a6f3a84aa49ffa95e5cd25878be3d0032c06a6e48bdd1f6ca5d82813cbfd3`) and Frost162 1.0.0. Keep that pairing for workflows that check exact versions. Use the current framework for FrostTrainer 1.4.0. Keep installations separate.
+Some validation and export tools in FrostEditor 0.40.0 use the [earlier 0.6 package](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/0762fc3328242c9577a3b45aec22f54b97c7bb1e/downloads/FrostFramework-0.6-macOS.zip) (SHA-256 `8f2a6f3a84aa49ffa95e5cd25878be3d0032c06a6e48bdd1f6ca5d82813cbfd3`) for macOS. The editor can read the base game without Frost162. If the update is installed, this editor expects [Frost162 1.0.0](../FrostFramework/Updates/Frost162/#build-from-your-steam-installations) and rejects the 1.0.1 manifest.
+
+The FrostMapEditor 0.4.0 installer requires **both** the earlier framework and Frost162 1.0.0. Keep this setup separate from the current framework and Frost162 1.0.1 used for playing.
 
 Use an Apple silicon Mac with macOS 14 or later, Apple Command Line Tools, Python 3.9 or later and FFmpeg. Allow at least 5 GiB for local data. Extract the [Apple silicon application](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.40.0-macOS.zip) separately from the framework. Give the editor access to your local Steam installation to build the library. Keep editable projects and backups outside `Mods`. Only the exported mod goes into the game. Follow the [editor guide](../FrostEditor/) for prerequisites and build inputs.
 
 ### Frost162 · Unofficial 1.6.2 update for macOS
 
-For a clean installation with the current framework, use Frost162 1.0.1 for the Winterhome introduction repair. Close the game and FrostShell. Extract the update into `FrostFramework/updates` so that `updates/v1.6.2/update.json` exists. Keep only one copy. The update supplies the repair and the framework verifies the result before loading mods. The [older generator](../FrostFramework/Updates/Frost162/) targets 1.0.0.
+For the Winterhome introduction fix, download [Frost162 1.0.1 from Nexus Mods](https://www.nexusmods.com/frostpunk/mods/18?tab=files) under **Files → Update files**. Use the current macOS framework. Close the game and FrostShell. Move the previous `v1.6.2` folder outside `updates` first. Extract the update into `FrostFramework/updates` so that `updates/v1.6.2/update.json` exists. Keep only one copy. The update supplies the repair and the framework verifies the result before loading mods. [Update guide and removal steps](../FrostFramework/Updates/Frost162/).
 
 Compatible third-party data updates can load without a signature. A supplied signature must verify. Check the source of each package before installing.
 
 ### FrostMapEditor for macOS
 
-The 0.4.0 installer checks the exact [earlier Mac release](#frosteditor-on-macos) and expects Frost162 1.0.0 as the only update. Close Frostpunk and FrostShell. Temporarily move gameplay mods, `Mods/Gameplay.json` and active `Maps/*.frostmap.json` or `Maps/*.frostdesign.json` files out of the framework. The editor needs an empty gameplay layer. An active design or preset can cause `EDITOR_GAMEPLAY_CONFLICT` even if it targets another map. With that pairing, use the [map editor installer](../FrostFramework/Mods/FrostMapEditor/). It builds the native module and generates scene and texture resources from your local Steam game. Open **Editor de mapas** from the main menu after installation.
+**Use the earlier Mac framework linked below.** The framework link in the bundled README now points to a newer 0.6 package that the 0.4.0 installer rejects.
+
+1. On Steam Frostpunk 1.6.1, install [FrostFramework 0.6 from revision 0762fc3](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/0762fc3328242c9577a3b45aec22f54b97c7bb1e/downloads/FrostFramework-0.6-macOS.zip) in AUTO mode with [Frost162 1.0.0](../FrostFramework/Updates/Frost162/#build-from-your-steam-installations) as the only update. Keep this setup separate from your game with Frost162 1.0.1.
+2. Install Apple Command Line Tools and Python 3.12 or later. Close Frostpunk and FrostShell. Back up and move gameplay mods, `Mods/Gameplay.json` and active `Maps/*.frostmap.json` or `Maps/*.frostdesign.json` files outside the framework. An active design or preset can cause `EDITOR_GAMEPLAY_CONFLICT` even if it targets another map.
+3. Extract the [0.4.0 installer](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.4.0-macOS-Installer.zip) and open `Install FrostMapEditor.command`. Allow at least 1 GB of free space for the native module, scenes and textures generated from your Steam copy.
+4. Launch the game and select **Editor de mapas** from the main menu. Before restoring your mods and maps, close the game and move FrostMapEditor out of `Mods`.
 
 ## Windows x64 · Steam Frostpunk 1.6.2
 
@@ -65,7 +74,7 @@ Leave the legacy Windows FrostMapEditor 0.1.0 disabled. Remove any older Trainer
 
 ## Add a mod
 
-Close the game and FrostShell first. Compatible mods from any author are discovered at startup. No entry in `Enabled.json` is needed for a normal installation. Explicit preferences and `.disabled` folders still apply. Use only trusted scripts and native libraries. They run with your permissions. Early native source modules on macOS have additional signing requirements.
+Close the game and FrostShell first. Compatible mods from any author are discovered at startup. No entry in `Enabled.json` is needed for a normal installation. Explicit preferences and `.disabled` folders still apply. Use only trusted scripts and native libraries. They run with your permissions. Signed early native source modules on macOS also require a trusted public key. See the [native module instructions](../FrostFramework/README.txt).
 
 FrostFramework 0.6 accepts a supported single-mod data ZIP directly in `FrostFramework/Mods`. Put extracted native mods in their own directory, with `mod.json` alongside `mod.dylib` on macOS or `mod.dll` on Windows. Extract multi-mod bundles and retain one copy of each mod ID. Only use data ZIPs on both systems when both readers support their contents. Keep editor-only profiles and development exports out of the game. The [platform tests](research/tools.md#framework-and-platform-scope) describe the configurations checked.
 
