@@ -143,8 +143,8 @@ def index_groups(raw,offset,size,count,palette,partial=False):
         if total==count and cursor*2==size:
             return data
     if size==6*count:
-        # A single range without a group header may specify an albedo.
-        # Keep materials from bleeding across partially identified groups.
+        # Un único intervalo sin cabecera de grupo también puede declarar un albedo.
+        # No extender un material sobre grupos parcialmente identificados.
         return [(palette.color(tail) if partial and not data and len(set(re.findall(rb'[ -~]{3,170}_(?:alb|col|dif|diff|color|c|d)(?:_[^\x00]*)?\.dds',tail,re.I)))==1 else None,raw[offset:offset+size])]
     if partial:
         # Hay plantillas que solo declaran una selección del búfer compartido.

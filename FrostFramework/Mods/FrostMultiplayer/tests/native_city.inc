@@ -28,18 +28,15 @@ static void testCityControls(NSView<FFCityMod> *mp,NSString *dir) {
     assert(!mp.expanded && [[mp valueForKey:@"history"] count]==1);
     choose(@"TOOLS/FF_ROW_1");
     assert(mp.expanded);
-    choose(@"CITY/FF_ROW_10"); pump(mp);
-    assert(calls==1 && [receipt[@"applied"] intValue]==10);
-    choose(@"CITY/FF_ROW_12"); pump(mp);
-    assert(calls==2 && [receipt[@"applied"] intValue]==-1);
-    peerCheck(); pump(mp);
-    assert(calls==3 && [receipt[@"applied"] intValue]==1);
+    testMarket(mp,^(int row) {
+        choose([NSString stringWithFormat:@"CITY/FF_ROW_%d",row]);
+    });
     choose(@"CITY/FF_ROW_14");
     choose(@"TOOLS/FF_ROW_2");
     MPTypeText(mp,@"¡Gracias por la madera!"); [mp cityTick];
     assert([inputFixture(widget(@"CITY/FF_INPUT_8")) isEqual:@"¡Gracias por la madera!"]);
     choose(@"CITY/FF_ROW_11"); pump(mp);
-    assert([[mp valueForKey:@"history"] count]==2 && !inputFixture(widget(@"CITY/FF_INPUT_8")).length);
+    assert([[mp valueForKey:@"history"] count]==4 && !inputFixture(widget(@"CITY/FF_INPUT_8")).length);
     choose(@"CITY/FF_ROW_14");
     choose(@"TOOLS/FF_ROW_0");
     choose(@"CITY/FF_ROW_11"); peerClose();

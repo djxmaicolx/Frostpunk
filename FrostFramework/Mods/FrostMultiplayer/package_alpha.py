@@ -1,6 +1,6 @@
-"""Construye únicamente el mod y valida su entrega con el empaquetador de r4.3."""
+"""Build and verify the macOS multiplayer alpha, alone and with FrostTrainer."""
 from pathlib import Path
-import json, shutil, sys, tempfile, zipfile, subprocess
+import hashlib, json, shutil, sys, tempfile, zipfile, subprocess
 
 here=Path(__file__).resolve().parent
 framework = here.parents[1]
@@ -23,7 +23,7 @@ def main(dest):
     final=dest/name
     with tempfile.TemporaryDirectory(prefix='mp-package-') as tmp:
         root=Path(tmp).resolve()
-        # Incluir solo el script local revisado en la biblioteca firmada.
+        # Embed only the reviewed lobby in the signed library.
         src=root/'source'
         src.mkdir()
         shutil.copyfile(here/'mod.json',src/'mod.json')
@@ -38,15 +38,17 @@ def main(dest):
         folder.mkdir()
         for file in ('mod.json','mod.dylib'):
             shutil.copyfile(root/'build'/file,folder/file)
-        shutil.copyfile(here/'README.md',folder/'README.md')
+        assert lua.encode('utf-8') + b'\0' in (folder/'mod.dylib').read_bytes(), 'Lobby.lua missing from the library'
         pack(folder,root/name)
         empty=root/'standalone'
         with zipfile.ZipFile(root/name) as z:
-            assert len(z.namelist())==3 and z.testzip() is None
+            assert sorted(z.namelist())==[folder.name+'/mod.dylib',folder.name+'/mod.json'] and z.testzip() is None
             z.extractall(empty/'Mods')
         for case in ('standalone','combined'):
             if case=='combined':
-                with zipfile.ZipFile(downloads/'FrostTrainer-1.4.0.zip') as t:
+                trainer = downloads/'FrostTrainer-1.4.0.zip'
+                assert hashlib.sha256(trainer.read_bytes()).hexdigest() == 'ae8d26f03b990e7a3e054409812f1b3f4b8dbdebeb2e1dff43bca174e7567cdf'
+                with zipfile.ZipFile(trainer) as t:
                     assert t.testzip() is None
                     t.extractall(empty/'Mods')
             stage=root/case/'run'
@@ -54,7 +56,8 @@ def main(dest):
             menus=[]
             plan=mods.prepare(empty,stage,Writer,spec['game_uuid'],menus)
             assert len(menus)==(2 if case=="combined" else 1) and menus[0].pixels==records,plan
-            if case=="combined": assert menus[1]["cityHUD"]["prefix"]=="FFTR"
+            if case=="combined":
+                assert menus[1]["cityHUD"]["prefix"]=="FFTR" and plan["load"][1]["version"]=="1.4.0"
             assert not plan['skipped'],plan
             expected=['FrostMultiplayer']+(['FrostTrainer'] if case=='combined' else [])
             assert [m['id'] for m in plan['load']]==expected
@@ -68,4 +71,8 @@ def main(dest):
         print(name,api.file_record(final))
 
 if __name__=='__main__':
-    main(Path(sys.argv[1]).resolve() if len(sys.argv)>1 else downloads)
+    if not __debug__:
+        raise RuntimeError('Assertions must be enabled.')
+    if len(sys.argv) != 2:
+        raise SystemExit('Usage: package_alpha.py OUTPUT_DIRECTORY')
+    main(Path(sys.argv[1]).resolve(strict=True))

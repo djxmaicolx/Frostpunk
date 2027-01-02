@@ -55,7 +55,7 @@
     if(s->connected) {
         if(NSPointInRect(p,[self side:Trade])) return Trade;
         if(NSPointInRect(p,[self side:Chat])) return Chat;
-        if(page==Disconnect && NSPointInRect(p,[self side:Leave])) return s->outgoing.id?-1:Leave;
+        if(page==Disconnect && NSPointInRect(p,[self side:Leave])) return s->outgoing.id || s->accepted.id?Trade:Leave;
         if(self.showsChat && NSPointInRect(p,self.chatFrame)) {
             if(NSPointInRect(p,[self chatButton:HideChat])) return HideChat;
             if(page==Typing && NSPointInRect(p,[self chatButton:Send])) return Send;
@@ -70,11 +70,17 @@
         if(local.link.mode) return NSPointInRect(q,MPButton(Steam))?Leave:-1;
         if(steamID && NSPointInRect(q,MPButton(CopyID))) return CopyID;
         for(int i=Host;i<=Paste;i++) if(NSPointInRect(q,MPButton(i))) return i;
-    } else if(!local.readOnly && !s->outgoing.id) {
+    } else if(!local.readOnly) {
         if(s->offer.id) {
             if(NSPointInRect(q,MPButton(Accept))) return Accept;
             if(NSPointInRect(q,MPButton(Refuse))) return Refuse;
+        } else if(s->accepted.id) {
+            if(s->pendingCredit && NSPointInRect(q,MPButton(ReturnStock))) return ReturnStock;
+        } else if(s->outgoing.id) {
+            if((s->stage==MPProposed || s->stage==MPAuthorized) && NSPointInRect(q,MPButton(CancelOffer))) return CancelOffer;
         } else {
+            if(NSPointInRect(q,MPButton(AskAid))) return AskAid;
+            if(CACurrentMediaTime()<s->aidUntil && NSPointInRect(q,MPButton(UseAid))) return UseAid;
             if(NSPointInRect(q,MPButton(Quantity))) return Quantity;
             if(NSPointInRect(q,MPButton(Pay))) return Pay;
             for(int i=Row;i<Row+6;i++) if(NSPointInRect(q,MPButton(i))) return i;

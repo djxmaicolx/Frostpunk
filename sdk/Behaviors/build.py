@@ -8,7 +8,8 @@ DIGEST='4f18ddae154e793e46eeab727c59ef1c0c0c2b744e7b94219710d76f530629ae'
 
 
 def runtime_bundle(kind):
-    runtime = (ROOT / 'runtime.lua').read_bytes()
+    filename = 'runtime_editor_039.lua' if kind == 'windows' else 'runtime.lua'
+    runtime = (ROOT / filename).read_bytes()
     if kind == 'windows':
         # The Windows 0.39.0 editor still limits each graph to 256 nodes.
         marker = b"    local nodes=list(b.nodes or {})\n"
@@ -48,7 +49,7 @@ def build(kind, output):
         elif kind=='mac':
             cmd=['/usr/bin/clang','-arch','x86_64','-mmacosx-version-min=10.13','-c']
         elif kind=='editor':
-            # La ciudad de prueba llama al mismo contexto acotado que el adaptador de partida.
+            # Use the same bounded context for the editor test city and the game adapter.
             flags.remove('-fvisibility=hidden')
             cmd=['/usr/bin/clang','-arch','arm64','-dynamiclib','-mmacosx-version-min=14.0',
                  '-install_name','@rpath/BehaviorCity.dylib']

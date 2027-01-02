@@ -94,7 +94,7 @@ extension PlayerCard {
         ZStack(alignment:.topLeading) {
             Art.frame(3,Color(red:0.055,green:0.116,blue:0.17).opacity(0.96)).frame(width:348)
             if !variant.image.isEmpty,let image=NSImage(contentsOf:(source.group=="Selección" ? EditorRuntime.cache.appendingPathComponent("PanelArt"):folder.appendingPathComponent("Interiors")).appendingPathComponent(variant.image+".png")) {
-                Image(nsImage:image).resizable().scaledToFill().frame(width:327,height:152).clipped()
+                Image(nsImage:image).resizable().scaledToFill().frame(width:327,height:152).clipped().blur(radius:buildingSite || inactivePreview ? 4:0)
                     .overlay(LinearGradient(colors:[.black.opacity(0.55),.clear],startPoint:.top,endPoint:.center))
                     .clipShape(RoundedRectangle(cornerRadius:13)).frame(width:348).offset(y:6)
             }
@@ -113,16 +113,28 @@ extension PlayerCard {
                     HStack(spacing:0) {
                         ForEach(labels.indices,id:\.self) { i in
                             let width=310/CGFloat(labels.count)
+                            if let authorTab,i==tabKeys.count,i==session.page {
+                                SceneText(value:authorTab,label:tr("Pestaña"),size:10,bold:true,upper:true,limit:1)
+                                    .frame(width:width,height:27).background(Art.bar(width,33))
+                            } else {
                             Button {session.selectPage(i)} label:{
                                 Art.caption(labels[i].uppercased(),9).frame(width:width,height:27)
                                     .background(Art.bar(width,33)).opacity(session.page==i ? 1:0.60)
                                     .overlay(alignment:.bottom){ if i==session.page { Rectangle().fill(ice).frame(height:1) } }
                             }.trialTarget("Página "+String(i)).buttonStyle(.plain)
+                            }
                         }
                     }
                 }
                 if routeName=="CITIZEN" {
                     CitizenDetails(key:key,source:source)
+                } else if ["T20","T26","T27","T29","T36"].contains(authorMode),session.page==0 {
+                    pageBody
+                } else if let authorPage,session.page==(authorTab==nil ? 0:tabKeys.count) {
+                    authorPage
+                } else if buildingSite {
+                    Art.caption("Trabajadores")
+                    Art.caption("Sin asignar")
                 } else if tab=="FF",let raw { custom(raw).padding(10) }
                 else if routeName=="BUILDING_WORK_SITE" && tab=="CONSTRUCTION" {workControls}
                 else if let owner,owner.trialSites[unit] != nil {
@@ -147,14 +159,22 @@ extension PlayerCard {
                 else { pageBody }
             }.frame(width:321,height:labels.count>1 ? 317:321,alignment:.top)
                 .frame(width:348).offset(y:220)
+            if let recipeDetails,session.recipeOpen,session.page==0 {
+                recipeDetails.frame(width:316,height:243,alignment:.bottom)
+                    .offset(x:16,y:26)
+            }
         }.frame(width:348,height:560,alignment:.topLeading).clipped().buttonStyle(.plain)
     }
     var buildingHead:some View {
         ZStack(alignment:.topLeading) {
-            Text(tr(title.uppercased())).font(.custom("Georgia",size:15)).lineLimit(2).minimumScaleFactor(0.65)
+            Group {
+                if let authorTitle {
+                    SceneText(value:authorTitle,label:tr("Nombre"),size:authorTitle.wrappedValue.count>32 ? 12:15,bold:true,upper:true,limit:2).sceneRect("buildingName")
+                } else {Text(tr(title.uppercased())).font(.custom("Georgia",size:15)).lineLimit(2).minimumScaleFactor(0.65)}
+            }
                 .foregroundStyle(.white).shadow(color:.black,radius:2,y:1).multilineTextAlignment(.center)
-                .frame(width:228,height:32).offset(x:60,y:6)
-            if header.contains(where:{$0.name=="TEMPERATURE_PANEL" && !$0.hidden}) &&
+                .frame(width:228,height:38).offset(x:60,y:8)
+            if !steamProfile && !buildingSite && header.contains(where:{$0.name=="TEMPERATURE_PANEL" && !$0.hidden}) &&
                 (source.components.contains("TemperatureModification") || source.components.contains("Heater") || live != nil) {
                 Button {session.detail=live.map{"Nivel térmico estimado · "+String($0.warmth)+" de 5"} ?? variant.facts.first{$0.contains("térmica")} ?? "Temperatura interior pendiente de cálculo"} label:{
                     ZStack {
@@ -166,7 +186,7 @@ extension PlayerCard {
                     }.contentShape(Rectangle())
                 }.help(tr("Aislamiento y temperatura")).offset(x:4,y:2)
             }
-            if canSwitchOff && (live==nil || !hasWork) {
+            if !steamProfile && !buildingSite && canSwitchOff && (live==nil || !hasWork) {
                 Button {turnPower()} label:{
                     ZStack {
                         Art.mask([1,7,8,8],49.5,70.4,Art.plate)
@@ -180,7 +200,7 @@ extension PlayerCard {
                     }.contentShape(Rectangle())
                 }.trialTarget("Encendido").accessibilityLabel(tr(running ? "Apagar":"Encender")).offset(x:295,y:2)
             }
-            if !inspection && (movesByType || plan != nil) {
+            if !steamProfile && !buildingSite && !inspection && (movesByType || plan != nil) {
               ForEach([-1,1],id:\.self){ sign in
                 if route?.handles(sign==1 ? "NEXT_ENTITY_BUTTON":"PREVIOUS_ENTITY_BUTTON",
                                   sign==1 ? "OnNextEntityButtonClicked":"OnPreviousEntityButtonClicked")==true {
@@ -203,7 +223,7 @@ extension PlayerCard {
                         .contentShape(Rectangle()).help(tr(right.help)).trialTarget("Consumo del tipo · "+right.help)
                 }.offset(x:48,y:98)
             }
-            if owner?.trialSites[unit]==nil && !hasWork && route?.handles("DECONSTRUCT_BUTTON","OnDeconstructButtonClicked")==true && rules.contains(where:{$0[1]=="Desmontaje" && $0[2].hasPrefix("Permitido · sí")}) {
+            if !buildingSite && owner?.trialSites[unit]==nil && !hasWork && route?.handles("DECONSTRUCT_BUTTON","OnDeconstructButtonClicked")==true && rules.contains(where:{$0[1]=="Desmontaje" && $0[2].hasPrefix("Permitido · sí")}) {
                 // Las capas de la receta sobresalen de la caja táctil. Mantenerlas
                 // dentro de la cabecera, sin tapar el borde ni la banda de estado.
                 ZStack(alignment:.topLeading) {
@@ -211,10 +231,11 @@ extension PlayerCard {
                 }.frame(width:337,height:151,alignment:.topLeading).clipped()
             }
             ZStack {
-                Art.mask([0,0,1,8],341,67,Art.plate)
+                Art.mask([0,0,1,8],341,67,inactivePreview ? Color.red.opacity(0.82):Art.plate)
                 Art.mask([0,2,1,8],341,67)
                 Art.mask([0,1,1,8],341,67)
                 HStack(spacing:8) {
+                    if inactivePreview {Color.clear.frame(width:114,height:36)}
                     if let shift=shiftNotice {
                         Art.caption(shift.label,11).frame(width:114,height:36).contentShape(Rectangle())
                             .help(tr(shift.help)).trialTarget("Horario · "+shift.help)
@@ -282,17 +303,17 @@ extension PlayerCard {
                                 }
                             }.background(session.marked.contains(i) ? ice.opacity(0.23) : .clear)
                                 .contentShape(Rectangle())
-                        }
+                        }.allowsHitTesting(!templateOnly)
                     }
                 }.frame(width:295)
             }.frame(width:315)
             HStack(spacing:7) {
-              if supports("BUTTON_SELECT","OnSelectButtonClicked") {
+              if !templateOnly && supports("BUTTON_SELECT","OnSelectButtonClicked") {
                 Art.command("SELEC.",62,active:!session.marked.isEmpty) {
                     session.detail=order.filter{session.marked.contains($0)}.map{cell($0,0)}.joined(separator:" · ")
                 }
               }
-              if supports("BUTTON_SELECT_ALL","OnSelectAllButtonClicked") {
+              if !templateOnly && supports("BUTTON_SELECT_ALL","OnSelectAllButtonClicked") {
                 Art.command("MARCAR\nTODOS",65,active:population>0) {
                     session.marked=session.marked.count==population ? []:Set(order)
                 }
@@ -334,6 +355,9 @@ extension PlayerCard {
     @ViewBuilder var pageBody:some View {
         ScrollView {
             VStack(spacing:6) {
+                if let authorPage,session.page==0,["T20","T26","T27","T29","T36"].contains(authorMode) {
+                    authorPage
+                }
                 let controls=staffControls
                 if !controls.isEmpty,let count=limit {
                     strip("Mano de obra")
@@ -386,7 +410,9 @@ extension PlayerCard {
                     }
                 }
                 if session.page==0 && routeName != "CITIZEN" && !session.dismantling {
-                    if !description.isEmpty {
+                    if let authorDescription {
+                        SceneText(value:authorDescription,label:tr("Descripción"),size:12,limit:8).padding(.horizontal,15)
+                    } else if !description.isEmpty {
                         if has("EXT_BUILDING_DETAILS") {strip("Información clave")}
                         Text(tr(description)).font(.custom("Georgia",size:11)).fixedSize(horizontal:false,vertical:true)
                             .multilineTextAlignment(.center).padding(.horizontal,15)
@@ -438,17 +464,7 @@ extension PlayerCard {
         let intro=local.count>1 ? local[1]:""
         let subtitle=local.count>2 ? local[2]:""
         return ZStack {
-            ForEach([0,3],id:\.self) { shift in
-                VStack(spacing:0) {
-                    ForEach(0..<3,id:\.self) { j in
-                        HStack(spacing:0) {
-                            ForEach(0..<3,id:\.self) { i in
-                                Art.sprite("frostland_selection_panel_atlas",[shift+i,6+j,16,16],i==1 ? 260:44,j==1 ? 472:44,shift==0 ? Art.plate:(i==1 && j==1 ? .clear:Art.edge))
-                            }
-                        }
-                    }
-                }
-            }
+            ExpeditionFrame()
             VStack(spacing:14) {
                 Art.caption((session.visited || fresh.isEmpty ? title:fresh).uppercased(),16)
                 if !subtitle.isEmpty { Art.caption(subtitle) }
@@ -459,10 +475,10 @@ extension PlayerCard {
                         .frame(maxWidth:.infinity).padding(12)
                 }
                 if has("REVEAL_BUTTON"),route?.handles("REVEAL_BUTTON","OnRevealSiteButtonClicked")==true {
-                    Art.command(session.visited ? "Volver al estado inicial":"Explorar en el banco",200) { session.explore(!session.visited) }
+                    Art.command(templateOnly ? (session.visited ? "Explorado":"Explorar"):(session.visited ? "Volver al estado inicial":"Explorar en el banco"),200) { session.explore(!session.visited) }
                         .trialTarget("Explorar en el banco")
                 }
-                if supports("BUILD_OUTPOST_BUTTON","OnBuildOutpostButtonClicked") && source.components.contains("OutpostSlot") {
+                if !templateOnly && supports("BUILD_OUTPOST_BUTTON","OnBuildOutpostButtonClicked") && source.components.contains("OutpostSlot") {
                     Art.caption("Puesto remoto · construcción no simulada",9).frame(width:200,height:28)
                 }
             }.frame(width:292,height:465)

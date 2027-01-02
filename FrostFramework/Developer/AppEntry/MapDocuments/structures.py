@@ -3,6 +3,7 @@ from collections import Counter
 import math
 import uuid
 
+import integration as api
 import frostmaps
 import frostroles
 from integration import require
@@ -57,12 +58,16 @@ def _label(asset, group, path):
     return category, DETAILS.get(asset, name)
 
 
+def _unavailable():
+    return getattr(api.platform_io, 'UNAVAILABLE_ASSETS', {})
+
+
 def catalog(profile):
     """Un modelo por donante nativo y la variante de Casa de FrostRoles."""
     roles = profile['roles']
     rows = []
     for asset, source in [*profile['assets'].items(), (HOUSE, None)]:
-        if not source and asset != HOUSE:
+        if (not source and asset != HOUSE) or asset in _unavailable():
             continue
         mesh = roles['meshes'][asset]
         path, kind, flags, children = profile['dependencies'][mesh]
@@ -83,7 +88,7 @@ def supported(profile, obj):
     asset = obj['asset']
     if asset == HOUSE:
         return obj.get('role') == dict(kind='Vivienda', template=profile['roles']['house']) and 'polar' in obj
-    return bool(profile['assets'].get(asset)) and asset in profile['roles']['meshes']
+    return bool(profile['assets'].get(asset)) and asset not in _unavailable() and asset in profile['roles']['meshes']
 
 
 def radial(profile, obj):
@@ -129,6 +134,11 @@ def prime(framework, profile):
         loaded = frostmaps.Scene(data[int(scene, 16)], profile['cities'][scene])
         for asset, guid, template in records:
             donor = loaded.items[guid]
+            if asset in _unavailable():
+                # Un donante local distinto no autoriza a sustituir la plantilla del diseño.
+                require(donor.template == _unavailable()[asset] and donor.template != template,
+                        'EDITOR_DONOR_PROFILE')
+                continue
             require(donor.template == template, 'EDITOR_LIVE_DONOR')
             live_objects._BASES[profile['members'][scene][1], guid] = live_objects._MATRIX.unpack_from(
                 donor.body, 43)[:12]

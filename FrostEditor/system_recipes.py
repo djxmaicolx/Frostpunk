@@ -1,4 +1,4 @@
-"""Projects store IDs and values. The app supplies resources, types and offsets."""
+"""Los proyectos solo contienen IDs y valores. La app fija el recurso, el tipo y el desplazamiento."""
 from collections import defaultdict
 import base64
 import hashlib
@@ -13,7 +13,7 @@ def sha(raw):
 
 
 def limits(row):
-    # Bound time, probability and counter inputs.
+    # Proteger tiempos, probabilidades y contadores de valores fuera de escala.
     if row['kind'] == 'bool':
         return 0, 1
     if row['kind'] == 'byte':
@@ -30,18 +30,18 @@ def limits(row):
 
 def compile_files(root, catalog, owner, values, reader):
     if not re.fullmatch('[a-z][a-z0-9_]{0,63}',owner) or not isinstance(values,dict) or not values:
-        raise ValueError('Check the mod ID and selected systems.')
+        raise ValueError('Revisa el identificador del mod y los sistemas seleccionados.')
     rows = {r['id']:r for r in json.loads(catalog.read_bytes())}
     groups = defaultdict(list)
     families = defaultdict(set)
     for key, value in values.items():
         row = rows.get(key)
         if not row or type(value) not in (int,float) or not math.isfinite(value):
-            raise ValueError('Invalid system setting · '+key)
+            raise ValueError('Ajuste de sistema inválido · '+key)
         low, high = limits(row)
         kind = row['kind']
         if not low <= value <= high or (kind!='float' and int(value)!=value):
-            raise ValueError(f"{row['name']} · value outside the range {low:g} – {high:g}")
+            raise ValueError(f"{row['name']} · valor fuera del intervalo {low:g} – {high:g}")
         tag = row['targetFamily'], row['resourceId']
         groups[tag].append((row,value))
         families[tag[0]].add(int(tag[1],16))
@@ -59,9 +59,9 @@ def compile_files(root, catalog, owner, values, reader):
             start = row['offset']
             old, new = pack(row['before']),pack(value)
             if original!=row['baseSha256'] or start<end or source[start:start+len(old)]!=old:
-                raise ValueError('Incompatible version or field · '+row['name'])
+                raise ValueError('Versión o campo incompatible · '+row['name'])
             if new==old:
-                raise ValueError('Remove the unchanged setting · '+row['name'])
+                raise ValueError('Retira el ajuste sin cambios · '+row['name'])
             end = start+len(new)
             changes.append([start,len(new),new.hex()])
         key = f'Config/{family}_{rid}.frostconfig.json'
@@ -69,7 +69,7 @@ def compile_files(root, catalog, owner, values, reader):
         result = reader.splice(source, parsed, key)
         after = sha(result)
         if len(edits)==1 and value==row['example'] and after!=row['afterSha256']:
-            raise ValueError('The example differs from the SDK · '+row['name'])
+            raise ValueError('El ejemplo no coincide con el SDK · '+row['name'])
         target = dict(baseSha256=original,afterSha256=after,edits=changes)
         doc = dict(schema='FrostConfig/1',id=owner,targetFamily=family,resourceId=rid,
                    resourcePath=row['resourcePath'],targets={'1.6.1':target})

@@ -26,7 +26,7 @@ enum CreationTask:String,CaseIterable {
         case .maps:return Info(tr("Mapas"),"Mapas","34853e3d",
             t("Elige un mapa para mover recursos y trazar calles. Comprueba por separado el relieve, las máscaras y los objetos locales.","Choose a map to move resources and draw roads. Check terrain, masks and local objects separately."),t("Abrir mapas","Open maps"))
         case .land:return Info(tr("Tierrahelada"),"Secuencias","403ff5e0",
-            t("Explora conexiones y diseña rutas en el proyecto. Para publicar una expedición compatible, usa una campaña.","Inspect connections and plan routes locally. Use a campaign to publish a supported expedition."),t("Explorar rutas locales","Explore local routes"))
+            t("Elige un escenario para ver sus puntos y rutas. Coloca nuevos lugares en el mapa o consulta el atlas completo.","Choose a scenario to see its scouting locations and routes. Place new sites on the map or view all of Frostland."),t("Editar exploración","Edit exploration"))
         case .campaign:return Info(t("Campañas","Campaigns"),"Plantillas","985b4d1a",
             t("Parte de un escenario existente. La guía reúne el inicio, las expediciones, las decisiones y la exportación.","Start from a scenario. The guide covers the opening, expeditions, decisions and export."),t("Abrir guía de campañas","Open campaign guide"))
         case .systems:return Info(t("Clima y sistemas","Weather & systems"),"Efectos","ca549a36",
@@ -67,7 +67,7 @@ extension Studio {
         case .research:section = .research
         case .events:section = .events
         case .maps:tool = .maps;painting=false;outliner=false;section = .map
-        case .land:section = .land
+        case .land:openExploration(explorationCity)
         case .campaign:section = .guide
         case .menu:section = .menu
         }
@@ -89,6 +89,8 @@ struct CreationTree:View {
                 Button(authorText("Guía del primer mod","First mod guide")) { s.firstGuide() }.buttonStyle(.plain).foregroundStyle(ice)
             }
             Spacer()
+            Button(authorText("Plantillas","Templates")+" · \(UniversalCatalog.all.count)") {s.templateSheet=true}
+                .buttonStyle(GameButton(primary:true))
             HStack {
                 GameIcon(name:"magnifyingglass",size:16)
                 TextField(authorText("Buscar en Crear…","Search Create…"),text:$s.creationSearch).textFieldStyle(.plain).focused($searching)

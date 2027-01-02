@@ -25,6 +25,7 @@ from collections import deque
 from pathlib import Path
 import struct
 import zipfile
+import zlib
 
 from project import Project, compile_saved
 import frostmaps
@@ -102,14 +103,15 @@ class EditorActions:
         p = self.project
         if p._height is not None:
             return
-        profile = read_json(self.framework / 'Developer/AppEntry/TerrainProfile.json')
+        profile = read_json(Path(frostmaps.__file__).with_name('TerrainProfile.json'))
         key, digest = profile[p.scene]['entries']['H']
         base = resources(self.framework)
         index = read_verified(base / 'textures-s3.idx')[0]
         from frost_ui import TEXTURE_INDEX
         require(sha(index) == TEXTURE_INDEX, 'TERRAIN_INDEX')
         entries = {k: row for k, *row in gp.ENTRY.iter_unpack(index[11:])}
-        with (base / 'textures-s3.dat').open('rb') as stream:
+        from integration import safe_path
+        with safe_path(base, 'textures-s3.dat').open('rb') as stream:
             raw = frostterrain.original(stream, entries, int(key, 16), digest, True)
         p.bind_height(raw, profile)
 
@@ -210,7 +212,7 @@ class EditorActions:
             result = dict(ok=False, error='EDITOR_PROJECT_EXISTS')
         except OSError:
             result = dict(ok=False, error='EDITOR_IO')
-        except (ValueError, TypeError, RecursionError, struct.error, zipfile.BadZipFile):
+        except (ValueError, TypeError, RecursionError, struct.error, zipfile.BadZipFile, zlib.error):
             result = dict(ok=False, error='EDITOR_INVALID_DATA')
         p = self.project
         net = p._network()

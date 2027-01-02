@@ -9,12 +9,19 @@ import struct
 import tempfile
 import zipfile
 
-from utility import HOME, RUNTIME, api, bundle, gp, mods, require, sha, win
 import frostmaps
 import frostterrain
-from project import Project, RESOURCES, FILES, LIMIT, variants
-from project_terrain import SIDE
-import structures
+if __name__ == 'FrostMapEditor.tool':
+    from panel_host import HOME, RUNTIME, api, bundle, gp, mods, require
+    from platform_windows import sha, win
+    from MapDocuments.project import Project, RESOURCES, FILES, LIMIT, variants
+    from MapDocuments.project_terrain import SIDE
+    from MapDocuments import structures
+else:
+    from utility import HOME, RUNTIME, api, bundle, gp, mods, require, sha, win
+    from project import Project, RESOURCES, FILES, LIMIT, variants
+    from project_terrain import SIDE
+    import structures
 
 
 TITLES = {
@@ -125,7 +132,7 @@ class Tool:
                     donor = loaded.items[guid]
                     if asset in MISSING_ROCKS:
                         require(scene == '5c086a66' and donor.template != template, 'EDITOR_ROCK_PROFILE')
-                        del self.rows[asset]
+                        self.rows.pop(asset, None)
                         continue
                     require(donor.template == template, 'EDITOR_LIVE_DONOR')
                     if guid not in piles:

@@ -5,13 +5,17 @@ import CryptoKit
 /// local scenes with Frost162 at session time.
 enum CampaignBase {
     private struct Source {
+        enum Variations {
+            case indexed(Int)
+            case named([String])
+        }
         let scenario: String
         let cityGI, cityOpt, cityList: String
         let world, worldGI, worldOpt, worldList: String
-        let variants: Int
+        let variants: Variations
 
         init(_ scenario:String, _ cityGI:String, _ cityOpt:String, _ cityList:String,
-             _ world:String, _ worldGI:String, _ worldOpt:String, _ worldList:String, _ variants:Int) {
+             _ world:String, _ worldGI:String, _ worldOpt:String, _ worldList:String, _ variants:Variations) {
             self.scenario = scenario
             self.cityGI = cityGI
             self.cityOpt = cityOpt
@@ -25,27 +29,32 @@ enum CampaignBase {
     }
 
     private static let sources: [String:Source] = [
-        "13c36b98": Source("DEFAULT", "cc3a1d9f","3dfd6630","23e6ec67", "0a51dc79","1b2e87f4","c6d475d0","7b0c6e11",2),
-        "06a7bdeb": Source("TechHaven", "79e82af9","376f491f","2c9fbdd3", "cbd9eef2","fe68f916","3dabb6f0","b9396fd0",2),
-        "814a3248": Source("REFUGEES", "77f36248","2f8f47c4","42e11c68", "36e0182e","70fcb2c8","ac059936","8aa9614a",2),
-        "f3b88360": Source("WINTERHOME", "af6e19bc","d884d56c","cd91dce6", "56ff6540","be65435c","0e8ccd22","5be2f36f",3),
-        "0d8ed6c5": Source("BUILDERS", "c6dc776f","bcb68dc1","1f35b360", "45ebc3de","fb35fa1c","32c09e65","acbbe0bf",2),
-        "5c086a66": Source("Reconquest", "eabbce07","2d0b3005","0d4d8ac6", "bdd6e656","fd35cd8d","63c50672","d40f2715",1)
+        "13c36b98": Source("DEFAULT", "cc3a1d9f","3dfd6630","23e6ec67", "0a51dc79","1b2e87f4","c6d475d0","7b0c6e11",.indexed(2)),
+        "06a7bdeb": Source("TechHaven", "79e82af9","376f491f","2c9fbdd3", "cbd9eef2","fe68f916","3dabb6f0","b9396fd0",.indexed(2)),
+        "814a3248": Source("REFUGEES", "77f36248","2f8f47c4","42e11c68", "36e0182e","70fcb2c8","ac059936","8aa9614a",.indexed(2)),
+        "f3b88360": Source("WINTERHOME", "af6e19bc","d884d56c","cd91dce6", "56ff6540","be65435c","0e8ccd22","5be2f36f",.named(["Random A","Random B","Winterhome"])),
+        "0d8ed6c5": Source("BUILDERS", "c6dc776f","bcb68dc1","1f35b360", "45ebc3de","fb35fa1c","32c09e65","acbbe0bf",.indexed(2)),
+        "5c086a66": Source("Reconquest", "eabbce07","2d0b3005","0d4d8ac6", "bdd6e656","fd35cd8d","63c50672","d40f2715",.indexed(1))
     ]
 
-    // The reader pairs variants by index. Only Invernia's third variant is active, but the reader would
-    // choose the first.
-    static let scenes = ["13c36b98","06a7bdeb","814a3248","0d8ed6c5","5c086a66"]
+    static let scenes = ["13c36b98","06a7bdeb","814a3248","f3b88360","0d8ed6c5","5c086a66"]
+
+    static func usesNamedVariations(_ scene:String) -> Bool {
+        guard let source = sources[scene], case .named = source.variants else { return false }
+        return true
+    }
+
+    static func validID(_ owner:String) -> Bool {
+        owner.range(of:#"\A[a-z][a-z0-9_]{0,63}\z"#,options:.regularExpression) != nil &&
+        owner.range(of:#"\A(?:con|prn|aux|nul|com[0-9]|lpt[0-9])\z"#,options:.regularExpression) == nil &&
+        owner != "el_ultimo_otono_whatif"
+    }
 
     static func make(scene:String,owner:String,title:String,summary:String,group:String) throws -> [String:Any] {
         guard let source = sources[scene], scenes.contains(scene) else {
-            if scene == "f3b88360" {
-                throw Problem("Invernia necesita la tercera variante de Tierrahelada. El lector actual seleccionaría otra.")
-            }
             throw Problem("Selecciona una campaña compatible en la guía.")
         }
-        guard owner.range(of:#"\A[a-z][a-z0-9_]{0,63}\z"#,options:.regularExpression) != nil,
-              owner != "el_ultimo_otono_whatif" else {
+        guard validID(owner) else {
             throw Problem("Indica un identificador de mod propio de 1 a 64 caracteres con letras minúsculas, cifras o guion bajo. Debe comenzar por una letra.")
         }
         let name = title.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -85,8 +94,15 @@ enum CampaignBase {
             "id":identifier("city"),"name":token,"baseScene":scene,"sceneName":cityPath,
             "vfsPrefix":cityPath.lowercased(),"baseGi":source.cityGI,"baseOpt":source.cityOpt,"baseReslist":source.cityList
         ]
-        let variants = (0..<source.variants).map { index in
+        func variant(_ index:Int) -> [String:String] {
             ["id":identifier("variant/" + String(index)), "name":token + "_V" + String(index + 1)]
+        }
+        let variants:Any
+        switch source.variants {
+        case .indexed(let count):
+            variants = (0..<count).map(variant)
+        case .named(let names):
+            variants = Dictionary(uniqueKeysWithValues:names.enumerated().map { ($0.element,variant($0.offset)) })
         }
         let world:[String:Any] = [
             "id":identifier("world"),"name":token,"baseScene":source.world,"sceneName":worldPath,

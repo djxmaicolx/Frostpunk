@@ -75,6 +75,29 @@ static bool MPDLC(uintptr_t link) {
     return installed && dlc && installed((void *)system,dlc);
 }
 static bool MPHasContent(uintptr_t entry) { return MPDLC(entry+0x263); }
+/* Check locally before consent. If Steam is unavailable on LAN,
+ * the game selector still checks each DLC link before starting.
+ * Never transmit the list of expansions. */
+static const char *MPMissingExpansion(unsigned map,unsigned options) {
+    bool rifts=map==7, autumn=map==5 || (map>6 && (options&3)==MPBuilders);
+    bool edge=map==6 || (map>6 && (options&MPSettlements));
+    if(!rifts && !autumn && !edge) return NULL;
+    NSString *path=[NSBundle.mainBundle.executablePath.stringByDeletingLastPathComponent
+                    stringByAppendingPathComponent:@"libsteam_api.dylib"];
+    void *lib=dlopen(path.fileSystemRepresentation,RTLD_NOLOAD|RTLD_LOCAL|RTLD_LAZY);
+    if(!lib) return NULL;
+    void *(*apps)(void)=dlsym(lib,"SteamAPI_SteamApps_v008");
+    bool (*installed)(void *,uint32_t)=dlsym(lib,"SteamAPI_ISteamApps_BIsDlcInstalled");
+    void *api=apps && installed?apps():NULL;
+    const char *missing=NULL;
+    if(api) {
+        if(rifts && !installed(api,1125020)) missing="DLC_RIFTS";
+        else if(autumn && !installed(api,1146960)) missing="DLC_AUTUMN";
+        else if(edge && !installed(api,1147010)) missing="DLC_EDGE";
+    } else fprintf(stderr,"[FFMP] DLC_CHECK_NATIVE_ONLY\n");
+    dlclose(lib);
+    return missing;
+}
 static bool MPOpenMenuPanel(int panel) {
     if(panel!=91 && panel!=97) return false;
     FFMenuSnapshot menu;

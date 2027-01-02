@@ -18,7 +18,7 @@ def map_choices(profile):
     choices = {'weather': weather, 'buildings': buildings}
     return json.dumps(choices, sort_keys=True, separators=(',', ':')).encode()
 
-def bundle_blocks(src,res,framework,sdk):
+def bundle_blocks(src,res,framework):
     shutil.copyfile(src/'FrostHostBridge.py',res/'FrostHostBridge.py')
     catalog = src/'packages/frost-blocks-core'
     target = res/'BlocksSDK/Catalog'
@@ -26,14 +26,14 @@ def bundle_blocks(src,res,framework,sdk):
     for template in [catalog/'catalog.json', *sorted(catalog.glob('ff_*.json'))]:
         shutil.copyfile(template, target/template.name)
     runtime=res/'BlocksSDK'
-    (runtime/'sdk').mkdir(parents=True)
-    shutil.copyfile(sdk/'export.py',runtime/'sdk/export.py')
+    (runtime/'sdk').mkdir(parents=True,exist_ok=True)
+    # The release exporter has its own audited revision, independent of the standalone SDK.
     rel='FrostFramework/Developer/AppEntry'
     app=runtime/rel
     app.mkdir(parents=True)
-    for name in ('integration.py','gameplay_resources.py','session_composer.py'):
-        shutil.copyfile(sdk.parent/rel/name,app/name)
     with zipfile.ZipFile(framework) as z:
+        for name in ('integration.py', 'gameplay_resources.py', 'session_composer.py'):
+            (app/name).write_bytes(z.read(rel+'/'+name))
         data=z.read(rel+'/GameplayProfile.json')
         (runtime/'MapChoices.json').write_bytes(map_choices(json.loads(z.read(rel+'/MapProfile.json'))))
     fingerprint=hashlib.sha256(json.dumps(json.loads(data),sort_keys=True,separators=(',',':')).encode()).hexdigest()

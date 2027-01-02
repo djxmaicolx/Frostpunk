@@ -42,6 +42,12 @@
     if(!nativeButton || self.expanded || local.link.mode || local.room.phase ||
        !self.window.isKeyWindow || !MPReadPage(kind,&p)) return NO;
     if(!MPFocus(&p,0) || (p.notice && !MPShow(p.notice,false))) return NO;
+    if(p.notice) {
+        // The 0.6 template aligns this notice with the Back button.
+        FFUIMove move=FFUIPositionAPI(services);
+        if(!move) return NO;
+        move((void *)p.notice,640,625,0);
+    }
     if(![self closePageKeepingMenu:YES] || ![self displayPage:kind]) return NO;
     nativePage=kind; self.needsDisplay=YES; nativeMask=0; nativeBaseline=NO;
     if(!MPReadPage(kind,&p) || !(p.flags&1)) { [self leaveNative]; return NO; }

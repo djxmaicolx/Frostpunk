@@ -27,7 +27,7 @@
     if(nativeFlow) [self nativeGo:pickerConfirm?NHost:NHome];
     else { useSelector=pickerArt; [self show:pickerConfirm?Setup:Lobby]; }
     mapUnavailable=pickerFailed;
-    if(pickerFailed) status=@"No se pudo abrir la selección de Frostpunk.";
+    if(pickerFailed) status=@"Selector no disponible. Revisa otros mods de campaña.";
     self.needsDisplay=YES;
 }
 - (unsigned)pickerProfile {
@@ -74,7 +74,10 @@
     if(pickerStage==VOpen) {
         uint8_t enabled=0;
         if(!menuActive || !MPMain(&menu) || !services->read(menu.controller+0x3e1,&enabled,1) || !enabled) return;
-        if(!mapChoice || mapChoice>14 || !MPPanelMethods(&api) || !MPOpenScenarios()) {
+        if(!MPPanelMethods(&api)) {
+            [self pickerError:"selector_profile_or_conflict"]; return;
+        }
+        if(!mapChoice || mapChoice>14 || !MPOpenScenarios()) {
             [self pickerError:"open"]; return;
         }
         pickerPanel=91;
@@ -161,15 +164,18 @@
         if(endless) {
             if(!MPInlineSettings(panel,mapChoice,&gameOptions,settlements,true) ||
                !MPPickerAction(panel,state==2,&pickerMask,NULL)) { [self pickerError:"inline"]; return; }
-        } else if(!locked) {
+        } else if(!locked && (savedProfiles&(1u<<slot))) {
+            // SelectScenario initializes the first profile. The global control
+            // is optional. Per-category settings determine the game.
             MPRoom r={.map=mapChoice,.options=gameOptions};
             uintptr_t mainSlider=0;
             unsigned level=MPLevel(gameOptions,1);
             bool uniform=true;
             for(unsigned row=2;row<=5;row++)
                 if(MPHasRow(mapChoice,gameOptions,row) && MPLevel(gameOptions,row)!=level) uniform=false;
-            if((uniform && (!MPPanelWidget(panel,0x148,&mainSlider) || !MPSliderSet(mainSlider,level,false,true))) ||
-               !MPDifficulty(panel,0,&r,true)) { [self pickerError:"restore"]; return; }
+            if(uniform && MPPanelWidget(panel,0x148,&mainSlider) && !MPSliderSet(mainSlider,level,false,true))
+                fprintf(stderr,"[FFMP] DIFFICULTY_MAIN_UNAVAILABLE map=%u\n",mapChoice);
+            if(!MPDifficulty(panel,0,&r,true)) { [self pickerError:"restore"]; return; }
         }
         if(!MPDrawMap(panel,mapChoice,variant,locked,state)) { [self pickerError:"carousel"]; return; }
         [self pickerStep:VReady];
@@ -186,7 +192,10 @@
         [self pickerError:"difficulty"]; return;
     }
     if(!MPOptionsValid(mapChoice,options)) { [self pickerError:"profile"]; return; }
-    if(!locked) { savedProfiles|=1u<<slot; mapProfiles[slot]=gameOptions=options; }
+    if(!locked) {
+        savedProfiles|=1u<<slot; mapProfiles[slot]=gameOptions=options;
+        if(action==2) fprintf(stderr,"[FFMP] ROOM_SELECTION map=%u options=%u\n",mapChoice,options);
+    }
     if(action==2) {
         pickerConfirm=YES;
         [self pickerStep:VExit];

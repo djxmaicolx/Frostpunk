@@ -4,9 +4,13 @@
 
 FrostFramework loads mods at startup. The macOS package targets Steam Frostpunk 1.6.1. Its release stays at **0.6** and its compatibility field stays at **build 14**. Use the ZIP checksum to identify the exact revision. Windows x64 targets Steam 1.6.2, build 20303936. Both hosts load compatible mods automatically unless disabled.
 
+## Campaign reader update
+
+Use the [Mac ZIP](../downloads/FrostFramework-0.6-macOS.zip) with SHA-256 prefix `068a962b` or the [Windows ZIP](../downloads/FrostFramework-0.6-Windows.zip) with prefix `a2fd8702`. These test packages match the [build 99 campaign guide](../docs/campaigns/). Both readers accepted exports from all six starting scenarios offline, including The Fall of Winterhome. See the [platform test record](../docs/research/tools.md#framework-and-platform-scope) for the scope of in-game results.
+
 ## Update an existing Mac installation
 
-The [installation guide](../docs/install.md#update-an-existing-mac-installation) covers both migration from the previous GitHub ZIP and updates from supported versions. Keep the two folders separate. The Mac installer compiles and signs its helpers locally. Windows uses an embedded Python runtime and starts through Steam.
+The [installation guide](../docs/install.md#update-an-existing-mac-installation) covers migration from older installers and updates from supported versions. Keep the two folders separate. The Mac installer compiles and signs its helpers locally. Windows uses an embedded Python runtime and starts through Steam.
 
 ## How mods share a session on macOS
 
@@ -21,14 +25,14 @@ The [installation guide](../docs/install.md#update-an-existing-mac-installation)
 
 If startup reports `MOD_CONFLICT <domain> <key> <first owner> <second owner>`, the two named mods claim the same target. Close the game, move one mod out of `Mods` and retry. A size-limit error calls for a smaller set of resources. Keep the framework's managed files intact.
 
-On macOS with Frost162, a play test confirmed scenario group switching, a day-one reload, the city HUD and clean exit. Isolated tests cover resource composition, conflict handling and recovery. Interactive testing of combined world and FrostMenu/2 changes remains open. These results apply to the tested Mac profile.
+On an earlier macOS revision with Frost162, a play test confirmed scenario group switching, a day-one reload, the city HUD and clean exit. Isolated tests cover resource composition, conflict handling and recovery. Interactive testing of combined world and FrostMenu/2 changes remains open. These results apply to the tested Mac profile.
 
 ## Source and build inputs
 
 - [Bootstrap](Bootstrap/), [loader](loader.lua) and the [Lua core](Core/) provide the runtime interfaces. The [SDK](../sdk/) and [examples](../examples/) show how to author a gameplay preset.
 - [Mods](Mods/) contains the Mac utilities and experimental multiplayer code. Install the individual packages from the [download table](../README.md#source-and-downloads).
 - The Mac download supplies generated compatibility profiles, manifests and native sources. Installation builds the helpers and static Lua library locally. Recreating the complete distribution also requires the original game and additional local inputs.
-- The [Windows builder](Windows/build.py) uses the [Mac ZIP from the previous release](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/0762fc3328242c9577a3b45aec22f54b97c7bb1e/downloads/FrostFramework-0.6-macOS.zip) and the [Lua behavior source](../sdk/Behaviors/). The Windows manifest records that input as `core_source`. Players only need the download for their own system.
+- The [Windows builder](Windows/build.py) uses the [Mac ZIP from this checkout](../downloads/FrostFramework-0.6-macOS.zip) and the [Lua behavior source](../sdk/Behaviors/). The Windows manifest records that input as `core_source`. Players only need the download for their own system.
 
 ### Rebuild the Windows ZIP
 
@@ -36,11 +40,18 @@ Use a full Git checkout, Python 3.12 and Zig 0.14.1 on macOS. Place the official
 
 ```sh
 mkdir build-windows
-git show 0762fc3328242c9577a3b45aec22f54b97c7bb1e:downloads/FrostFramework-0.6-macOS.zip > build-windows/core.zip
-python3.12 -IB FrostFramework/Windows/build.py build-windows/core.zip \
+python3.12 -IB FrostFramework/Windows/build.py downloads/FrostFramework-0.6-macOS.zip \
   "$INPUT/python-3.13.12-embed-amd64.zip" "$INPUT/Ultimate-ASI-Loader-NoPDB_x64.zip" \
   "$INPUT/Python-3.13.12.tar.xz" build-windows
 cmp build-windows/FrostFramework-0.6-Windows.zip downloads/FrostFramework-0.6-Windows.zip
+```
+
+The builder copies the common core from the checked Mac package. All 92 shared files match byte for byte. The VM uses the same 57 source inputs. You can also build the Windows map companion in a separate output directory.
+
+```sh
+mkdir build-map
+python3.12 -IB FrostFramework/Windows/Utilities/build.py downloads/FrostFramework-0.6-Windows.zip build-map
+cmp build-map/FrostMapEditor-0.1.0-Windows.zip downloads/FrostMapEditor-0.1.0-Windows.zip
 ```
 
 ## Verify the published files

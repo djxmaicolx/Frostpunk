@@ -38,6 +38,9 @@ enum ProjectMapBlocks {
         guard let data = try? readSmall(path) else { return nil }
         return try? JSONDecoder().decode(Options.self, from: data)
     }()
+    static func startingDegrees(_ city:String)->[Int] {
+        options?.weather[city]?.first?.degrees ?? []
+    }
     private static let people = ["Workers":"Obreros", "Specialists":"Ingenieros", "Children":"Niños", "Automaton":"Autómatas"]
 
     static func choices(_ type: String, _ key: String, studio: Studio) -> [(String,String)] {

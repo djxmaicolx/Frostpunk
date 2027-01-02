@@ -6,6 +6,8 @@ import integration as api
 
 
 MODELS = 'Maps/Modelos'
+# El límite corresponde a las fichas del editor, no al motor de mallas.
+MAX_MODELS = 8
 
 
 def load(fw, profile):
@@ -16,7 +18,7 @@ def load(fw, profile):
     api.require(root.is_dir(), 'EDITOR_MODELS_DIRECTORY')
     folders = sorted((p for p in root.iterdir() if not p.name.startswith('.') and p.is_dir()),
                      key=lambda p: (p.name.casefold(), p.name))
-    api.require(len(folders) <= frostmesh.MAX_MODELS, 'MESH_MODEL_LIMIT')
+    api.require(len(folders) <= MAX_MODELS, 'MESH_MODEL_LIMIT')
     if not folders:
         return [], {}
 
@@ -36,8 +38,8 @@ def load(fw, profile):
         api.require(asset not in packages, 'EDITOR_MODEL_DUPLICATE ' + folder.name)
         packages[asset] = (folder, content, {asset: pair})
 
-
-
+    # Los cuatro donantes de frostmaps.steel_templates se leen del perfil
+    # comprobado. compile_static verifica de nuevo ambos archivos de cada modelo.
     keys = ('fdf27723', 'e6e18f50', '5dd5174d', '746fcfb5')
     source = gp.members(fw, profile, dict.fromkeys(keys, []))['templates']
     extras = {}

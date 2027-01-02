@@ -40,6 +40,9 @@ struct FBWorkspace: Codable, Equatable {
             }
             workspace = try JSONDecoder().decode(Self.self, from: data)
             try workspace.recoverUnknown(catalog)
+            for (id, node) in workspace.nodes where node.type == "ff_campaign_reward" && node.fields["ANSWER"] == nil {
+                workspace.nodes[id]?.fields["ANSWER"] = "1"
+            }
         } else {
             // Build 62 projects and their copies used nested trees.
             guard let container = object["blocks"] as? [String: Any],
@@ -90,6 +93,28 @@ struct FBTemplate: Decodable {
     let templateVersion: Int
     let blockId, operation, category, messageEs, target, tier, verificationStatus: String
     let inputs: [FBInput]
+
+    private static let campaignFields = [
+        "campaign_date": ["UNIT", "EPISODE", "VALUE"],
+        "campaign_materials": ["STATE"],
+        "campaign_profile": ["PROFILE", "SCENE"],
+        "campaign_reward": ["EPISODE", "ANSWER", "STOCK", "VALUE"],
+        "campaign_route": ["VISIT"],
+        "campaign_text": ["TEXT", "EPISODE", "VALUE"],
+        "campaign_upkeep": ["VALUE"]
+    ]
+
+    func checkCampaignTemplate() throws {
+        guard operation.hasPrefix("campaign_") else { return }
+        guard target == "FrostProject/1", category == "Campaña",
+              Self.campaignFields[operation] == inputs.map(\.name),
+              inputs.allSatisfy({ input in
+                  let type = input.name == "VALUE" ? (operation == "campaign_text" ? "Text" : "Number") : "Choice"
+                  return input.type == type && (input.name != "ANSWER" || input.initial == "1")
+              }) else {
+            throw FBError("Plantilla de campaña incompatible · " + blockId)
+        }
+    }
 }
 
 struct FBField: Decodable {
@@ -130,7 +155,8 @@ struct FBCatalog {
             let path = folder.appendingPathComponent(name)
             let row = try decoder.decode(FBTemplate.self, from: Data(contentsOf: path))
             let inputs = row.inputs
-            guard name == row.blockId + ".json", row.templateVersion == 1, entries[row.blockId] == nil,
+            guard name == row.blockId + ".json", row.blockId == "ff_" + row.operation,
+                  row.templateVersion == 1, entries[row.blockId] == nil,
                   !row.category.isEmpty, !row.messageEs.isEmpty,
                   ["basic", "advanced"].contains(row.tier),
                   ["play_verified", "offline_verified", "experimental"].contains(row.verificationStatus),
@@ -138,6 +164,7 @@ struct FBCatalog {
                   Set(inputs.map(\.name)).count == inputs.count else {
                 throw FBError("Plantilla de bloques inválida o duplicada · " + name)
             }
+            try row.checkCampaignTemplate()
             for input in inputs {
                 switch input.type {
                 case "Number" where input.shadowBlock == "ff_number",

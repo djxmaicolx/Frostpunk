@@ -9,7 +9,7 @@ import struct
 import zipfile
 import zlib
 
-from map_store import FORMATS
+from map_store import FORMATS, owned
 import frostmaps
 import frostterrain
 import integration as api
@@ -49,14 +49,15 @@ def _height(data, scene=frostmaps.BUILDERS):
 def _stamp(path):
     api.require(path.resolve(strict=True) == path, 'EDITOR_DESIGN_LINK')
     s = path.lstat()
-    api.require(stat.S_ISREG(s.st_mode) and s.st_nlink == 1 and s.st_uid == os.geteuid()
+    api.require(stat.S_ISREG(s.st_mode) and s.st_nlink == 1 and owned(path)
                 and 0 < s.st_size <= LIMIT, 'EDITOR_DESIGN_FILE')
     return s.st_dev, s.st_ino, s.st_size, s.st_ctime_ns, s.st_mtime_ns
 
 
 def _children(folder):
     try:
-        if folder.resolve(strict=True) == folder and stat.S_ISDIR(folder.lstat().st_mode):
+        if (folder.resolve(strict=True) == folder and stat.S_ISDIR(folder.lstat().st_mode)
+                and (not api.platform_io or owned(folder))):
             return sorted(folder.iterdir(), key=lambda p: p.name.casefold())
     except (OSError, RuntimeError):
         pass

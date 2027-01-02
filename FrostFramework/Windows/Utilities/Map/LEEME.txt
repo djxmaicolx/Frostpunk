@@ -14,8 +14,8 @@ Ejemplo
    ajustan a la rejilla y se comprueba la parcela. Activa Anillos para verla.
    Selecciona Elevar y arrastra sobre el terreno. Ctrl+Z deshace un trazo.
 3. Pulsa Guardar proyecto o Ctrl+S y vuelve a abrir el .frostproject.
-   Exportar ZIP comprueba el mod de datos con el compilador de b12. Para
-   probarlo, sigue las instrucciones anteriores y abre la historia elegida.
+   Exportar ZIP comprueba el mod de datos con FrostFramework 0.6. Para
+   probarlo, copia el ZIP en FrostFramework/Mods/ e inicia el juego.
 4. Si necesitas una ficha nueva en Infinito, parte de Llanura, cambia la
    altura y aplica los tres textos de Ficha propia antes de exportar.
 

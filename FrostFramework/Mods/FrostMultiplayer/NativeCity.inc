@@ -25,7 +25,9 @@ enum { OlderMessages=151, NewerMessages };
         if(session->connected && local.room.probe) {
             return @[@[@(Toggle),self.compactStatus],none,none,none];
         } else if(session->connected) {
-            trade=@[@(Trade),session->offer.id?@"COMERCIO   ·   OFERTA":@"COMERCIO"];
+            trade=@[@(Trade),session->offer.id?@"COMERCIO   ·   OFERTA":
+                session->pendingCredit || session->refund?@"COMERCIO   ·   ALMACÉN":
+                CACurrentMediaTime()<session->aidUntil?@"COMERCIO   ·   SOS":@"COMERCIO"];
             chat=@[@(Chat),unread?[NSString stringWithFormat:@"CHAT   ·   %lu",(unsigned long)unread]:@"CHAT"];
             if(chatVisible && history.count) preview=@[@(Chat),history.lastObject.string];
         }
@@ -60,7 +62,14 @@ enum { OlderMessages=151, NewerMessages };
             if(citiesReady) put(7,local.room.host?GrantPause:OpenPlan,local.room.host?
                 (pauseAllowed?@"RETIRAR PAUSA":@"PERMITIR PAUSA"):@"VER PLANO");
         }
-        if(session->outgoing.id) put(5,0,@"Enviando recursos…");
+        if(!local.room.probe) {
+            BOOL fresh=session->hasStock && CACurrentMediaTime()-session->lastCity<=5;
+            put(3,0,session->peerHidden?@"Tu compañero está en otra vista":fresh?@"Ciudad conectada":@"Esperando datos…");
+            if(fresh && session->stock.stock[0]>=0 && session->stock.stock[5]>=0)
+                put(4,0,[NSString stringWithFormat:@"Su ciudad   ·   Carbón %d   ·   Raciones %d",session->stock.stock[0],session->stock.stock[5]]);
+            put(7,Trade,@"ABRIR COMERCIO");
+        }
+        if(session->outgoing.id || session->accepted.id) put(5,0,self.marketStatus);
         else put(11,Leave,@"DESCONECTAR");
     } else if(page==Typing) {
         put(0,0,@"CHAT"); put(1,0,peerName);
@@ -83,7 +92,8 @@ enum { OlderMessages=151, NewerMessages };
         put(13,0,@"Intro para enviar   ·   Esc para volver a la ciudad");
     } else if(page==Market) {
         BOOL fresh=session->hasStock && CACurrentMediaTime()-session->lastCity<=5;
-        BOOL can=!local.readOnly && !session->outgoing.id;
+        BOOL can=!local.readOnly && !session->outgoing.id && !session->accepted.id;
+        put(13,0,self.marketStatus);
         put(0,0,@"COMERCIO"); put(1,0,[NSString stringWithFormat:@"%@   ·   %@",player,peerName]);
         for(int i=0;i<6;i++) {
             NSString *a=stock.stock[i]<0?@"—":@(stock.stock[i]).stringValue;
@@ -98,7 +108,16 @@ enum { OlderMessages=151, NewerMessages };
                 rows[10]=@[@(Accept),@"ACEPTAR",@(session->offer.id)];
                 rows[12]=@[@(Refuse),@"RECHAZAR",@(session->offer.id)];
             }
+        } else if(session->accepted.id || session->outgoing.id) {
+            MPTrade t=session->accepted.id?session->accepted:session->outgoing;
+            put(9,0,[NSString stringWithFormat:@"%@ %d   ·   %@",session->accepted.id?@"Recibir":@"Enviar",t.amount,materials[t.kind]]);
+            if(session->pendingCredit) rows[12]=@[@(ReturnStock),@"DEVOLVER RESTO",@(t.id)];
+            else if(session->stage==MPProposed || session->stage==MPAuthorized)
+                rows[12]=@[@(CancelOffer),@"CANCELAR OFERTA",@(t.id)];
         } else if(can) {
+            if(CACurrentMediaTime()<session->aidUntil)
+                rows[9]=@[@(UseAid),[NSString stringWithFormat:@"ATENDER SOS   ·   %d de %@",session->aid.amount,materials[session->aid.kind]],@(session->aid.id)];
+            put(11,AskAid,[NSString stringWithFormat:@"PEDIR SOS   ·   %@",materials[selected]]);
             put(10,Quantity,[NSString stringWithFormat:@"CANTIDAD   ·   %d",quantity]);
             put(12,Pay,[NSString stringWithFormat:@"ENVIAR   ·   %@",materials[selected]]);
         } else put(9,0,local.readOnly?@"Solo lectura":@"Esperando respuesta…");

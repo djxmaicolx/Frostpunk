@@ -27,6 +27,22 @@ static HANDLE helper,tool;
 static HWND info,button;
 static LONG started;
 
+#ifdef IN_PROCESS
+static DWORD WINAPI open_panel(void *unused) {
+    (void)unused;
+    HMODULE asi=GetModuleHandleW(L"FrostFramework.asi");
+    FFWindowsOpenPanelV1 open=asi?(FFWindowsOpenPanelV1)GetProcAddress(asi,"FrostOpenPanelV1"):NULL;
+    return open && open(host->slot)?0:1;
+}
+
+static void launch(void) {
+    if(helper)return;
+    helper=CreateThread(NULL,0,open_panel,NULL,0,NULL);
+    if(!helper){host->log("PANEL THREAD ERROR");return;}
+    EnableWindow(button,FALSE);
+    SetWindowTextW(button,L"Abierto en el navegador local");
+}
+#else
 /* El código auxiliar forma parte de la identidad de la DLL autorizada. */
 static HANDLE verified(const wchar_t *path) {
     HANDLE h=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ,NULL,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,NULL);
@@ -80,6 +96,8 @@ static void launch(void) {
     SetWindowTextW(button,L"Abierto en el navegador local");
 }
 
+#endif
+
 #ifdef TRAINER
 static void sample(void) {
     wchar_t text[512]=NOTICE,value[64],previous[512];
@@ -112,9 +130,9 @@ static LRESULT CALLBACK events(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
     if(msg==WM_TIMER){
         if(helper && WaitForSingleObject(helper,0)==WAIT_OBJECT_0){
             DWORD code=1;GetExitCodeProcess(helper,&code);CloseHandle(helper);helper=NULL;
-            CloseHandle(tool);tool=NULL;
+            if(tool){CloseHandle(tool);tool=NULL;}
             EnableWindow(button,TRUE);
-            SetWindowTextW(button,code?L"Error: prueba Abrir.cmd con el juego cerrado":LABEL);
+            SetWindowTextW(button,code?L"Error: revisa FrostFramework.log y reintenta":LABEL);
             if(code)host->log("UTILITY HELPER ERROR");
         }
 #ifdef TRAINER

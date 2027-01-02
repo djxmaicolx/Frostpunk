@@ -188,13 +188,19 @@ struct OriginalViewport:NSViewRepresentable {
     func updateNSView(_ view:ModelViewport,context:Context) {}
 }
 struct OriginalPreview: View {
+    var throughPart:Int?=nil
+    private func reveal(_ scene:SCNScene,_ last:Int?) {
+        for (i,node) in scene.rootNode.childNodes.filter({$0.geometry != nil}).enumerated() {
+            node.isHidden=last.map{i>$0} ?? false
+        }
+    }
     @State private var failure:String?
     let model:MapAsset
     let folder:URL
     @State private var scene:SCNScene?
     var body: some View {
         Group {
-            if let scene { OriginalViewport(scene:scene) }
+            if let scene { OriginalViewport(scene:scene).onChange(of:throughPart,initial:true){_,value in reveal(scene,value)} }
             else if let failure { Text(tr(failure)).foregroundStyle(amber) }
             else { ProgressView(tr("Cargando modelo…")) }
         }.task(id:model.id) {

@@ -1,7 +1,6 @@
 'Shared local log separate from the 11 bit HTML log.'
 import contextlib
 from datetime import datetime
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -11,9 +10,12 @@ import stat
 import threading
 import uuid
 
+if os.name != 'nt':
+    fcntl = __import__('fcntl')
+
 LIMIT = 8 * 1024 * 1024
 PREFIX = re.compile(r'^\[f:\d+\](?:\[Day[^\]]*\])?\s*')
-EVENT = re.compile(r'^\[(FF[A-Z0-9_]*|FrostFramework|FrostTrainer|FrostAutoDevConsole|FrostShell|FrostBridge|FrostLogger)\]\s*(.*)')
+EVENT = re.compile(r'^\[(FF[A-Z0-9_]*|FFScenarioGroups|FrostFramework|FrostTrainer|FrostAutoDevConsole|FrostShell|FrostBridge|FrostLogger)\]\s*(.*)')
 WARNING = re.compile(r'\b(error|fatal|exception|warning|failed|crash|assertion|panic|collector_failed|channel_closed|fallback)\b', re.I)
 
 
@@ -25,7 +27,29 @@ def clean(text):
     return re.sub(r'[\x00-\x1f\x7f]', ' ', text)[:4096]
 
 
+def gameplay_summary(message):
+    """Conservar el selector y los suplementos si el detalle de Config excede la línea."""
+    prefix = 'PREPARED '
+    if not message.startswith(prefix) or len(message) <= 4096:
+        return message
+    try:
+        report = json.loads(message[len(prefix):])
+    except ValueError:
+        return message
+    if not isinstance(report, dict) or not report.get('campaignHosts'):
+        return message
+    keys = ('packages', 'campaignHosts', 'campaigns', 'scenarioGroups', 'files', 'merged')
+    compact = {key: report[key] for key in keys if key in report}
+    compact['summary'] = True
+    return prefix + json.dumps(compact, ensure_ascii=False, separators=(',', ':'))
+
+
 def append(framework, component, message, run='', level='INFO'):
+    if component == 'Gameplay' and isinstance(message, str):
+        message = gameplay_summary(message)
+    if os.name == 'nt':
+        import platform_windows
+        return platform_windows.append_log(framework,clean(component),clean(message),run,level,LIMIT)
     folder = Path(framework)/'Logs'
     folder.mkdir(mode=0o700, exist_ok=True)
     s = folder.lstat()

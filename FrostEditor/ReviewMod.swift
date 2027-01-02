@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ReviewMod:View {
     @ObservedObject var s:Studio
+    @State private var readerNotices=[String]()
     private var valid:Bool {s.validationStamp == s.revision}
     private var title:String {
         if s.busy { return authorText("Comprobando…","Checking…") }
@@ -10,6 +11,7 @@ struct ReviewMod:View {
         return authorText("Pendiente de validar","Awaiting validation")
     }
     var body:some View {
+        let review=ReleaseReview(s.work,s.engine)
         VStack(spacing:0) {
             HStack(spacing:16) {
                 VStack(alignment:.leading,spacing:4) {
@@ -25,9 +27,10 @@ struct ReviewMod:View {
             HStack(spacing:0) {
                 ScrollView {
                     VStack(alignment:.leading,spacing:15) {
+                        delivery(review)
                         pending
+                        Divider()
                         changes
-                        local
                     }.frame(maxWidth:.infinity,alignment:.leading).padding(25)
                 }
                 Divider()
@@ -36,11 +39,16 @@ struct ReviewMod:View {
                         VStack(alignment:.leading,spacing:14) {
                             Label(title,systemImage:s.busy ? "clock" : valid ? "checkmark.seal" : "doc.text.magnifyingglass")
                                 .font(.custom("Georgia",size:21)).foregroundStyle(valid ? treeSilver:treeGold)
-                            Text(tr(s.profileLabel)).font(.headline)
+                            Text(profile(review.target)).font(.headline)
                             if let warning=s.developmentNotice {
                                 Text(tr(warning)).foregroundStyle(treeGold)
-                            } else if let campaign=s.extra.campaign {
-                                Text(campaign.site ? authorText("Exporta una carpeta separada con el ID de la beta. No instales ambas juntas.","Export a separate folder with the beta ID. Do not install both at once.") : authorText("La campaña se instala aparte. Prueba las decisiones en una partida nueva.","Install this campaign separately. Test its choices in a new game.")).foregroundStyle(treeGold)
+                            }
+                            if let guidance=review.target.guidance {
+                                Text(guidance).foregroundStyle(treeSilver)
+                            }
+                            if !readerNotices.isEmpty {
+                                Text(readerNotices.joined(separator:"\n")).foregroundStyle(treeGold).textSelection(.enabled)
+                                Button(authorText("Volver a comprobar requisitos","Check requirements again")){refresh(review.target)}
                             }
                             if s.busy { ProgressView().controlSize(.small) }
                             if !s.validationSummary.isEmpty && !s.busy {
@@ -57,8 +65,10 @@ struct ReviewMod:View {
                             }.buttonStyle(GameButton())
                             if s.developmentNotice == nil && s.extra.campaign == nil {
                                 Button(authorText("Pruebas en Frostpunk y consola…","Game tests and console…")) {s.workshopTab=3;s.section = .workshop}
+                            } else if s.extra.campaign != nil {
+                                Button(authorText("Revisar campaña en la guía","Review campaign in guide")){s.section = .guide; s.guideStep=7}
                             }
-                            if s.extra.customGround != nil { Button(tr("Escena suelta…")){s.cook(.scene)} }
+                            if review.target == .city { Button(tr("Escena suelta…")){s.cook(.scene)} }
                         }.frame(maxWidth:.infinity,alignment:.leading).lineSpacing(3)
                     }
                     Divider()
@@ -70,6 +80,52 @@ struct ReviewMod:View {
                 }.padding(24).frame(width:415).background(treeBlack)
             }
         }.disabled(s.busy)
+            .onChange(of:review.target,initial:true){_,target in refresh(target)}
+            .onChange(of:s.busy){_,busy in if !busy {refresh(review.target)}}
+            .onChange(of:EditorLanguage.shared.english){_,_ in refresh(review.target)}
+    }
+    private func profile(_ target:ReleaseTarget)->String {
+        guard s.developmentNotice == nil else { return tr(s.profileLabel) }
+        switch target {
+        case .campaign,.siteFolder: return "FrostFramework 0.6 · macOS + Frost162"
+        case .whatIf: return "FrostFramework 0.6 · macOS + Frost162 / Windows 1.6.2"
+        default: break
+        }
+        if s.extra.blockPrograms?.isEmpty == false && s.extra.behaviors == nil && s.extra.definitions.isEmpty && s.extra.systems == nil {
+            return "FrostFramework ≥ 0.6"
+        }
+        return tr(s.profileLabel)
+    }
+    private func refresh(_ target:ReleaseTarget) {
+        readerNotices=target.notices(in:gameFolder.appendingPathComponent("FrostFramework"))
+    }
+    @ViewBuilder private func delivery(_ review:ReleaseReview)->some View {
+        Text(review.target.title).font(.custom("Georgia",size:21))
+        if review.contents.isEmpty {
+            Text(authorText("Aún no hay contenido para exportar. Aplica un cambio en Crear o guarda el proyecto para seguir después.",
+                            "Nothing to export yet. Apply a change in Create or save the project to continue later.")).foregroundStyle(ice)
+        } else {
+            Text(review.contents.joined(separator:"  ·  ")).foregroundStyle(ice).textSelection(.enabled)
+        }
+        if review.affectsOtherGames {
+            Text(authorText("Este paquete incluye cambios que pueden afectar a otras partidas mientras el mod esté activo. Pruébalo en un perfil separado.",
+                            "This package includes changes that may affect other games while the mod is active. Test it in a separate profile.")).foregroundStyle(treeGold)
+        }
+        if !review.issues.isEmpty {
+            Label(authorText("Antes de exportar","Before exporting"),systemImage:"exclamationmark.triangle")
+                .foregroundStyle(treeGold).font(.headline)
+            Text(review.issues.joined(separator:"\n")).textSelection(.enabled)
+            Button(authorText("Guardar copia editable…","Save editable copy…")) {s.saveWorkspace(copy:true)}
+        }
+        if !review.excluded.isEmpty {
+            Label(authorText("Solo en el proyecto","Project only"),systemImage:"folder").font(.headline).foregroundStyle(treeGold)
+            Text(review.excluded.prefix(4).map{tr($0)}.joined(separator:" · ")).foregroundStyle(treeSilver).textSelection(.enabled)
+            if review.excluded.count>4 {
+                DisclosureGroup(authorText("Ver el resto","Show remaining items")+" · \(review.excluded.count-4)") {
+                    Text(review.excluded.dropFirst(4).map{tr($0)}.joined(separator:" · ")).foregroundStyle(treeSilver).textSelection(.enabled)
+                }
+            }
+        }
     }
     private func heading(_ es:String,_ en:String)->some View {
         Text(authorText(es,en)).font(.custom("Georgia",size:21))
@@ -110,9 +166,6 @@ struct ReviewMod:View {
             }
         }
         Text(s.changeSummary).foregroundStyle(treeSilver)
-        if s.changeSummary.hasPrefix("0 ") && s.extra.pendingBlocks == 0 {
-            Text(authorText("Elige una tarea en Crear y aplica al menos un cambio antes de exportar.","Choose a task in Create and apply at least one change before exporting.")).foregroundStyle(ice)
-        }
         ForEach(s.work.order,id:\.self) { owner in
             if let mod=s.project.mods[owner] {
                 Text(owner+"  ·  "+mod.version).captionStyle()
@@ -159,7 +212,7 @@ struct ReviewMod:View {
             }
         }
         if s.extra.includesMenu {line(tr("Menú"),tr("Editar")){s.section = .menu}}
-        if s.extra.blocks != nil || s.extra.behaviors != nil {
+        if s.extra.blocks?.pending != true && (s.extra.blocks != nil || s.extra.behaviors != nil) {
             line(tr("Bloques"),s.active){s.openProjectBlocks()}
         }
         Button(authorText("Seguir creando","Continue creating")) {s.section = .create}.buttonStyle(GameButton())
@@ -191,14 +244,6 @@ struct ReviewMod:View {
                     }
                 }
             }
-        }
-    }
-    @ViewBuilder private var local:some View {
-        let items=s.work.excluded(s.engine)
-        if !items.isEmpty {
-            Divider()
-            heading("Solo en el proyecto","Project only")
-            Text(items.map{tr($0)}.joined(separator:" · ")).foregroundStyle(treeGold).textSelection(.enabled)
         }
     }
 }

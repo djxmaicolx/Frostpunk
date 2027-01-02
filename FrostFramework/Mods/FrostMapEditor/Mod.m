@@ -15,7 +15,7 @@
 #import "Construction.h"
 
 #ifndef ME_BLANK_ROUTE
-#error "Generar las dos rutas y huellas con bench.py"
+#error "Use native.py to generate the scene routes and fingerprints"
 #endif
 
 static bool MEFile(NSString *path,NSUInteger max,const char *first,const char *second) {

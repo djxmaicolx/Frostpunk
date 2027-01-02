@@ -2,7 +2,9 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wreturn-type"
 #define main trainerFixture
-#include "../../../Developer/AppEntry/tests/step_fixture.m"
+#define click trainerClick
+#include "step_fixture.m"
+#undef click
 #undef main
 #pragma clang diagnostic pop
 @interface MPWindow : FFMockWindow
@@ -19,7 +21,7 @@ static BOOL fastRead(uintptr_t address,void *out,size_t size) {
 #include "lobby.inc"
 #include "peer.inc"
 static void pump(NSView<FFCityMod> *mp) {
-    for(int i=0;i<12;i++) {
+    for(int i=0;i<12;i++) @autoreleasepool {
         [mp cityTick];
         [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.005]];
     }
@@ -140,6 +142,90 @@ static void MPTypeText(NSView *mp,NSString *s) {
     [mp keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0
         timestamp:0 windowNumber:mp.window.windowNumber context:nil characters:s charactersIgnoringModifiers:s isARepeat:NO keyCode:4]];
 }
+/* Run the same exchange in the native HUD and compatibility window.
+ * The TCP peer reads and writes raw bytes without invoking trade logic. */
+static void testMarket(NSView<FFCityMod> *mp,void (^choose)(int)) {
+    NSArray *history=[mp valueForKey:@"history"];
+    assert(!calls && history.count==1);
+    peerRefresh(); pump(mp);
+    choose(10); pump(mp);
+    peerExpect(17,1,1,10);
+    assert(!calls); // Acceptance cannot credit stock before the sender confirms.
+    peerTrade(18,1,1,10); pump(mp);
+    assert(calls==1 && [receipt[@"applied"] intValue]==10 && [receipt[@"verified"] boolValue]);
+    peerExpect(11,1,1,10);
+    peerTrade(18,1,1,10); pump(mp);
+    peerExpect(11,1,1,10);
+    assert(calls==1); // Repeated receipt must not increase stock.
+
+    peerTrade(10,2,1,10); pump(mp);
+    choose(12); pump(mp);
+    peerExpect(11,2,-1,0);
+    assert(calls==1);
+    peerRefresh(); pump(mp);
+    choose(12); pump(mp);
+    uint32_t rejected=peerExpect(10,0,0,1);
+    assert(calls==1);
+    if(getenv("MP_TEST_DELAY")) {
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:2.1]];
+        peerRefresh(); pump(mp);
+        assert(calls==1);
+    }
+    peerTrade(11,rejected,-1,0); pump(mp);
+    assert(calls==1); // A rejection does not need a refund.
+
+    peerRefresh(); pump(mp);
+    choose(12); pump(mp);
+    uint32_t accepted=peerExpect(10,0,0,1);
+    assert(accepted!=rejected && calls==1);
+    if(getenv("MP_TEST_DELAY")) {
+        assert(peerRetries>0);
+        puts("PASS delayed rejection, identical retransmission without debit, new offer ID");
+    }
+    peerTrade(17,accepted,0,1); pump(mp);
+    peerExpect(18,accepted,0,1);
+    assert(calls==2 && [receipt[@"applied"] intValue]==-1);
+    peerTrade(11,accepted,-1,0); pump(mp);
+    assert(calls==3 && [receipt[@"applied"] intValue]==1); // The dock returns the delivery.
+
+    peerRefresh();
+    peerTrade(20,1,2,10); peerTrade(20,1,2,10); pump(mp);
+    assert(history.count==2 && [[[history lastObject] string] containsString:@"SOS · Necesito 10 de Acero"]);
+    choose(9); pump(mp);
+    assert([[mp valueForKey:@"selected"] intValue]==2 && [[mp valueForKey:@"quantity"] intValue]==10);
+    choose(11); pump(mp);
+    peerExpect(20,0,2,10);
+    assert(history.count==3 && [[[history lastObject] string] containsString:@"Capitán Norte   SOS"]);
+    choose(11); pump(mp);
+    assert(calls==3 && history.count==3);
+    peerRefresh(); pump(mp);
+    choose(12); pump(mp);
+    uint32_t cancelled=peerExpect(10,0,2,10);
+    choose(12); pump(mp);
+    peerExpect(19,cancelled,2,10);
+    peerTrade(11,cancelled,-1,0); pump(mp);
+    assert(calls==3 && [[mp valueForKey:@"status"] containsString:@"cancelada"]);
+
+    // Only four of ten steel fit. Returning the remaining six must settle exactly once.
+    NSString *steel=@(0x500000+2*0x70).stringValue;
+    NSData *original=memory[steel];
+    NSMutableData *limited=[original mutableCopy];
+    int32_t capacity=106;
+    [limited replaceBytesInRange:NSMakeRange(12,4) withBytes:&capacity];
+    memory[steel]=limited;
+    peerTrade(10,3,2,10); pump(mp);
+    choose(10); pump(mp);
+    peerExpect(17,3,2,10);
+    peerTrade(18,3,2,10); pump(mp);
+    assert(calls==4 && [receipt[@"applied"] intValue]==4 && [receipt[@"verified"] boolValue]);
+    choose(12); pump(mp);
+    peerExpect(11,3,-1,4);
+    peerTrade(18,3,2,10); pump(mp);
+    peerExpect(11,3,-1,4);
+    assert(calls==4);
+    memory[steel]=original;
+    puts("PASS TCP v17: approval, duplicate commit, rejection, debit after authorization, return, SOS, cancellation, partial delivery");
+}
 #include "room_flow.inc"
 #include "native_city.inc"
 int main(int argc,char **argv) {
@@ -184,6 +270,8 @@ int main(int argc,char **argv) {
         puts("PASS solo campaign and endless: no MP target or focus");
         if(getenv("MP_TEST_SOLO")) return 0;
         // Entrada explícita del banco para probar identidad y transporte aislados.
+        [mp setValue:[[@(argv[5]) stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"friends"]
+              forKey:@"friendsRoot"];
         [(id<MPTesting>)mp show:1];
         assert(mp.expanded && window.firstResponder==mp);
         assert([[mp valueForKey:@"player"] isEqual:@"Capitán Norte"]);
@@ -215,17 +303,15 @@ int main(int argc,char **argv) {
             click(mp,22,100);
             assert(mp.expanded);
             render(mp,argv[5]);
-            click(mp,581,405); pump(mp);
-            assert(calls==1 && [receipt[@"applied"] intValue]==10);
-            click(mp,610,405); pump(mp);
-            assert(calls==2 && [receipt[@"applied"] intValue]==-1);
-            peerCheck(); pump(mp);
-            assert(calls==3 && [receipt[@"applied"] intValue]==1);
+            testMarket(mp,^(int row) {
+                assert(row>=9 && row<=12);
+                click(mp,(int[]){400,581,286,654}[row-9],405);
+            });
             click(mp,22,131);
             assert(mp.expanded && window.firstResponder==mp);
             MPTypeText(mp,@"¡Gracias! Enseguida te envío carbón.");
             click(mp,904,316); pump(mp);
-            assert(history.count==2 && [[[history lastObject] string] containsString:@"Capitán Norte   ¡Gracias!"]);
+            assert(history.count==4 && [[[history lastObject] string] containsString:@"Capitán Norte   ¡Gracias!"]);
             NSString *dir=[@(argv[5]) stringByDeletingLastPathComponent];
             render(mp,[dir stringByAppendingPathComponent:@"chat.png"].fileSystemRepresentation);
             [mp dismiss];

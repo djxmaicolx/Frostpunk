@@ -52,7 +52,11 @@ carpetas con mod.json. Solo una ciudad por sesión. Prueba FrostCity en una
 partida nueva de Infinito y Resistencia en español. Retírala después de salir.
 Se admiten diseños de menú, árboles, jugabilidad y mapas
 compatibles con el perfil. Los árboles FrostTrees/1 funcionan también en
-Campaigns/. Las campañas FrostCampaign/1 con selector nativo son de macOS.
+Campaigns/. Para crear un selector instala una carpeta con un manifiesto
+y una receta FrostScenarioSelector/1. El mod declara el panel, su texto en
+vacío y la carpeta de campañas FrostCampaign/1. Cada selector filtra sus
+propias campañas y sigue disponible sin ellas. Los complementos de código
+necesitan una DLL compatible con Windows. Una dylib de Mac no se ejecuta.
 Para los paquetes de datos se admite la carpeta legible de Frost Editor
 si coincide con name en mod.json. Una sola plantilla por panel. Usa .disabled para
 desactivar una carpeta. No mezcles otros cargadores ni suplementos.
@@ -63,13 +67,20 @@ usa ModAPI.h, mod.dll o Native/mod.dll, api 1 y game_uuid igual al SHA-256
 del ejecutable. Extrae el mod nativo en Mods/<ID> con su mod.json y su DLL.
 Al arrancar se activan todos los mods compatibles, también de terceros.
 La huella obligatoria de la DLL en mod.json comprueba su integridad.
-No se comprueba la identidad del autor. Instala solo mods de confianza.
+La huella por sí sola no acredita al autor. El cargador verifica las firmas
+de campañas y selectores con código mediante claves ya autorizadas.
+Para instalar o actualizar cualquier mod basta colocarlo en Mods/ y jugar.
+Si el paquete requiere instalar claves aparte, su distribución queda
+pendiente. Nunca copies claves del mod en el framework.
 Mods/Enabled.json es opcional. Para desactivar usa {"Nombre":{"enabled":false}}.
 Para fijar una versión usa {"Nombre":{"enabled":true,"sha256":"SHA256 de mod.json"}}.
 Sustituye Nombre por el ID. Al quitar solo su entrada, vuelve al modo automático.
 Las bibliotecas Cocoa de Mac requieren una adaptación de código. La interfaz
 binaria de Windows ofrece contexto de inicio y registro. El mod implementa su
 controlador. El compilador de FrostUI usa mainMenu y cityHUD del manifiesto.
+FrostBridgeV1 exige una sesión identificada y un acuse de conexión.
+El contrato opcional mapDocuments con valor FrostMapDocuments/1 abre el
+buzón de documentos para un complemento. Los proyectos se guardan en Maps.
 
 Para datos usa updates/<id>/update.json con FrostUpdate/1 o /2, gameVersion
 1.6.2 y las huellas de esta edición. Se procesan antes de los mods y conservan
@@ -80,16 +91,21 @@ Incluye CPython 3.13.12 x64 de python.org (Runtime/LICENSE.txt) y Ultimate ASI
 Loader v10.1.4 x64 de ThirteenAG (LICENSE-UAL.txt). No modifica Frostpunk.exe.
 
 Comportamientos experimentales · API 1
-Usa solo paquetes de confianza. El módulo
-incluido con el framework lee el reloj de simulación y usa una ventana Win32.
+Usa solo paquetes de confianza. El módulo sigue el reloj de simulación.
+MacHome/3 usa la ficha original del edificio seleccionado. Para los botones
+usa el ratón o el modo ratón de la Ally. Los paneles auxiliares conservan
+su ventana Win32. Sin un mod que pida comportamientos el módulo queda inactivo.
 Guarda instantáneas aparte en FrostFramework\Behaviors. No sincroniza Steam
-Cloud ni distingue dos ramas guardadas en el mismo minuto. En esta versión
-Windows no se puede gastar carbón de Liquid ni modificar la temperatura.
+Cloud ni distingue dos ramas guardadas en el mismo minuto. api.spend permite
+gastar hasta 50 unidades de carbón por paso. Si el motor no confirma el
+saldo, el módulo se suspende. Sal sin guardar si ves BEHAVIOR COAL SUSPENDED.
+El módulo no cambia la temperatura ni admite api.change.
 Usa una ciudad de prueba. Desactiva los mods con el juego cerrado. Conserva los
 recursos de mapas que necesiten tus partidas. No mezcles con FrostMultiplayer.
 Lua 5.4.8 se incluye con su licencia en Runtime\LICENSE-Lua.txt.
 
-Edificios: usa el mismo ZIP de tipos estables que en Mac. Sin actualizaciones
-adicionales. No uses MacHome, el Monumento a los constructores, dev1 ni las
-utilidades dylib. No retires un edificio al recargar una ciudad que lo usa.
+Usa el mismo ZIP de tipos estables de edificios que en Mac. Se admite el
+Monumento a los constructores. MacHome/1 y MacHome/3 son experimentales y
+requieren el perfil de Steam sin actualizaciones adicionales. dev1 queda
+fuera. No retires un edificio al recargar una ciudad que lo usa.
 La composición en banco no acredita selección, guardado o jugabilidad real.

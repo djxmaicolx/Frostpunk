@@ -63,6 +63,8 @@ struct NativeRoute:Decodable {
 final class PanelSession:ObservableObject {
     @Published var closed=false
     @Published var shipmentBasket=[String:Int]()
+    @Published var recipeOpen=false
+    @Published var engineers=0
     @Published var previewName=""
     @Published var editingName=false
     @Published var draftName=""
@@ -230,11 +232,22 @@ struct PlayerCard:View {
     let source:BuildingSource
     let variant:BuildingVariant
     let folder:URL
-    let title,description,unit,scene:String
+    var title,description:String
+    let unit,scene:String
     let raw:String?
     let quantity:Int?
     let movesByType:Bool
     let inspection:Bool
+    var authorTitle:Binding<String>?=nil
+    var templateOnly=false
+    var authorMode=""
+    var authorPage:AnyView?
+    var recipeDetails:AnyView?
+    var authorTab:Binding<String>?
+    var authorDescription:Binding<String>?
+    var buildingSite:Bool {authorMode=="T24"}
+    var steamProfile:Bool {authorMode=="T38"}
+    var inactivePreview:Bool {steamProfile || (["T25","T37"].contains(authorMode) && limit != nil && session.staff==0)}
     func navigationHelp(_ sign:Int)->String {
         if movesByType,let tip=route?.help(sign>0 ? "NEXT_ENTITY_BUTTON":"PREVIOUS_ENTITY_BUTTON",
                                          sign>0 ? "UI/Buttons/NextBuilding":"UI/Buttons/PreviousBuilding") {return tip}
@@ -326,10 +339,14 @@ struct PlayerCard:View {
         }
         let base=routeName==source.panel && source.tabs==tabKeys && source.captions.count==tabKeys.count ? source.captions:fallback
         if routeName != source.panel {return base}
+        if buildingSite {return ["General","Trabajadores"]}
+        if steamProfile {return Array(base.prefix(2))}
+        if let authorTab {return base+[authorTab.wrappedValue]}
+        if templateOnly {return base}
         return base+((doc?["sheet"] as? String).map{[$0]} ?? [])
     }
     var tab:String {
-        if routeName==source.panel,session.page==tabKeys.count,doc?["sheet"] != nil {return "FF"}
+        if !templateOnly,routeName==source.panel,session.page==tabKeys.count,doc?["sheet"] != nil {return "FF"}
         return tabKeys.indices.contains(session.page) ? tabKeys[session.page] : ""
     }
     var rules:[[String]] {
@@ -347,6 +364,8 @@ struct PlayerCard:View {
         return count
     }
     var state:String {
+        if inactivePreview {return "No operativo"}
+        if buildingSite {return session.workOnHold ? "Obra en pausa":"En construcción"}
         if let owner {
             if let heap=owner.trial.heaps[unit] {return "Reserva · "+String(heap.remaining)}
             if owner.trialSites[unit] != nil {
@@ -365,6 +384,11 @@ struct PlayerCard:View {
         return "En funcionamiento"
     }
     var body:some View {
+        if templateOnly {
+            selector.frame(width:348,height:560,alignment:.center).clipped()
+        } else { inspectionPanel }
+    }
+    private var inspectionPanel:some View {
         VStack(spacing:5) {
             selector.frame(width:348,height:560,alignment:.center).clipped()
             if let live,let owner {
@@ -423,5 +447,15 @@ struct PlayerCard:View {
             if session.busy { ProgressView().controlSize(.small) }
             if !session.failure.isEmpty {Text(tr(session.failure)).foregroundStyle(amber)}
         }.buttonStyle(.bordered).controlSize(.small).disabled(session.busy).onAppear { guard owner==nil else {return};if session.history.isEmpty || session.program != raw { session.simulate(raw,id:unit,scene:scene) } }
+    }
+}
+
+extension Studio {
+    func templateCard(_ key:String,_ scenario:String?=nil,_ type:BuildingType?=nil,_ object:Placed?=nil)->PlayerCard? {
+        guard var card=player(key,scenario,type,object,inspection:true),
+              let route=NativeRoute.all[card.source.panel],route.registration != nil else {return nil}
+        card.templateOnly=true
+        card.session=panelSession("template:"+card.identity)
+        return card
     }
 }

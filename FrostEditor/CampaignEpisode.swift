@@ -22,18 +22,20 @@ struct CampaignEpisode: Codable, Equatable, Identifiable {
     var prerequisite:UUID?
     var requiredAnswer=1
     var date:Int { day*1440 + hour*60 + minute }
-    static func validate(_ items:[Self]) throws {
-        guard items.count<=100,Set(items.map(\.id)).count==items.count else {throw Problem("Admite hasta 100 eventos distintos.")}
-        for item in items {
-            guard (1...999).contains(item.day),(0...23).contains(item.hour),(0...59).contains(item.minute),
-                  (1...2).contains(item.requiredAnswer) else {throw Problem("Revisa la fecha de «"+item.title+"».")}
-        }
-        for item in items {
-            if let parent=item.prerequisite {
-                guard let first=items.first(where:{$0.id==parent}),first.date<item.date else {
-                    throw Problem("El evento anterior de «"+item.title+"» debe existir y suceder antes.")
-                }
+    func validateEffects() throws {
+        for answer in 1...2 {
+            let change=outcome(answer)
+            guard (-9999...9999).contains(change.amount), Self.amounts[change.resource] != nil else {
+                throw Problem(authorText("Revisa el recurso y la cantidad de la respuesta \(answer) de «\(shortTitle)». Usa un valor entre −9999 y 9999.",
+                                         "Check the resource and amount for answer \(answer) in “\(shortTitle)”. Use a value between −9999 and 9999."))
             }
+        }
+    }
+    static func validate(_ items:[Self]) throws {
+        guard items.count<=maximumCount,Set(items.map(\.id)).count==items.count else {throw Problem("Admite hasta 100 eventos distintos.")}
+        for item in items {
+            try item.validateEffects()
+            try item.checkSchedule(in:items)
         }
     }
     static func path(_ items:[Self],answers:[UUID:Int]) throws -> [Self] {
@@ -50,6 +52,25 @@ struct CampaignEpisode: Codable, Equatable, Identifiable {
     var message="Un grupo de vecinos pide madera para reforzar el refugio. ¿Qué hacemos?"
     var accept="Entregar 10 de madera", decline="Guardar las reservas"
     var resource="Madera", delta = -10
+    var alternateResource:String?
+    var alternateDelta:Int?
+    func outcome(_ answer:Int)->(resource:String,amount:Int) {
+        answer==1 ? (resource,delta) : (alternateResource ?? "Madera",alternateDelta ?? 0)
+    }
+    func followUp(_ answer:Int)->Self {
+        var next=Self()
+        next.day=day+1
+        next.hour=hour
+        next.minute=minute
+        next.title="Consecuencias de «"+String((answer==1 ? accept : decline).prefix(48))+"»"
+        next.message="El campamento espera noticias. ¿Cómo respondemos?"
+        next.prerequisite=id
+        next.requiredAnswer=answer
+        next.accept="Recibir la entrega"
+        next.decline="Rechazar la entrega"
+        next.delta=10
+        return next
+    }
     static let amounts=["Carbón":"0bcf0b94b94337859c44bcdf67f9bee1","Madera":"6605a1a77594c3b80a43e62770eb2342","Acero":"d3f79d03a4ed94918c4bfae90690ba67","Alimentos crudos":"75b678b189c733980146920c17985216"]
     private static let dilemma="ae5cb5dd8ece8a9dba4f1ce32bfb22e1"
     private static let seeds:([String:String],Row)? = {
@@ -71,24 +92,24 @@ struct CampaignEpisode: Codable, Equatable, Identifiable {
         return (sources,answer)
     }()
     func nodes(_ guid:String,_ base:InitialRules) throws -> [Row] {
-        guard (1...999).contains(day),(0...23).contains(hour),(0...59).contains(minute),
-              day>1 || hour*60+minute > base.hour*60+base.minute,
-              [title,message,accept,decline].allSatisfy({!$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && !$0.contains("\0") && $0.count<=2048}),
-              (-9999...9999).contains(delta),let resourceID=Self.amounts[resource] else {throw Problem("Revisa el texto, la cantidad y la hora de «"+title+"». Sitúa el evento después del inicio.")}
+        try validateEffects()
+        try checkDate()
+        try checkContent(base)
         guard let seeds=Self.seeds,let source=seeds.0[base.scenario] else {throw Problem("Falta el directorio de eventos de la campaña base.")}
         func uid(_ part:String) -> String {String(digest(Data((guid+id.uuidString+part).utf8)).prefix(32))}
         func flag(_ key:UUID) -> String {"FE_"+String(digest(Data((guid+key.uuidString).utf8)).prefix(24))}
         let did=uid("decision"), eid=uid("event")
-        let effect:Row=["kind":"FrostpunkChangeResourcesEffect","resource":resourceID,"change_type":0,
-                        "addition":["kind":"ConstantIntegerExpression","value":delta] as Row,
-                        "multiplier":["kind":"ConstantFloatExpression","value":1.0] as Row]
         let choices:[Row]=[accept,decline].enumerated().map { index,text in
+            let change=outcome(index+1)
+            let effect:Row=["kind":"FrostpunkChangeResourcesEffect","resource":Self.amounts[change.resource]!,"change_type":0,
+                            "addition":["kind":"ConstantIntegerExpression","value":change.amount] as Row,
+                            "multiplier":["kind":"ConstantFloatExpression","value":1.0] as Row]
             var row=seeds.1
             row["id"]=uid("answer"+String(index));row["name"]="Answer_"+String(index)
             row["default"]=index==1;row["text"]=["$text":text]
             let record:Row=["kind":"FrostpunkSetVariableEffect","is_global":true,"variable":flag(id),
                             "operator":0,"value":["kind":"ConstantIntegerExpression","value":index+1] as Row]
-            row["effects"]=index==0 && delta != 0 ? [effect,record] : [record]
+            row["effects"]=change.amount != 0 ? [effect,record] : [record]
             return row
         }
         let decision:Row=["name":"Story_"+did.prefix(12),"display":["$text":title],"description":["$text":message],

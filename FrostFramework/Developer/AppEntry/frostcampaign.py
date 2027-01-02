@@ -1,12 +1,10 @@
-"""Orquestador declarativo multi-campaña (FrostCampaign/1) sobre SessionComposer (macOS 1.6.1 + Frost162)."""
+"""FrostCampaign/1 sobre SessionComposer con Frost162 en Mac y Steam 1.6.2 en Windows."""
 from __future__ import annotations
 
 from copy import deepcopy
-from graphlib import TopologicalSorter
 from pathlib import Path
 import re
 import struct
-import sys
 import uuid
 import zlib
 
@@ -87,6 +85,8 @@ def _read_family_index(framework: Path, family: str) -> tuple[bytes, Path]:
     require(dat.resolve(strict=True) == dat and (repo / dat.name).resolve(strict=True) == dat,
             'CAMPAIGN_INVALID_DAT ' + family)
     index = api.read_verified(idx)[0]
+    if api.platform_io:
+        require(api.sha(index) == api.platform_io.INDEX.get(family), 'CAMPAIGN_INVALID_INDEX ' + family)
     require(index.startswith(gp.HEADER) and len(index) >= 11
             and len(index) == 11 + gp.ENTRY.size * int.from_bytes(index[3:11], 'little'),
             'CAMPAIGN_INVALID_INDEX ' + family)
@@ -391,6 +391,20 @@ def _convert_dds_to_ui_texture(dds: bytes) -> bytes:
     return struct.pack('<II4sI2HI', width, height, b'DXT5', 1, width, height, len(pixels)) + bytes(120) + pixels
 
 
+def _template_file(value, content, owner):
+    """Una ruta común o una variante binaria explícita por versión del juego."""
+    if isinstance(value, dict):
+        import mods
+        require(value.keys() == frostconfig.TARGETS, f'CAMPAIGN_TEMPLATE_TARGETS {owner}')
+        for path in value.values():
+            require(isinstance(path, str) and mods.CAMPAIGN_ASSET.fullmatch(path)
+                    and path.endswith('.bin') and path in content,
+                    f'CAMPAIGN_TEMPLATE_VARIANT {owner}')
+        value = value[frostconfig.active_target()]
+    require(isinstance(value, str) and value in content, f'CAMPAIGN_UNDECLARED_ASSET {owner} {value}')
+    return value
+
+
 def _patch_cloned_template(
     raw: bytes,
     base_guid: str,
@@ -518,7 +532,204 @@ def _validate_group(gid, label):
             'CAMPAIGN_GROUP_LABEL')
 
 
-def _enqueue_scenario_group(composer: sc.SessionComposer, group_spec: dict, scenario_guid: str, owner: str) -> dict:
+def _register_assets(framework, bus, owner, doc, pkg_folder, pkg_content, stock_cache, load_stock):
+    cat_additions: list[tuple[str, str]] = []
+    cat_kinds: dict[str, int] = {}
+    cat_folders: dict[str, str] = {}
+    tpl_stock = _stock_ids_for(framework, 'templates', stock_cache)
+
+    for tpl_item in doc.get('templates', ()):
+        require(isinstance(tpl_item, dict), f'CAMPAIGN_TEMPLATE_SCHEMA {owner}')
+        t_guid = _check_guid(tpl_item.get('guid'), f'{owner}:template.guid')
+        t_name = tpl_item.get('name')
+        t_kind = tpl_item.get('kind')
+        t_folder = tpl_item.get('folder', 'templates/Graphics')
+        t_vfs = tpl_item.get('vfsPath')
+        require(isinstance(t_name, str) and bool(t_name) and t_name.isascii() and '\0' not in t_name
+                and type(t_kind) is int and 0 < t_kind <= 65535
+                and isinstance(t_folder, str) and bool(t_folder) and t_folder.isascii()
+                and isinstance(t_vfs, str) and t_vfs.endswith('.binarytemplate') and t_vfs.isascii(),
+                f'CAMPAIGN_TEMPLATE_META {owner}')
+        if 'file' in tpl_item:
+            require(pkg_folder is not None, f'CAMPAIGN_UNDECLARED_ASSET {owner}')
+            rel_asset = _template_file(tpl_item['file'], pkg_content, owner)
+            t_raw, t_rec = api.read_verified(api.safe_path(pkg_folder, rel_asset), max_bytes=gp.LIMIT)
+            require(t_rec['sha256'] == pkg_content[rel_asset], f'CAMPAIGN_ASSET_CHANGED {rel_asset}')
+            require(len(t_raw) >= 16 and bytes(t_raw[:16]).hex() == t_guid,
+                    f'CAMPAIGN_TEMPLATE_GUID_MISMATCH {t_name}')
+        else:
+            base_tid_str = tpl_item.get('baseTemplateId')
+            require(isinstance(base_tid_str, str) and bool(HEX8.fullmatch(base_tid_str)),
+                    f'CAMPAIGN_TEMPLATE_BASE_ID {t_name}')
+            base_guid = _check_guid(tpl_item.get('baseGuid'), f'{owner}:{t_name}.baseGuid')
+            donor_raw = bus.get_base_member('templates', int(base_tid_str, 16), load_stock)
+            t_raw = _patch_cloned_template(
+                donor_raw,
+                base_guid,
+                t_guid,
+                tpl_item.get('replaceGuids'),
+                tpl_item.get('replaceStrings'),
+            )
+        bus.register_new_member('templates', t_vfs, t_raw, owner, stock_ids=tpl_stock)
+        cat_additions.append((t_guid, t_name))
+        cat_kinds[t_guid] = t_kind
+        cat_folders[t_guid] = t_folder
+
+    if cat_additions:
+        bus.merge_template_catalog(
+            cat_additions,
+            cat_kinds,
+            owner,
+            load_stock,
+            folders=cat_folders,
+        )
+
+
+    if not doc.get("textures"):
+        return
+    tex_stock = _stock_ids_for(framework, 'textures-s3', stock_cache)
+    for tex_item in doc.get('textures', ()):
+        require(isinstance(tex_item, dict), f'CAMPAIGN_TEXTURE_SCHEMA {owner}')
+        tex_vfs = tex_item.get('vfsPath')
+        rel_file = tex_item.get('file')
+        require(isinstance(tex_vfs, str) and tex_vfs.endswith('.texture') and tex_vfs.isascii()
+                and isinstance(rel_file, str) and pkg_folder is not None and rel_file in pkg_content,
+                f'CAMPAIGN_TEXTURE_META {owner}')
+        raw_tex, rec_tex = api.read_verified(api.safe_path(pkg_folder, rel_file), max_bytes=16 * 1024 * 1024)
+        require(rec_tex['sha256'] == pkg_content[rel_file], f'CAMPAIGN_ASSET_CHANGED {rel_file}')
+        tex_body = _convert_dds_to_ui_texture(raw_tex)
+        bus.register_new_member('textures-s3', tex_vfs, tex_body, owner, stock_ids=tex_stock)
+
+def validate_selector(recipe):
+    """Un mod elige su panel y su consulta. No se ejecutan scripts de terceros al arrancar."""
+    required = {'schema', 'createPanel', 'registerCampaigns'}
+    require(isinstance(recipe, dict) and required <= recipe.keys() <= required | {'localization', 'templates', 'textures'}
+            and recipe['schema'] == 'FrostScenarioSelector/1', 'SELECTOR_SCHEMA')
+    import mods
+    for field, suffix, keys in (
+            ('templates', '.bin', {'file', 'name', 'guid', 'kind', 'folder', 'vfsPath'}),
+            ('textures', '.dds', {'file', 'vfsPath'})):
+        rows = recipe.get(field, [])
+        require(isinstance(rows, list) and len(rows) <= 32, 'SELECTOR_ASSETS')
+        for row in rows:
+            require(isinstance(row, dict) and row.keys() == keys
+                    and isinstance(row['file'], str) and mods.SELECTOR_ASSET.fullmatch(row['file'])
+                    and row['file'].endswith(suffix) and isinstance(row['vfsPath'], str),
+                    'SELECTOR_ASSET')
+            if field == 'templates':
+                require(row['kind'] == 7 and isinstance(row['name'], str)
+                        and re.fullmatch(r'[A-Za-z0-9_]{1,96}', row['name'])
+                        and isinstance(row['folder'], str)
+                        and re.fullmatch(r'templates/Graphics/[A-Za-z0-9_]+', row['folder'])
+                        and row['vfsPath'] == (row['folder'][10:] + '/' + row['name']).lower() + '.binarytemplate',
+                        'SELECTOR_GRAPHIC')
+            else:
+                require(re.fullmatch(r'ui/[a-z0-9_]+/[a-z0-9_]+\.texture', row['vfsPath']),
+                        'SELECTOR_TEXTURE')
+    languages = recipe.get('localization', {})
+    require(isinstance(languages, dict), 'SELECTOR_LOCALIZATION')
+    for code, labels in languages.items():
+        require(isinstance(code, str) and HEX8.fullmatch(code) and isinstance(labels, dict)
+                and labels, 'SELECTOR_LANGUAGE')
+        for key, text in labels.items():
+            require(isinstance(key, str) and key.strip() and isinstance(text, str)
+                    and text.strip(), 'SELECTOR_TEXT')
+    panel = recipe['createPanel']
+    require(isinstance(panel, dict) and set(panel) == {'id','label','emptyText'}, 'SELECTOR_PANEL')
+    _validate_group(panel['id'], panel['label'])
+    text = panel['emptyText']
+    require(isinstance(text, str) and text.isprintable() and text.strip()
+            and len(text.encode('utf-8')) <= 120, 'SELECTOR_EMPTY_TEXT')
+    query = recipe['registerCampaigns']
+    require(isinstance(query, dict) and set(query) == {'source','match'} and
+            isinstance(query['source'], str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,63}',query['source']),
+            'SELECTOR_SOURCE')
+    match = query['match']
+    require(isinstance(match, dict) and match.get('schema') == SCHEMA
+            and set(match) <= {'schema','id','scenario.enabled','scenario.main','scenario.baseScenario','scenario.name'},
+            'SELECTOR_MATCH')
+    for key, value in match.items():
+        if key in ('scenario.enabled','scenario.main'):
+            require(type(value) is bool, 'SELECTOR_MATCH')
+        else:
+            require(isinstance(value, str) and 0 < len(value) <= 64, 'SELECTOR_MATCH')
+
+
+def register_hosts(composer, hosts, *, framework=None, packages=()):
+    """Crear los paneles del mod aunque la consulta no encuentre destinos."""
+    def load_stock(family, ident):
+        return _read_stock_member(framework, family, ident)
+
+    providers = {folder.name: (folder, content) for folder, _, content in packages}
+    stock_cache = {}
+    for owner, recipe in hosts.items():
+        if recipe.get('templates') or recipe.get('textures'):
+            require(framework is not None and owner in providers, 'SELECTOR_ASSET_PROVIDER')
+            folder, content = providers[owner]
+            _register_assets(framework, composer, owner, recipe, folder, content, stock_cache, load_stock)
+
+        for code, labels in recipe.get('localization', {}).items():
+            require(framework is not None, 'SELECTOR_FRAMEWORK')
+            lid = int(code, 16)
+            current = composer.get_member('localizations', lid, load_stock)
+            existing = {key for _, key, _ in sc._parse_lang(current)}
+            require(all(key.encode('utf-8') not in existing for key in labels),
+                    'SELECTOR_TEXT_CONFLICT ' + owner)
+            composer.merge_lang(lid, labels, owner, load_stock, additions=labels.keys())
+        group = recipe['createPanel']
+        composer.claim('campaign:scenario_group', group['id'], owner)
+        composer.ui_requests.setdefault('scenario_groups', []).append(dict(
+            id=group['id'], label=group['label'].strip(), emptyText=group['emptyText'],
+            provider=owner, exclusive=False, scenarios=[], owners=[owner]))
+    composer.ui_requests['campaign_hosts'] = hosts
+
+
+def _scenario_header(doc, owner):
+    mod_id = doc.get('id')
+    require(isinstance(mod_id, str) and MOD_ID_RE.fullmatch(mod_id) and mod_id == owner.lower(),
+            f'CAMPAIGN_OWNER {owner}')
+    scenario = doc.get('scenario')
+    require(isinstance(scenario, dict), f'CAMPAIGN_SCENARIO_SCHEMA {owner}')
+    guid = _check_guid(scenario.get('id'), f'{owner}:scenario.id')
+    name = scenario.get('name')
+    require(isinstance(name, str) and 0 < len(name) <= 64 and name.isascii(),
+            f'CAMPAIGN_SCENARIO_NAME {owner}')
+    for key, limit in (('displayName', 120), ('description', 2048)):
+        value = scenario.get(key)
+        require(isinstance(value, str) and 0 < len(value.strip()) <= limit, f'CAMPAIGN_SCENARIO_TEXT {owner}')
+    return guid
+
+
+def validate_hosted_campaign(doc, owner, match=None):
+    """El hijo aporta su ficha y su partida. Solo el padre declara el selector."""
+    require(isinstance(doc, dict) and doc.get('schema') == SCHEMA, f'CAMPAIGN_SCHEMA {owner}')
+    require('nativeSelector' not in doc and 'group' not in doc, f'CAMPAIGN_HOST_SELECTOR {owner}')
+    guid = _scenario_header(doc, owner)
+    scenario = doc['scenario']
+    fields = scenario.get('fields', {})
+    require(scenario.get('enabled', True) is True and scenario.get('main', False) is False
+            and isinstance(fields, dict) and not {'main', 'enabled'} & fields.keys(),
+            f'CAMPAIGN_HOST_SCENARIO {owner}')
+    for key, expected in (match or {}).items():
+        if key.startswith('scenario.'):
+            actual = scenario.get(key.split('.')[1], {'scenario.enabled': True, 'scenario.main': False}.get(key))
+        else:
+            actual = doc.get(key)
+        require(actual == expected, f'CAMPAIGN_NOT_SELECTED {owner}')
+    if 'titleFrames' in scenario:
+        frames = scenario['titleFrames']
+        require(isinstance(frames, list) and 1 <= len(frames) <= 32, 'CAMPAIGN_TITLE_FRAMES')
+        for frame in frames:
+            require(isinstance(frame, dict) and set(frame) == {'text', 'duration'}
+                    and isinstance(frame['text'], str) and frame['text'].isprintable()
+                    and 0 < len(frame['text'].encode('utf-8')) <= 127
+                    and type(frame['duration']) in (int, float) and 0.06 <= frame['duration'] <= 60,
+                    'CAMPAIGN_TITLE_FRAME')
+    return guid
+
+
+def _enqueue_scenario_group(composer: sc.SessionComposer, group_spec: dict, scenario_guid: str, owner: str,
+                            *, provider=None) -> dict:
     require(isinstance(group_spec, dict) and {'id', 'label'} <= set(group_spec) <= {'id', 'label', 'exclusive'},
             'CAMPAIGN_GROUP_SCHEMA')
     gid = group_spec['id']
@@ -543,8 +754,8 @@ def _enqueue_scenario_group(composer: sc.SessionComposer, group_spec: dict, scen
         return entry
 
 
-
-    if existing['label'] != clean_label or existing['exclusive'] or exclusive or scenario_guid in existing['scenarios']:
+    if (existing.get('provider') != provider or existing['label'] != clean_label or existing['exclusive']
+            or exclusive or scenario_guid in existing['scenarios']):
         composer.claim('campaign:scenario_group', gid, owner)
     composer.claim('campaign:scenario_group', f'{gid}:{scenario_guid}', owner)
     existing['scenarios'].append(scenario_guid)
@@ -554,8 +765,15 @@ def _enqueue_scenario_group(composer: sc.SessionComposer, group_spec: dict, scen
 
 
 def ensure_frost162(framework: Path, composer: sc.SessionComposer):
-    """Garantizar que FrostCampaign/1 parte siempre de Frost162 1.0.0 activo sin crear updates/* paralelos."""
-    require(not api.platform_io, 'CAMPAIGN_MACOS_ONLY')
+    """Comprobar el origen 1.6.2 antes de componer las campañas de la sesión."""
+    if api.platform_io:
+
+
+        profile = getattr(api.platform_io, 'current', None)
+        require(profile and api.platform_io.current_home == framework
+                and profile[0].get(0xdd232be3, b'')[:12] == struct.pack('<3I', 1, 6, 2),
+                'CAMPAIGN_WINDOWS_PROFILE')
+        return None
     layer = None
     report = composer.base_update_report
     if not report and not composer.base_updates:
@@ -613,6 +831,43 @@ def _phase_tabs(tabs, scenario, spec):
         tab['expressions'] = [expr(1, outside, expr(0, site, phase))]
 
 
+def _world_variations(source, spec, owner):
+
+
+    require(len(source) == len(spec), f'CAMPAIGN_WORLDMAP_VARIATION_COUNT {owner}')
+    stock_names = {name.lower() for name in source}
+    require(len(stock_names) == len(source), f'CAMPAIGN_WORLDMAP_AMBIGUOUS_SOURCE {owner}')
+    if isinstance(spec, dict):
+        require(set(spec) == set(source), f'CAMPAIGN_WORLDMAP_VARIATION_KEYS {owner}')
+        spec = [spec[name] for name in source]
+    replacements = {}
+    used_ids = set()
+    for original, item in zip(source, spec):
+        require(isinstance(item, dict), f'CAMPAIGN_WORLDMAP_VARIATION {owner}')
+        guid = _check_guid(item.get('id'), f'{owner}:worldmap.variation.id')
+        require(guid not in used_ids, f'CAMPAIGN_DUPLICATE_VARIATION_ID {guid}')
+        name = item.get('name')
+        require(isinstance(name, str) and 0 < len(name) <= 64 and name.isascii()
+                and name.lower() not in stock_names, f'CAMPAIGN_DUPLICATE_VARIATION_NAME {name}')
+        used_ids.add(guid)
+        stock_names.add(name.lower())
+        replacements[original] = name, guid
+    return replacements
+
+
+def _bind_world_variations(active, replacements, table, owner):
+
+
+    names = [entry['name'] for entry in active]
+    require(len(set(names)) == len(names) and set(names) <= replacements.keys(),
+            f'CAMPAIGN_WORLDMAP_ACTIVE_VARIATION {owner}')
+    for entry in active:
+        name, guid = replacements[entry['name']]
+        entry.update(name=name, id=guid)
+        if table is not None:
+            entry['tables'] = [table]
+
+
 def apply(
     framework: Path,
     members_fn,
@@ -643,6 +898,11 @@ def apply(
             reports.append({'mod': owner, 'path': rel_key, 'sha256': digest})
             continue
         require(doc['schema'] == SCHEMA, f'CAMPAIGN_SCHEMA {owner}')
+        if api.platform_io:
+            package = pkg_by_name.get(owner)
+            require(not doc.get('nativeSelector') and
+                    not (package and {'Native/mod.dylib', 'Native/Mod.m'}.intersection(package[2])),
+                    f'CAMPAIGN_MAC_NATIVE {owner}')
         parsed_docs.append((owner, rel_key, digest, doc))
 
     if not parsed_docs:
@@ -655,27 +915,27 @@ def apply(
         return _read_stock_member(framework, fam, ident)
 
     for owner, rel_key, digest, doc in parsed_docs:
-        mod_id = doc.get('id')
-        require(isinstance(mod_id, str) and bool(MOD_ID_RE.fullmatch(mod_id)) and mod_id == owner.lower(),
-                f'CAMPAIGN_OWNER {owner}')
         pkg_tuple = pkg_by_name.get(owner)
         pkg_folder = pkg_tuple[0] if pkg_tuple else None
         pkg_content = pkg_tuple[2] if pkg_tuple else {}
 
 
-        scen_spec = doc.get('scenario')
-        require(isinstance(scen_spec, dict), f'CAMPAIGN_SCENARIO_SCHEMA {owner}')
-        scenario_guid = _check_guid(scen_spec.get('id'), f'{owner}:scenario.id')
+        hosts = bus.ui_requests.get('campaign_hosts', {})
+        parents = [d['id'] for d in pkg_tuple[1].get('dependencies', ()) if d['id'] in hosts] if pkg_tuple else []
+        require(len(parents) <= 1, f'CAMPAIGN_MULTIPLE_HOSTS {owner}')
+        provider = parents[0] if parents else None
+        if provider:
+            recipe = hosts[provider]
+            scenario_guid = validate_hosted_campaign(doc, owner, recipe['registerCampaigns']['match'])
+            group = {k: recipe['createPanel'][k] for k in ('id', 'label')}
+        else:
+            scenario_guid = _scenario_header(doc, owner)
+            group = doc.get('group')
         bus.claim('campaign:scenario', scenario_guid, owner)
-
-        scen_name = scen_spec.get('name')
-        require(isinstance(scen_name, str) and 0 < len(scen_name) <= 64 and scen_name.isascii(),
-                f'CAMPAIGN_SCENARIO_NAME {owner}')
-        display_name = scen_spec.get('displayName')
-        description = scen_spec.get('description')
-        require(isinstance(display_name, str) and 0 < len(display_name.strip()) <= 120
-                and isinstance(description, str) and 0 < len(description.strip()) <= 2048,
-                f'CAMPAIGN_SCENARIO_TEXT {owner}')
+        scen_spec = doc['scenario']
+        scen_name = scen_spec['name']
+        display_name = scen_spec['displayName']
+        description = scen_spec['description']
 
         mode_unlock = scen_spec.get('modeUnlock')
         if mode_unlock is not None:
@@ -685,7 +945,9 @@ def apply(
         if doc.get('nativeSelector'):
             require('Native/mod.dylib' in pkg_content, 'CAMPAIGN_NATIVE_SELECTOR')
             bus.ui_requests['native_selector'] = scenario_guid
-        group_entry = _enqueue_scenario_group(bus, doc.get('group'), scenario_guid, owner)
+        group_entry = _enqueue_scenario_group(bus, group, scenario_guid, owner, provider=provider)
+        if parents and 'titleFrames' in scen_spec:
+            group_entry['titleFrames'] = scen_spec['titleFrames']
         scen_pred = _scenario_predicate(scenario_guid, mode_unlock)
         not_scen_pred = _not_scenario_predicate(scenario_guid, mode_unlock)
 
@@ -697,71 +959,7 @@ def apply(
                 campaign_langs.setdefault(lid, {})[bkey] = text_val
 
 
-        cat_additions: list[tuple[str, str]] = []
-        cat_kinds: dict[str, int] = {}
-        cat_folders: dict[str, str] = {}
-        tpl_stock = _stock_ids_for(framework, 'templates', stock_cache)
-
-        for tpl_item in doc.get('templates', ()):
-            require(isinstance(tpl_item, dict), f'CAMPAIGN_TEMPLATE_SCHEMA {owner}')
-            t_guid = _check_guid(tpl_item.get('guid'), f'{owner}:template.guid')
-            t_name = tpl_item.get('name')
-            t_kind = tpl_item.get('kind')
-            t_folder = tpl_item.get('folder', 'templates/Graphics')
-            t_vfs = tpl_item.get('vfsPath')
-            require(isinstance(t_name, str) and bool(t_name) and t_name.isascii() and '\0' not in t_name
-                    and type(t_kind) is int and 0 < t_kind <= 65535
-                    and isinstance(t_folder, str) and bool(t_folder) and t_folder.isascii()
-                    and isinstance(t_vfs, str) and t_vfs.endswith('.binarytemplate') and t_vfs.isascii(),
-                    f'CAMPAIGN_TEMPLATE_META {owner}')
-            if 'file' in tpl_item:
-                rel_asset = tpl_item['file']
-                require(pkg_folder is not None and rel_asset in pkg_content,
-                        f'CAMPAIGN_UNDECLARED_ASSET {owner} {rel_asset}')
-                t_raw, t_rec = api.read_verified(api.safe_path(pkg_folder, rel_asset), max_bytes=gp.LIMIT)
-                require(t_rec['sha256'] == pkg_content[rel_asset], f'CAMPAIGN_ASSET_CHANGED {rel_asset}')
-                require(len(t_raw) >= 16 and bytes(t_raw[:16]).hex() == t_guid,
-                        f'CAMPAIGN_TEMPLATE_GUID_MISMATCH {t_name}')
-            else:
-                base_tid_str = tpl_item.get('baseTemplateId')
-                require(isinstance(base_tid_str, str) and bool(HEX8.fullmatch(base_tid_str)),
-                        f'CAMPAIGN_TEMPLATE_BASE_ID {t_name}')
-                base_guid = _check_guid(tpl_item.get('baseGuid'), f'{owner}:{t_name}.baseGuid')
-                donor_raw = bus.get_base_member('templates', int(base_tid_str, 16), load_stock)
-                t_raw = _patch_cloned_template(
-                    donor_raw,
-                    base_guid,
-                    t_guid,
-                    tpl_item.get('replaceGuids'),
-                    tpl_item.get('replaceStrings'),
-                )
-            bus.register_new_member('templates', t_vfs, t_raw, owner, stock_ids=tpl_stock)
-            cat_additions.append((t_guid, t_name))
-            cat_kinds[t_guid] = t_kind
-            cat_folders[t_guid] = t_folder
-
-        if cat_additions:
-            bus.merge_template_catalog(
-                cat_additions,
-                cat_kinds,
-                owner,
-                load_stock,
-                folders=cat_folders,
-            )
-
-
-        tex_stock = _stock_ids_for(framework, 'textures-s3', stock_cache)
-        for tex_item in doc.get('textures', ()):
-            require(isinstance(tex_item, dict), f'CAMPAIGN_TEXTURE_SCHEMA {owner}')
-            tex_vfs = tex_item.get('vfsPath')
-            rel_file = tex_item.get('file')
-            require(isinstance(tex_vfs, str) and tex_vfs.endswith('.texture') and tex_vfs.isascii()
-                    and isinstance(rel_file, str) and pkg_folder is not None and rel_file in pkg_content,
-                    f'CAMPAIGN_TEXTURE_META {owner}')
-            raw_tex, rec_tex = api.read_verified(api.safe_path(pkg_folder, rel_file), max_bytes=16 * 1024 * 1024)
-            require(rec_tex['sha256'] == pkg_content[rel_file], f'CAMPAIGN_ASSET_CHANGED {rel_file}')
-            tex_body = _convert_dds_to_ui_texture(raw_tex)
-            bus.register_new_member('textures-s3', tex_vfs, tex_body, owner, stock_ids=tex_stock)
+        _register_assets(framework, bus, owner, doc, pkg_folder, pkg_content, stock_cache, load_stock)
 
 
         city_spec = doc.get('city')
@@ -834,6 +1032,7 @@ def apply(
                 known_tpl[dst_p] = (dst_p, param, flags)
             rl_doc['Templates'] = [known_tpl[k] for k in sorted(known_tpl)]
         if 'terrain' in city_spec:
+            tex_stock = _stock_ids_for(framework, 'textures-s3', stock_cache)
             _clone_city_terrain(framework, bus, owner, doc, city_model, rl_doc, pkg_folder, pkg_content, tex_stock)
         city_rl_out = encode_reslist(rl_doc)
         require(encode_reslist(parse_reslist(city_rl_out)) == city_rl_out, f'CAMPAIGN_RESLIST_ROUNDTRIP {owner}')
@@ -862,7 +1061,7 @@ def apply(
                 and isinstance(wm_vfs_prefix, str) and 0 < len(wm_vfs_prefix) <= 128 and wm_vfs_prefix.isascii()
                 and all(isinstance(x, str) and bool(HEX8.fullmatch(x))
                         for x in (base_wm_scene, base_wm_gi, base_wm_opt, base_wm_rl))
-                and isinstance(wm_variations_spec, list) and bool(wm_variations_spec),
+                and isinstance(wm_variations_spec, (list, dict)) and bool(wm_variations_spec),
                 f'CAMPAIGN_WORLDMAP_META {owner}')
         require(wm_vfs_prefix.lower() == wm_scene_name.lower(), f'CAMPAIGN_WORLDMAP_VFS_MISMATCH {owner}')
 
@@ -873,26 +1072,12 @@ def apply(
         require(encode_binary_scene(wm_model) == stock_wm_raw, f'CAMPAIGN_WORLDMAP_BASE_ROUNDTRIP {owner}')
         require(wm_scene_name.lower() != wm_model['name'].lower(),
                 f'CAMPAIGN_DUPLICATE_SCENE_NAME {wm_scene_name}')
-        require(len(wm_variations_spec) == len(wm_model['variations']),
-                f'CAMPAIGN_WORLDMAP_VARIATION_COUNT {owner}')
-
-        stock_var_lower = {v.lower() for v in wm_model['variations']}
-        new_var_names = []
-        new_var_ids = []
-        for v_item in wm_variations_spec:
-            require(isinstance(v_item, dict), f'CAMPAIGN_WORLDMAP_VARIATION {owner}')
-            v_id = _check_guid(v_item.get('id'), f'{owner}:worldmap.variation.id')
-            v_name = v_item.get('name')
-            require(isinstance(v_name, str) and 0 < len(v_name) <= 64 and v_name.isascii()
-                    and v_name.lower() not in stock_var_lower
-                    and v_name.lower() not in {n.lower() for n in new_var_names},
-                    f'CAMPAIGN_DUPLICATE_VARIATION_NAME {v_name}')
+        replacements = _world_variations(wm_model['variations'], wm_variations_spec, owner)
+        for v_name, _ in replacements.values():
             bus.claim('world:worldmap_scene', f'variation:{v_name.lower()}', owner)
-            new_var_ids.append(v_id)
-            new_var_names.append(v_name)
 
         wm_model['name'] = wm_scene_name
-        wm_model['variations'] = new_var_names
+        wm_model['variations'] = [name for name, _ in replacements.values()]
 
         rand_spec = wm_spec.get('randomization')
         if rand_spec is not None:
@@ -1067,10 +1252,7 @@ def apply(
             sc_doc['randomization'].append(rand_entry)
 
         donor_world.update(name=wm_name, id=wm_guid, scene=wm_scene_name)
-        for idx_var, var_obj in enumerate(donor_world['variations']):
-            var_obj.update(name=new_var_names[idx_var], id=new_var_ids[idx_var])
-            if rand_table_id is not None:
-                var_obj['tables'] = [rand_table_id]
+        _bind_world_variations(donor_world['variations'], replacements, rand_table_id, owner)
         sc_doc['worlds'].append(donor_world)
 
 
@@ -1496,21 +1678,25 @@ def finalize_scenario_groups(framework: Path, composer: sc.SessionComposer) -> d
     if not queue:
         return None
 
-    ordered_custom = sorted(
-        enumerate(queue),
-        key=lambda pair: (0 if pair[1]['id'] == 'what_if' else 1, pair[0]),
-    )
     groups = [{'id': 'main', 'label': 'Principales', 'scenarios': []}]
-    for _, grp in ordered_custom:
+    for grp in queue:
         groups.append({
             'id': grp['id'],
             'label': grp['label'],
             'scenarios': list(grp['scenarios']),
         })
+        if not grp['scenarios']:
+            groups[-1]['emptyText'] = grp['emptyText']
+        elif len(grp['scenarios']) == 1 and 'titleFrames' in grp:
+            groups[-1]['titleFrames'] = grp['titleFrames']
     for group in groups[1:]:
         _validate_group(group['id'], group['label'])
 
-    composer.claim('ui:node', '27f609fb:CONTENT/FF_SCENARIO_GROUP_SELECTOR', 'frostframework')
+    owner = queue[0].get('provider', 'frostframework')
+    composer.claim('ui:node', '27f609fb:CONTENT/FF_SCENARIO_GROUP_SELECTOR', owner)
+    empty = any('emptyText' in group for group in groups)
+    if empty:
+        composer.claim('ui:node', '27f609fb:CONTENT/FF_GROUP_EMPTY', owner)
 
     def load_carousel(fam: str, ident: int) -> bytes:
         return _read_stock_member(framework, fam, ident)
@@ -1518,6 +1704,7 @@ def finalize_scenario_groups(framework: Path, composer: sc.SessionComposer) -> d
     curr_raw = composer.get_member('templates', CAROUSEL_TEMPLATE_ID, load_carousel)
     patched_raw = menu_templates.add_scenario_group_selector(
         curr_raw,
+        empty=empty,
         allow_chained=(CAROUSEL_TEMPLATE_ID in composer.payload.get('templates', {})),
     )
     composer.put_member(
@@ -1525,7 +1712,7 @@ def finalize_scenario_groups(framework: Path, composer: sc.SessionComposer) -> d
         CAROUSEL_TEMPLATE_ID,
         patched_raw,
         allow_replace=True,
-        owner='frostframework',
+        owner=owner,
         mode='UI_RECIPE_MERGE',
         delta_bytes=len(patched_raw) - len(curr_raw),
     )

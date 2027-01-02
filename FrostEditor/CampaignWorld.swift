@@ -3,14 +3,18 @@ import SwiftUI
 // Site113 shares visits across both draws. Edges use story IDs and only positions vary.
 struct WorldEdits: Codable, Equatable {
     private typealias Row = [String:Any]
-    static let names = ["Raíles retorcidos","Cruce ferroviario","Estación de tren","Meseta helada",
+    static let names = ["Raíles oxidados","Ferrocarril","Estación de tren","Meseta helada",
                         "Almacén francés","Terminal de carga","Crève-neige n.º 12"]
-    private static let visits = ["Rails","Crossing","Station","Plateau","Store","Terminal","Train"]
+    static let visits = ["Rails","Crossing","Station","Plateau","Store","Terminal","Train"]
     static let original = [[36,57,30,56,39,62,35],[13,17,63,25,21,24,23]]
     static let initial = [-1,0,1,1,2,2,5]
     var points = original
     var parents = initial
     var coordinates = [[-5900,8950],[-7650,8150]]
+    var journeys: [String:LandVisit]?
+    var shipments: [String:Int]?
+    var independentPosts: Set<String>?
+    var teamInterval: Int?
 
     init() {}
 
@@ -66,20 +70,29 @@ struct WorldEdits: Codable, Equatable {
     // Run once before renaming events. Preserve dilemma options and visit variables.
     func apply(to document: inout [String:Any]) throws {
         guard self != WorldEdits() else { return }
+        guard journeys == nil else { throw Problem("Los encuentros adicionales requieren una campaña derivada.") }
         try validate()
         let invalid = Problem("No se reconoce la ruta de siete lugares de Site113. Revisa la campaña de origen.")
         guard var world = document["worldmap"] as? Row, world["baseScene"] as? String == "45ebc3de",
               var random = world["randomization"] as? Row,
               var variants = random["variants"] as? [Row], variants.count == 2,
-              var added = random["addedPoints"] as? [Row], added.count == 2,
+              var added = random["addedPoints"] as? [Row], [14,18].contains(added.count),
+              added.compactMap({$0["number"] as? Int}) == Array(62..<(62+added.count)),
               var trees = document["trees"] as? [Row] else { throw invalid }
         var labels = [[String]]()
         for v in 0...1 {
             let base = Self.original[v]
+            var fixedPoints = v == 0 ? Array(64...69) : Array(70...75)
+            if added.count == 18 { fixedPoints += v == 0 ? [47,76,78] : [61,77,79] }
             guard let index = added.firstIndex(where:{ $0["number"] as? Int == 62 + v }),
                   added[index]["layer"] as? Int == (v == 0 ? 11 : 55),
-                  var slots = variants[v]["slots"] as? [Row], slots.count == base.count,
+                  var slots = variants[v]["slots"] as? [Row], slots.count == base.count + fixedPoints.count,
+                  slots.dropFirst(base.count).compactMap({$0["point"] as? Int}) == fixedPoints,
                   variants[v]["pruneLayerReveals"] as? Bool == true else { throw invalid }
+            for fixed in added.dropFirst(2) where fixed["layer"] as? Int == (v == 0 ? 11 : 55) {
+                guard let x=fixed["x"] as? Int, let z=fixed["z"] as? Int,
+                      x != coordinates[v][0] || z != coordinates[v][1] else { throw invalid }
+            }
             added[index]["x"] = coordinates[v][0]
             added[index]["z"] = coordinates[v][1]
             for i in base.indices {
@@ -106,7 +119,10 @@ struct WorldEdits: Codable, Equatable {
             guard let row = trees[index]["set"] as? Row,
                   (row["enabled"] as? Bool) != false,
                   let conditions = row["conditions"] as? [Row],
-                  let template = conditions.first(where:{ $0["kind"] as? String == "FrostpunkEntityTemplateCheckExpression" })?["template"] as? String else {
+                  let template = conditions.first(where:{ $0["kind"] as? String == "FrostpunkEntityTemplateCheckExpression" })?["template"] as? String,
+                  let triggers = row["triggers"] as? [Row], triggers.count == 1,
+                  triggers[0]["kind"] as? String == "FrostpunkExpeditionSiteStateChangedEventTrigger",
+                  triggers[0]["change"] as? Int == 1, triggers[0]["template"] as? String == template else {
                 throw Problem("Cada lugar necesita su evento de llegada activo.")
             }
             return template
@@ -143,6 +159,7 @@ struct WorldEdits: Codable, Equatable {
             row["effects"] = effects
             trees[index]["set"] = row
         }
+        try applyLandRules(to:&trees,document:&document)
         random["addedPoints"] = added
         random["variants"] = variants
         world["randomization"] = random

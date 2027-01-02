@@ -83,7 +83,7 @@ static void MPLabel(NSString *text,NSRect r,CGFloat size,unsigned rgb,BOOL cente
         NSForegroundColorAttributeName:MPColor(rgb)}];
 }
 enum { Toggle=1,Close,CopyID,Host,Join,Steam,Paste,Leave,Send,Pay,Accept,Refuse,Quantity,
-       Trade,Chat,Write,HideChat,Row=20 };
+       Trade,Chat,Write,HideChat,AskAid,CancelOffer,Row=20,ReturnStock=26,UseAid };
 enum { Closed,Setup,Disconnect,Market,Typing,Lobby,Plan };
 enum { MenuButton=40,CreateRoom,JoinRoom,RoomBack=46,RoomStart,OneCity,TwoCities,PlanArea,GrantPause,AskPause,OpenPlan };
 
@@ -96,6 +96,9 @@ static NSRect MPButton(int tag) {
         case Join: return NSMakeRect(170,224,142,34);
         case Steam: return NSMakeRect(320,224,156,34);
         case Paste: return NSMakeRect(387,180,89,34);
+        case AskAid: return NSMakeRect(20,264,103,32);
+        case UseAid: return NSMakeRect(129,264,104,32);
+        case ReturnStock: case CancelOffer: return NSMakeRect(317,264,159,32);
         case Pay: return NSMakeRect(337,264,139,32);
         case Accept: return NSMakeRect(315,264,78,32);
         case Refuse: return NSMakeRect(398,264,78,32);
@@ -168,6 +171,7 @@ static NSString *MPMapTitle(NSString *name,unsigned map,unsigned options) {
     FFTrainerSnapshot anchor;
     MPStock stock;
     double nextRead;
+    uint32_t lastAid,armedTrade;
     int armed,selected,quantity;
     int page;
     BOOL chatVisible;
@@ -180,6 +184,9 @@ static NSString *MPMapTitle(NSString *name,unsigned map,unsigned options) {
 - (void)show:(int)next;
 - (void)sendText;
 - (void)cityAction:(int)t;
+- (void)receiveMessages;
+- (void)holdWorld:(double)now;
+- (NSString *)marketStatus;
 - (void)hideCityUI;
 - (void)updateCityUI;
 - (void)beginVanilla;
@@ -261,7 +268,15 @@ static NSString *MPMapTitle(NSString *name,unsigned map,unsigned options) {
                                   100*NSEC_PER_MSEC,12*NSEC_PER_MSEC);
     if(local.link.mode==MPP2P && !local.session.connected)
         fprintf(stderr,"[FFMP] CONNECT_END host=%d manual=%d\n",local.room.host,[reason isEqual:@"Desconectado."]);
-    BOOL unknown=local.session.outgoing.id || (local.event && !strcmp(local.event,"UNKNOWN"));
+    MPSession *s=&local.session;
+    if(local.link.mode && MPReadyPair(&local) && !(local.event && !strcmp(local.event,"LEFT"))) {
+        if(MPSend(&local.link,s,MPGoodbye,&s->remoteStart,sizeof s->remoteStart)) MPFlush(&local.link);
+    }
+    BOOL unknown=s->stage==MPDebited || s->pendingCredit || s->refund ||
+        (local.event && !strcmp(local.event,"UNKNOWN"));
+    if(unknown) fprintf(stderr,"[FFMP] CHECK_BALANCE tx=%u stage=%d credit=%d refund=%d\n",
+        s->outgoing.id?:s->accepted.id,s->stage,s->pendingCredit,s->refund);
+    lastAid=armedTrade=0;
     if(nativeCity) [self hideCityUI];
     nextUIRead=nextHud=0; armed=0;
     [self dismiss];
@@ -283,7 +298,12 @@ static NSString *MPMapTitle(NSString *name,unsigned map,unsigned options) {
     [super setHidden:hidden];
     if(hidden) { [self clearMenuFade]; [self stopSnow]; }
     if(!hidden) menuActive=NO;
-    if(hidden && local.room.probe && local.room.phase==Arrived) {
+    if(hidden && local.room.phase==Arrived) {
+        if(!local.room.probe) {
+            armed=0; nextRead=nextUIRead=0;
+            local.session.nextPulse=0;
+            return;
+        }
         pausePermit=pendingPause=0; local.observation.pauseRequest=0;
         if(pointerState) fprintf(stderr,"[FFMP] CURSOR_SUSPENDED scene=hidden\n");
         pointerState=0; lastPointer=nextProbe=nextUIRead=0;
@@ -391,13 +411,43 @@ static NSString *MPMapTitle(NSString *name,unsigned map,unsigned options) {
         NSString *code=@(local.event);
         NSDictionary *messages=@{@"CONNECTED":
             local.readOnly?@"Conectado · solo lectura":@"Conectado · selecciona un recurso para enviar.",
-            @"OFFER":@"Tienes 6 segundos para aceptar el envío.",@"REJECTED":@"Envío rechazado.",
-            @"RECEIVED":@"Recurso recibido.",@"SENDING":@"Esperando confirmación…",@"SENT":@"Entrega confirmada.",
-            @"PARTIAL":@"Entrega parcial. Comprueba los saldos.",@"REFUNDED":@"Cantidad devuelta.",
+            @"OFFER":@"Puedes aceptar o rechazar el envío.",@"REJECTED":@"Envío rechazado. No se ha cobrado.",
+            @"APPROVED":@"Aceptado. Esperando al emisor.",@"IN_TRANSIT":@"Descontado. Esperando entrega.",
+            @"CANCELLING":@"Cancelando oferta…",@"CANCELLED":@"Oferta cancelada sin cobro.",
+            @"RETURNING":@"Recuperando el resto…",@"DOCK":@"Falta espacio. Libera almacén o devuelve el resto.",
+            @"REFUND_WAIT":@"Libera espacio para recuperar el resto.",
+            @"RECEIVED":@"Recurso recibido.",@"SENDING":@"Oferta enviada. Aún no se ha cobrado.",@"SENT":@"Entrega confirmada.",
+            @"PARTIAL":@"Entrega parcial. Comprueba los saldos.",@"REFUNDED":@"Resto recuperado en tu almacén.",
             @"NO_DEBIT":@"No se pudo descontar. Comprueba el saldo.",@"UNAVAILABLE":@"Recurso no disponible."};
         [self notice:messages[code] ?: code code:local.event];
         local.event=NULL; nextRead=0;
     }
+}
+- (void)receiveMessages {
+    if(!peerName) peerName=MPName(local.session.name,@"Compañero");
+    for(unsigned i=0;i<local.count;i++) [self line:MPText(local.inbox[i]) incoming:YES];
+    if(local.count) fprintf(stderr,"[FrostMultiplayer] CHAT_RECEIVED count=%u\n",local.count);
+    MPTrade aid=local.session.aid;
+    if(aid.id && aid.id!=lastAid) {
+        lastAid=aid.id;
+        NSString *text=[NSString stringWithFormat:@"SOS · Necesito %d de %@",aid.amount,materials[aid.kind]];
+        [self line:text incoming:YES];
+        [self notice:text code:"AID_RECEIVED"];
+    }
+    [self events];
+}
+- (NSString *)marketStatus {
+    MPSession *s=&local.session;
+    if(s->pendingCredit) return [NSString stringWithFormat:@"Falta espacio para %d de %@.",s->pendingCredit,materials[s->accepted.kind]];
+    if(s->refund) return [NSString stringWithFormat:@"Libera espacio para recuperar %d de %@.",s->refund,materials[s->outgoing.kind]];
+    if(s->stage==MPDebited) return @"En tránsito. Espera la confirmación antes de salir.";
+    if(s->accepted.id) return @"Aceptado. Esperando al emisor.";
+    if(s->offer.id) return @"La oferta se conserva mientras sigáis conectados.";
+    if(s->peerHidden) return @"Tu compañero está fuera de la vista de ciudad.";
+    if(!s->hasStock || CACurrentMediaTime()-s->lastCity>5) return @"Esperando saldos actuales…";
+    if(!s->outgoing.id && CACurrentMediaTime()<s->aidUntil)
+        return [NSString stringWithFormat:@"SOS · Solicita %d de %@. Pulsa Atender para preparar.",s->aid.amount,materials[s->aid.kind]];
+    return status;
 }
 #include "ProbeView.inc"
 #include "Friends.inc"
@@ -416,6 +466,10 @@ static NSString *MPMapTitle(NSString *name,unsigned map,unsigned options) {
         if(local.room.phase==Arrived && ![self checkWorld:now]) return;
     }
     if(local.room.phase && ![self enterCity:now]) return;
+    if(!local.room.probe && local.room.phase==Arrived &&
+       (self.hidden || menuActive || self.superview.hidden || !self.window.isKeyWindow || !services->inCity())) {
+        [self holdWorld:now]; return;
+    }
     if(!self.hidden && !menuActive && self.window && now>=nextUIRead && services->inCity()) {
         [self updateCityUI];
         nextUIRead=local.room.probe?now+.03:0;
@@ -425,8 +479,8 @@ static NSString *MPMapTitle(NSString *name,unsigned map,unsigned options) {
     if(refreshed) {
         FFTrainerSnapshot snap;
         const char *error=MPSnapshot(&snap,NO);
-        if(error && local.room.probe) { [self holdWorld:now]; return; }
-        if(!error && local.room.probe && anchor.layout!=snap.layout) {
+        if(error && local.room.phase==Arrived) { [self holdWorld:now]; return; }
+        if(!error && local.room.phase==Arrived && anchor.layout!=snap.layout) {
             /* El HUD se reconstruye al salir de algunos paneles. Solo
              * renovar la barra si el estado y la economía son los mismos. */
             FFTrainerSnapshot replacement=anchor;
@@ -443,7 +497,7 @@ static NSString *MPMapTitle(NSString *name,unsigned map,unsigned options) {
         stock=MPExport(&snap); nextRead=now+(local.room.probe?.5:1);
     }
     if(local.holding) {
-        local.holding=false; nextProbe=nextBuildings=nextClock=nextMap=0;
+        local.holding=false; local.session.nextPulse=local.session.nextCity=0; nextProbe=nextBuildings=nextClock=nextMap=0;
         fprintf(stderr,"[FFMP] CITY_RESUME pending=%u incoming=%u\n",local.works.pending,local.works.waiting);
     }
     BOOL hadStock=local.session.hasStock;
@@ -468,11 +522,9 @@ static NSString *MPMapTitle(NSString *name,unsigned map,unsigned options) {
         if([peerName isEqual:player]) peerName=[peerName stringByAppendingString:@" · 2"];
         [self dismiss]; chatVisible=YES;
     }
-    for(unsigned i=0;i<local.count;i++) [self line:MPText(local.inbox[i]) incoming:YES];
-    if(local.count) fprintf(stderr,"[FrostMultiplayer] CHAT_RECEIVED count=%u\n",local.count);
+    [self receiveMessages];
     if(!hadStock && local.session.hasStock) fprintf(stderr,"[FrostMultiplayer] SNAPSHOT_RECEIVED\n");
     if(last!=local.session.lastCity || refreshed) self.needsDisplay=YES;
-    [self events];
 }
 #include "Controls.inc"
 - (NSView *)hitTest:(NSPoint)point {
@@ -533,12 +585,18 @@ static NSString *MPMapTitle(NSString *name,unsigned map,unsigned options) {
 - (void)mouseDown:(NSEvent *)event {
     NSPoint pos=[self convertPoint:event.locationInWindow fromView:nil];
     armed=[self targetAt:pos];
+    armedTrade=armed==CancelOffer?local.session.outgoing.id:armed==ReturnStock?local.session.accepted.id:
+        armed==UseAid?local.session.aid.id:local.session.offer.id;
     if(armed==PlanArea) { dragging=NO; dragOrigin=pos; dragCenter=planCenter; }
     self.needsDisplay=YES;
 }
 - (void)mouseUp:(NSEvent *)event {
     int t=armed; armed=0; self.needsDisplay=YES;
     if(self.hidden || t<=0 || t!=[self targetAt:[self convertPoint:event.locationInWindow fromView:nil]]) return;
+    if((t==UseAid && armedTrade!=local.session.aid.id) ||
+       (t==CancelOffer && armedTrade!=local.session.outgoing.id) ||
+       (t==ReturnStock && armedTrade!=local.session.accepted.id) ||
+       ((t==Accept || t==Refuse) && armedTrade!=local.session.offer.id)) return;
     if(self.onPlan && t==PlanArea) { [self signalAt:[self convertPoint:event.locationInWindow fromView:nil]]; return; }
     [self cityAction:t];
 }
@@ -568,17 +626,36 @@ static NSString *MPMapTitle(NSString *name,unsigned map,unsigned options) {
     else if(t==Paste) { input=@""; [self append:[NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString]]; }
     else if(t==Leave) [self stop:@"Desconectado."];
     else if(t==Send) [self sendText];
-    else if(t>=Row) selected=t-Row;
+    else if(t>=Row && t<Row+6) selected=t-Row;
+    else if(page==Market && t==UseAid && CACurrentMediaTime()<local.session.aidUntil) {
+        selected=local.session.aid.kind; quantity=local.session.aid.amount; local.session.aidUntil=0;
+        [self notice:@"Revisa la cantidad y pulsa Enviar para ofrecerla." code:"AID_SELECTED"];
+    } else if(page==Market && t==AskAid) {
+        MPSession *s=&local.session;
+        double now=CACurrentMediaTime();
+        if(!MPReadyPair(&local) || local.holding || !s->hasStock || now-s->lastCity>5 ||
+           stock.stock[selected]<0 || s->stock.stock[selected]<0 || MPTradeBusy(s)) {
+            [self notice:@"Recurso no disponible." code:"UNAVAILABLE"]; return;
+        }
+        if(now<s->nextAid) { [self notice:@"Espera unos segundos para pedir más ayuda." code:"AID_LIMIT"]; return; }
+        MPTrade aid={++s->aidID,selected,quantity};
+        if(!MPTradeSend(&local,MPAid,aid)) { [self stop:@"Error al pedir ayuda."]; return; }
+        s->nextAid=now+5;
+        [self line:[NSString stringWithFormat:@"SOS · Necesito %d de %@",quantity,materials[selected]] incoming:NO];
+        [self notice:@"Solicitud enviada por el chat." code:"AID_SENT"];
+    }
     else if(t==Quantity) quantity=quantity==1?10:quantity==10?50:1;
-    else if(t==Accept || t==Refuse || t==Pay) {
+    else if(t==Accept || t==Refuse || t==Pay || t==CancelOffer || t==ReturnStock) {
         uint64_t session=local.session.challenge;
-        uint32_t offer=local.session.offer.id;
+        uint32_t offer=local.session.offer.id,outgoing=local.session.outgoing.id,accepted=local.session.accepted.id;
         int kind=selected,amount=quantity;
         dispatch_async(dispatch_get_main_queue(), ^{
             if(self->page!=Market || !self.window.isKeyWindow || self.hidden || self->local.session.challenge!=session ||
-               self->local.session.offer.id!=offer || !services->inCity()) return;
+               self->local.session.offer.id!=offer || self->local.session.outgoing.id!=outgoing ||
+               self->local.session.accepted.id!=accepted || self->local.holding || !services->inCity()) return;
             double now=CACurrentMediaTime();
-            BOOL ok=t==Pay?MPPay(&self->local,kind,amount,now):MPDecide(&self->local,t==Accept,now);
+            BOOL ok=t==CancelOffer?MPCancelTrade(&self->local,now):
+                t==ReturnStock?MPReturnRemainder(&self->local):t==Pay?MPPay(&self->local,kind,amount,now):MPDecide(&self->local,t==Accept,now);
             if(!ok) [self stop:@"Se perdió la conexión."];
             else [self events];
         });

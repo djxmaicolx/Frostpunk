@@ -81,11 +81,16 @@ static void testLobby(NSView<FFCityMod> *mp,NSWindow *window,NSString *dir) {
     render(mp,[dir stringByAppendingPathComponent:@"join.png"].fileSystemRepresentation);
     lobbyClick(mp,480,440,480,530);
     BOOL endless=getenv("MP_TEST_ENDLESS")!=NULL;
+    if(endless) {
+        // Both synthetic license checks succeed.
+        for(int i=0;i<2;i++) memory[@(0xf30000+0x31*i+0x21).stringValue]=[NSMutableData dataWithLength:16];
+    }
     testInvite(mp,endless?14:2);
     assert([[mp valueForKey:@"mapKey"] isEqual:(endless?@"ENDURANCE_715":@"TECHHAVEN")]);
     unsigned variant=endless?atoi(getenv("MP_TEST_ENDLESS"))-1:0;
     unsigned opts=MPWithLevel(variant,1,3);
     if(endless) opts|=MPSettlements|(variant?MPHazards:0);
+    else opts=MPWithLevel(opts,2,2);
     if(variant==MPBuilders) opts=MPWithLevel(opts,5,0);
     [mp setValue:@(opts) forKey:@"gameOptions"];
     assert([[mp valueForKey:@"screen"] isEqual:@"host"]);
@@ -123,6 +128,10 @@ static void testLobby(NSView<FFCityMod> *mp,NSWindow *window,NSString *dir) {
         if(starts && !playable) {
             int value=0;
             assert(readFixture(endless?0x9a3314:0x963314,&value,4) && value==3);
+            if(!endless) {
+                assert(readFixture(0x964314,&value,4) && value==2);
+                assert(readFixture(0x965314,&value,4) && value==2);
+            }
             if(endless) {
                 assert(readFixture(0xf50270,&value,4) && (value&64));
                 assert(readFixture(0xf51270,&value,4) && (value&64));
@@ -137,6 +146,13 @@ static void testLobby(NSView<FFCityMod> *mp,NSWindow *window,NSString *dir) {
             }
             playable=YES;
             mp.hidden=NO; parent.scene=3; parent.hidden=NO;
+            // The city view appears before the HUD.
+            NSMutableDictionary *readyMemory=memory;
+            memory=[readyMemory mutableCopy];
+            storePointer(0x800000+54*0x200+0x120,0);
+            [mp cityTick];
+            assert(![[mp valueForKey:@"citiesReady"] boolValue] && ![[mp valueForKey:@"multiplayerCity"] boolValue]);
+            memory=readyMemory;
         }
         if(playable) [mp cityTick];
         if([[mp valueForKey:@"citiesReady"] boolValue] && guest.room.peerPhase==Arrived) break;
@@ -148,7 +164,31 @@ static void testLobby(NSView<FFCityMod> *mp,NSWindow *window,NSString *dir) {
     assert([[mp valueForKey:@"chatVisible"] boolValue] && !mp.expanded);
     assert([[mp valueForKey:@"multiplayerCity"] boolValue]);
     assert([[mp valueForKey:@"nativeCity"] boolValue] || [mp hitTest:NSMakePoint(22,520)]==mp);
-    MPStop(&guest.link); mp.hidden=YES;
+    // A modal panel removes the HUD but the connection and chat stay active.
+    NSUInteger beforeChat=[[mp valueForKey:@"history"] count];
+    unsigned beforeCalls=calls;
+    playable=NO;
+    [mp dismiss]; mp.hidden=YES; parent.scene=2; parent.hidden=YES;
+    const char message[]="En el mapa";
+    assert(MPSend(&guest.link,&guest.session,MPChat,message,sizeof message-1) && MPFlush(&guest.link));
+    for(int i=0;i<60 && [[mp valueForKey:@"history"] count]==beforeChat;i++) {
+        [(id<MPTesting>)mp menuTick];
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.005]];
+    }
+    assert([[mp valueForKey:@"history"] count]==beforeChat+1 && [[mp valueForKey:@"citiesReady"] boolValue]);
+    assert([[[[mp valueForKey:@"history"] lastObject] string] containsString:@"En el mapa"]);
+    parent.scene=0; [(id<MPTesting>)mp menuTick];
+    assert(calls==beforeCalls && [[mp valueForKey:@"multiplayerCity"] boolValue]);
+    playable=YES; parent.scene=3; parent.hidden=NO; mp.hidden=NO;
+    pump(mp);
+    assert(calls==beforeCalls && [[mp valueForKey:@"citiesReady"] boolValue] && starts==1);
+    puts("PASS hidden city, TCP chat without writes, HUD restored without another launch");
+    MPStop(&guest.link);
+    if(endless) {
+        pump(mp);
+        assert(![[mp valueForKey:@"multiplayerCity"] boolValue]);
+    }
+    mp.hidden=YES;
     if(endless) {
         assert(opens==1 && choices==1 && starts==1);
         printf("PASS endless variant %u, real room options, filtered index, TCP map 14, countdown and custom city\n",variant);

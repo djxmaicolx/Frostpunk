@@ -78,6 +78,9 @@ extension BlockSession {
                 return ProjectTreeBlocks.shared.names[input.name.lowercased()]?[raw] ?? "Elegir…"
             }
             if input.name == "TECH" { return studio.engine.technologies[raw] ?? "Elegir…" }
+            if node.type.hasPrefix("ff_campaign_"),input.name == "EPISODE" {
+                return options(node.type,input.name,fields:node.fields).first { $0.0 == raw }?.1 ?? "Elegir evento…"
+            }
             return options(node.type,input.name,fields:node.fields).first { $0.0 == raw }?.1 ?? (raw.isEmpty ? "Elegir…" : raw)
         }
         return raw

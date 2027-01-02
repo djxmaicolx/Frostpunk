@@ -20,7 +20,7 @@ class Writer:
         p.chmod(0o600)
 
 
-def fixture(t,scenario=False,city=False):
+def fixture(t,scenario=False,city=False,prefix=''):
     objects={}
     paths={}
     types={'UITextInputRecipe':(0x10190d5c0,0x10190d9f0),'UILayoutRecipe':(0x1019277e8,0x101927c00),'UITextRecipe':(0x101902be0,0x101903010),'UIElementRecipe':(0x1019057c0,0x101906018),
@@ -92,8 +92,8 @@ def fixture(t,scenario=False,city=False):
     if city:
         setmem(0x806ca8,'Q',0x7f00000)
         setmem(0x7f00000,'Q',paths['FRAME/HUD/TOP/EXT_RESOURCES_PANEL'])
-        (out/'hud.plist').write_bytes(plistlib.dumps(objects))
-        (out/'hud_paths.plist').write_bytes(plistlib.dumps(paths))
+        (out/(prefix+'hud.plist')).write_bytes(plistlib.dumps(objects))
+        (out/(prefix+'hud_paths.plist')).write_bytes(plistlib.dumps(paths))
         return
     if scenario:
         for field,key in [(0xf0,'SCENARIO_TITLE'),(0xe8,'SCENARIO_DETAILS'),(0xe0,'SCENARIO_CUSTOMISATION'),
@@ -112,7 +112,9 @@ with tempfile.TemporaryDirectory() as work:
     root=Path(work).resolve()
     fw=root/'FrostFramework'
     subprocess.run(['/usr/bin/unzip','-qq',framework,'-d',root],check=True)
-    (fw/'Runtime').mkdir(mode=0o700)
+    # FrostFramework creates these directories during installation.
+    for folder in ('Runtime','Logs','Repository'):
+        (fw/folder).mkdir(mode=0o700,exist_ok=True)
     repo=fw/'Repository'
     base=root/'Frostpunk.app/Contents/Resources'
     base.parent.mkdir(parents=True)
@@ -124,6 +126,11 @@ with tempfile.TemporaryDirectory() as work:
     import integration,mods,menu_resources,menu_templates
     from recipe_reader import parse,value
     from recipe_roundtrip import serialize
+    if json.loads((fw/'Developer/AppEntry/Manifest.json').read_bytes()).get('localBuild'):
+        import manage
+        paths=integration.paths_for_game(root)
+        paths.runtime.mkdir(mode=0o700,parents=True,exist_ok=True)
+        manage.prepare_native(paths)
     integration.module_manifest()
     source=fw/'Mods/FrostMultiplayer'
     with zipfile.ZipFile(package) as z:
@@ -457,9 +464,11 @@ with tempfile.TemporaryDirectory() as work:
     if len(sys.argv)>5:
         with zipfile.ZipFile(sys.argv[5]) as trainer:
             assert trainer.testzip() is None
+            hud_version=json.loads(trainer.read('FrostTrainer/mod.json'))['cityHUD']['version']
+            assert hud_version in (2,3)
             trainer.extractall(fw/'Mods')
         plan,both,result=start()
-        assert result=='PREPARED' and not plan['skipped'] and len(both)==2
+        assert result=='PREPARED' and not plan['skipped'] and len(both)==2,(result,plan)
         def city_tree():
             key,n,total,offset,flag=next(r for r in menu_templates.ROW.iter_unpack(index.read_bytes()[11:])
                                          if r[0]==menu_templates.frost_ui.CITY[0])
@@ -470,29 +479,84 @@ with tempfile.TemporaryDirectory() as work:
             assert value(group,'Hidden')
             buttons=[x for x in mixed['recipes'] if x['parent_offset']==group['offset'] and x['class_name']=='UIButtonRecipe']
             assert len(buttons)==count and all(value(b,'Bi-state') for b in buttons)
+            if suffix=='FFTR_CARD':
+                assert [b['name'] for b in buttons]==['FF_ROW_'+str(i) for i in range(count)]
+        if hud_version==3 and hasattr(menu_templates.frost_ui,'add_settings_button'):
+            strip='FRAME/HUD/TOP_LEFT_static/TOP_LEFT_BUTTONS/'
+            gear=menu_templates.find(mixed,strip+'INGAME_MENU_BUTTON')
+            tool=menu_templates.find(mixed,strip+'FFTR_SETTINGS')
+            assert tool['parent_offset']==gear['parent_offset'] and value(tool,'Bi-state') and value(tool,'Hidden')
+            for key in ('Size','Scale','Anchor by','Anchor','Dock','Color','Focusable with mouse'):
+                assert value(tool,key)==value(gear,key),key
+            x,y=value(gear,'Position')[:2]
+            assert value(tool,'Position')[:2]==[x,y+28]
+            for part in ('blur','bg','stroke','left_clip/big_stroke','right_clip/move_element/big_stroke'):
+                old=menu_templates.find(mixed,gear['path']+'/'+part)
+                new=menu_templates.find(mixed,tool['path']+'/'+part)
+                assert all(value(old,k)==value(new,k) for k in old['properties']),part
+            glyph=menu_templates.find(mixed,tool['path']+'/icon')
+            assert value(glyph,'Texture').endswith('ButtonsAtlas.dds')
+            assert (value(glyph,'Tile index X'),value(glyph,'Tile index Y'))==(3,3)
+            assert value(glyph,'Position')==value(menu_templates.find(mixed,gear['path']+'/icon'),'Position')
+            print('PASS native Settings template, same parent, both rings and centered hammer')
         find_card=lambda name:menu_templates.find(mixed,'FRAME/HUD/FFTR_CARD/FF_ROW_'+name)
         assert value(find_card('0'),'Size')[:2]==[26,26]
         assert value(find_card('0'),'Position')[:2]==[21,46]
-        assert value(find_card('4/TEXT'),'Color')==value(find_card('4/TEXT'),'Bottom color')=='f3f5f4ff0000803f'
-        assert value(find_card('4/TEXT'),'Font')=='robotoslab-regular.ttf'
         assert value(find_card('4/TEXT'),'Wrap text') and not value(find_card('4/TEXT'),'Upper case')
         assert not value(find_card('60'),'Focusable with mouse')
-        assert value(find_card('4'),'Texture').endswith('rail.dds')
-        assert all(max(value(find_card(str(i)),'Size')[:2])<=388 for i in range(74))
+        if hud_version==2:
+            assert value(find_card('4/TEXT'),'Color')==value(find_card('4/TEXT'),'Bottom color')=='f3f5f4ff0000803f'
+            assert value(find_card('4/TEXT'),'Font')=='robotoslab-regular.ttf'
+            assert value(find_card('4'),'Texture').endswith('rail.dds')
+            assert all(max(value(find_card(str(i)),'Size')[:2])<=388 for i in range(74))
+        else:
+            card=menu_templates.find(mixed,'FRAME/HUD/FFTR_CARD')
+            width,height=value(card,'Size')[:2]
+            assert 0<width<=460 and 0<height<=644,(width,height)
+            # Check the binary result. The dylib depends on the numeric order
+            # of the buttons, including the amount controls numbered 60 through 73.
+            fonts={value(x,'Font').lower() for t in menu_templates.inputs(repo,True,True,True,True)
+                   for x in t['recipes'] if x['properties'].get('Font') and value(x,'Font')}
+            for i in range(74):
+                button=find_card(str(i))
+                w,h=value(button,'Size')[:2]
+                assert 0<w<=width and 0<h<=height,(i,w,h)
+                action=i in (0,2) or (4<=i<60 and i%4!=0 and i!=49)
+                assert value(button,'Focusable with mouse')==action,i
+                label=find_card(str(i)+'/TEXT')
+                assert not value(label,'Focusable with mouse'),i
+                assert value(label,'Font').lower() in fonts,(i,value(label,'Font'))
+                if 4<=i<60 and i%4==0:
+                    assert value(label,'Color')==value(label,'Bottom color')=='ffffffff0000803f',i
+            assets_in_game={r[0] for r in menu_templates.ROW.iter_unpack((game/'textures-s3.idx').read_bytes()[11:])}
+            used=set()
+            for node in mixed['recipes']:
+                if not node['path'].startswith('FRAME/HUD/FFTR_') or 'Texture' not in node['properties']:
+                    continue
+                texture=value(node,'Texture')
+                if not texture: continue
+                name=texture.replace(chr(92),'/').lower()
+                assert name.endswith('.dds') and murmur2((name[:-4]+'.texture').encode()) in assets_in_game,texture
+                used.add(name)
+            assert used
+            print('PASS native trainer, 74 ordered buttons, local fonts and',len(used),'game textures')
         def unpack_art(dat,table):
             return {k:zlib.decompress(dat[at:at+size],31) for k,size,_,at,_ in menu_templates.ROW.iter_unpack(table[11:])}
         base_art=unpack_art(*initial[2:])
         combined_art=unpack_art(tex.read_bytes(),idx.read_bytes())
-        assert len(combined_art)==len(base_art)+4 and all(combined_art[k]==v for k,v in base_art.items())
-        fixture(mixed,city=True)
-        for file in ('hud.plist','hud_paths.plist'):
-            (out/file).rename(out/('mixed_'+file))
+        assert len(combined_art)==len(base_art)+(4 if hud_version==2 else 0)
+        assert all(combined_art[k]==v for k,v in base_art.items())
+        # Keep the standalone HUD fixture for tests/view.py.
+        fixture(mixed,city=True,prefix='mixed_')
         assert start()[2]=='UNCHANGED'
         assert menu_resources.sync(fw,list(reversed(both)))=='UNCHANGED'
         assert menu_resources.sync(fw,[both[1]])=='PREPARED'
-        assert len(index.read_bytes())==40 and idx.exists()
-        card_art=unpack_art(tex.read_bytes(),idx.read_bytes())
-        assert len(card_art)==4 and (card_art|base_art)==combined_art
+        assert len(index.read_bytes())==40
+        if hud_version==2:
+            card_art=unpack_art(tex.read_bytes(),idx.read_bytes())
+            assert len(card_art)==4 and (card_art|base_art)==combined_art
+        else:
+            assert not idx.exists() and not tex.exists()
         assert not any((x['name'] or '').startswith('FFMP_') for x in city_tree()['recipes'])
         assert menu_resources.sync(fw,[both[0]])=='PREPARED' and [p.read_bytes() for p in assets]==initial
         second=dict(both[0],schema=4,prefix='OTHER')

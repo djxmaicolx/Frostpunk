@@ -33,6 +33,7 @@ static NSDictionary *FFAutoRecord(NSString *status, const char *reason, const FF
 
 static void FFAutoBlocked(const char *reason)
 {
+    FFScenarioGroupsAbort();
     FFMenuSnapshot empty = {0}; const char *detail = NULL;
     if (FFDirectoryFD >= 0) (void)FFPublishDocument(FFAutoRecord(@"BLOCKED", reason, &empty), "AutoMenu", &detail);
     FFBlocked(reason);
@@ -54,6 +55,7 @@ static void FFAutoPoll(void *unused)
                 if (abort) { FFAutoBlocked(abort); return; }
                  
                 if (!FFAutoPrepared) {
+                    ffSGReserveEarly(getenv("FF_SCENARIO_GROUPS"), FFSlide, "SDL");
                     const char *failure=FFPrepareNative();
                     if (failure) { FFAutoBlocked(failure); return; }
                     FFAutoPrepared=YES;
@@ -78,6 +80,7 @@ static void FFAutoPoll(void *unused)
                             NSDictionary *record = FFAutoRecord(@"READY", "MAIN_MENU_STATE_AND_MAIN_PANEL_READY", &final);
                             const char *detail = NULL;
                             if (!FFPublishDocument(record, "AutoMenu", &detail)) {
+                                FFScenarioGroupsAbort();
                                 FFBlocked("AUTO_MENU_PUBLICATION_FAILED"); return;
                             }
                             FFResult[@"auto_menu"] = record;
@@ -103,6 +106,7 @@ static void FFAutoPoll(void *unused)
                                 @"auto_menu": record, @"before": FFSnapshotJSON(&console)
                             };
                             if (!FFPublishDocument(ready,"Ready",&detail)) {
+                                FFScenarioGroupsAbort();
                                 FFBlocked("READY_PUBLICATION_FAILED"); return;
                             }
                              
@@ -127,5 +131,16 @@ static void FFAutoPoll(void *unused)
 __attribute__((constructor)) static void FFAutoMenuBoot(void)
 {
     if (!FFValidUUID(getenv("FF_ORIGINAL_CONSOLE_RUN"))) return;
+     
+
+    const char *groups = getenv("FF_SCENARIO_GROUPS");
+    if (groups && groups[0]) {
+        const struct mach_header *header = _dyld_get_image_header(0);
+        intptr_t slide = _dyld_get_image_vmaddr_slide(0);
+        char uuid[37] = {0};
+        if (header && (uintptr_t)header == FFMenuAddress(UINT64_C(0x100000000), slide) &&
+            FFImageUUID(header, MH_EXECUTE, uuid) && !strcmp(uuid, FFGameUUID))
+            ffSGReserveEarly(groups, slide, "BOOT");
+    }
     dispatch_async_f(dispatch_get_main_queue(), NULL, FFAutoPoll);
 }

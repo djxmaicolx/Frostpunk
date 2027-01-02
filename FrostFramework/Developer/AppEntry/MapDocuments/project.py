@@ -12,13 +12,11 @@ import os
 from pathlib import Path
 import re
 import stat
-import sys
 import tempfile
 import uuid
 import zipfile
 
 
-sys.path.append(str(Path(__file__).resolve().parents[1] / 'AppEntry'))
 import frostmaps as maps
 import frostterrain
 import mods

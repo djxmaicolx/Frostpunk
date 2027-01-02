@@ -84,9 +84,15 @@
         if([muted[key][@"expires"] unsignedLongLongValue]<=wall) [muted removeObjectForKey:key];
     for(NSString *key in offers.allKeys) {
         NSDictionary *row=offers[key];
-        if([row[@"until"] doubleValue]<=now || [row[@"expires"] unsignedLongLongValue]<=wall) {
+        if([row[@"until"] doubleValue]<=now || [row[@"expires"] unsignedLongLongValue]<=wall ||
+           ![self trustedPeer:key]) {
             [offers removeObjectForKey:key]; changed=YES;
         }
+    }
+    for(NSString *key in allowedPeers.allObjects) {
+        if([self trustedPeer:key]) continue;
+        current.closeChannel(current.net,key.longLongValue,MPInviteChannel);
+        [allowedPeers removeObject:key];
     }
     for(int i=0;i<8;i++) {
         uint32_t n=0; uint64_t sender=0;
@@ -98,16 +104,25 @@
         NSString *key=@(sender).stringValue;
         if(!MPValidOffer(m,current.user,wall) || ![self trustedPeer:key] ||
            [muted[key][@"token"] isEqual:@(m.token)] || (!offers[key] && offers.count>=32)) continue;
+        NSDictionary *priorOffer=offers[key];
+        if([priorOffer[@"token"] isEqual:@(m.token)]) {
+            // Retransmitting an offer may refresh its presence but must never
+            // change the terms the guest is about to accept.
+            if([priorOffer[@"mode"] unsignedIntValue]!=m.mode || [priorOffer[@"map"] unsignedIntValue]!=m.map ||
+               [priorOffer[@"options"] unsignedIntValue]!=(m.reserved>>1) ||
+               [priorOffer[@"expires"] unsignedLongLongValue]!=m.expires) continue;
+            NSMutableDictionary *repeat=priorOffer.mutableCopy;
+            repeat[@"until"]=@(now+8); offers[key]=repeat.copy;
+            continue;
+        }
         NSString *alias=book[key];
         if(!alias && receiver.friends && receiver.name)
             alias=MPName(receiver.name(receiver.friends,sender),nil);
         NSArray *item=MPMenuLua(@"maps",@"init",m.map);
         if(item.count!=5) continue;
         [allowedPeers addObject:key];
-        if(![offers[key][@"token"] isEqual:@(m.token)]) {
-            changed=YES;
-            fprintf(stderr,"[FFMP] INVITE_RECEIVED\n");
-        }
+        changed=YES;
+        fprintf(stderr,"[FFMP] INVITE_RECEIVED\n");
         offers[key]=@{@"title":alias ?: @"Amigo de Steam", @"map":@(m.map),@"story":MPMapTitle(item[3],m.map,m.reserved>>1),@"options":@(m.reserved>>1),
             @"mode":@(m.mode),@"expires":@(m.expires),@"token":@(m.token),@"until":@(now+8)};
     }
@@ -219,8 +234,14 @@
             [offers removeObjectForKey:key]; self.needsDisplay=YES; return;
         }
         BOOL one=[offer[@"mode"] intValue]==1;
+        if(one!=probeChoice) {
+            [self notice:one?@"Invitación de Una ciudad. Vuelve y elige ese modo para aceptarla.":
+                           @"Invitación de Dos ciudades. Vuelve y elige ese modo para aceptarla."
+                     code:"INVITE_MODE_MISMATCH"];
+            return;
+        }
         if(one && !MPWorldProfile()) { [self notice:@"Perfil de Una ciudad incompatible." code:"PROFILE_UNAVAILABLE"]; return; }
-        gameOptions=[offer[@"options"] unsignedIntValue]; probeChoice=one; mapChoice=[offer[@"map"] unsignedIntValue];
+        gameOptions=[offer[@"options"] unsignedIntValue]; mapChoice=[offer[@"map"] unsignedIntValue];
         if(![self route:@"init"]) { [self dismiss]; return; }
     }
     input=key;

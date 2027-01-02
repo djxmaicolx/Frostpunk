@@ -71,6 +71,7 @@ struct LocalAsset: Codable, Equatable, Identifiable {
   var id = UUID().uuidString
   var name: String
   var png: Bool
+  var illustration: String?
   var albedo = "", pbr = ""
   var normal: String?
   var packedPBR: Bool?
@@ -80,6 +81,7 @@ struct LocalAsset: Codable, Equatable, Identifiable {
   var maps: [String] { [albedo,pbr,normal ?? ""].filter { !$0.isEmpty } }
 }
 struct LandDesign: Decodable {
+  static let limit=2_097_152  // Caben las 136 variantes completas en un diseño.
   struct Site: Decodable {
     let id: String, source: String, x: Double, z: Double, y: Double
     let resources: Double, bonus: Double, people: Double, start: Bool, road: Bool
@@ -87,7 +89,7 @@ struct LandDesign: Decodable {
   }
   let schema: String, maps: [String:[Site]]
   static func validate(_ raw: String) throws {
-    guard raw.utf8.count <= 1_048_576, let p = try? JSONDecoder().decode(Self.self, from: Data(raw.utf8)),
+    guard raw.utf8.count <= limit, let p = try? JSONDecoder().decode(Self.self, from: Data(raw.utf8)),
           p.schema == "Frostland/1", p.maps.count <= 136,
           p.maps.allSatisfy({ key,rows in
             key.range(of: "^[0-9a-f]{8}:[0-9a-f]{64}:[0-9]+$", options:.regularExpression) != nil &&
@@ -173,6 +175,7 @@ struct BuildingType: Codable, Equatable, Identifiable {
   }
 }
 struct Extras: Codable, Equatable {
+  var templateTrials: [UniversalLab]?
   var mapOrigin: MapOrigin?
   var systems: [String:Double]?
   var types: [BuildingType]?
@@ -225,6 +228,7 @@ struct Extras: Codable, Equatable {
   }
   var previews: [String] {
     var list = [String]()
+    for trial in templateTrials ?? [] { list.append(trial.code+" · "+trial.title) }
     if menu != nil && !includesMenu { list.append("menú y subpantallas") }
     if includesMenu && menu?.contains("\"pages\"") == true { list.append("ajustes, portadas y fichas adicionales") }
     if land != nil { list.append("Tierrahelada") }
@@ -239,6 +243,7 @@ struct Extras: Codable, Equatable {
     return list
   }
   func validate(_ city: City, _ binaries: [String: Data], strict: Bool) throws {
+    try UniversalLab.validate(templateTrials ?? [])
     try SystemRecipe.validate(systems)
     if let origin = mapOrigin {
       guard customGround == nil, !origin.id.isEmpty, origin.name.count <= 96,
@@ -307,7 +312,12 @@ struct Extras: Codable, Equatable {
         assets.contains(where: { $0.png && $0.id == id })
       else { throw Problem("Falta una textura del terreno.") }
     }
+    var layers=Set<String>()
     for a in assets {
+      if let key=a.illustration {
+        guard a.png,key.range(of:"^[0-9a-f]{8}:[0-9]{1,4}:[0-9a-f]{8}$",options:.regularExpression) != nil,
+              layers.insert(key).inserted else {throw Problem("Referencia de capa incompatible.")}
+      }
       if !a.png, binaries[a.id]!.count > 9_600_000 {
         guard customGround != nil, a.snow == nil else {
           throw Problem("Las mallas de más de 100 000 triángulos requieren un mapa personalizado sin nieve generada.")
@@ -387,7 +397,8 @@ struct ModWorkspace {
             Set(c.chapters.map(\.id)).count==c.chapters.count else {throw Problem("Identidad o estructura de campaña incompatible.")}
       for e in c.chapters {
         guard (1...999).contains(e.day),(0...23).contains(e.hour),(0...59).contains(e.minute),
-              (1...2).contains(e.requiredAnswer),(-9999...9999).contains(e.delta) else {throw Problem("Revisa las fechas de los eventos.")}
+              (1...2).contains(e.requiredAnswer) else {throw Problem("Revisa las fechas de los eventos.")}
+        try e.validateEffects()
       }
       if c.world != WorldEdits() { try c.world.validate() }
     }
@@ -459,11 +470,37 @@ struct ModWorkspace {
       }
     }
   }
+  static func campaignMetadata(_ data:Data) throws -> Data {
+    typealias Row=[String:Any]
+    guard var row=try JSONSerialization.jsonObject(with:data) as? Row,
+          var campaign=row["campaign"] as? Row else {return data}
+    func order(_ object:inout Row,_ fields:[String]) {
+      for field in fields {
+        if let values=object[field] as? [String] {object[field]=values.sorted()}
+      }
+    }
+    order(&campaign,["laws","excludedBuildings"])
+    for (field,keys) in [("world",["independentPosts"]),("stories",["freeChoices"]),("progression",["omitted","blocked"])] {
+      if var object=campaign[field] as? Row {
+        order(&object,keys)
+        campaign[field]=object
+      }
+    }
+    row["campaign"]=campaign
+    return try JSONSerialization.data(withJSONObject:row,options:[.sortedKeys,.prettyPrinted,.withoutEscapingSlashes])
+  }
   func contents(_ engine: Engine) throws -> [String: Data] {
     try validate(engine)
+    var metadata=extras
+    let cover=metadata.campaign?.coverPNG
+    if let cover {
+      try CampaignCover.validate(cover)
+      metadata.campaign?.coverPNG=nil
+    }
     var files = [
-      "Overrides/Project.json": try encode(project), "Overrides/Editor.json": try encode(extras),
+      "Overrides/Project.json": try encode(project), "Overrides/Editor.json": try Self.campaignMetadata(encode(metadata)),
     ]
+    files["Overrides/Expansion.png"]=cover
     files["Overrides/Scene.frostterrain"] = binaries[MapOrigin.key]
     for key in extras.customGround?.keys ?? [] { files["Overrides/"+key+".bin"] = binaries[key] }
     if map.hasContent { files["Overrides/Scene" + map.suffix] = try encode(map) }
@@ -517,10 +554,11 @@ struct ModWorkspace {
       }
       _ = try engine.call("parseFrostJSON", [text, 8_388_608])
       let result = try JSONDecoder().decode(T.self, from: data)
-      guard
-        (try JSONSerialization.jsonObject(with: data) as? NSDictionary)
-          == (try JSONSerialization.jsonObject(with: encode(result)) as? NSDictionary)
-      else { throw bad }
+      func dictionary(_ bytes:Data) throws -> NSDictionary? {
+        let checked = path=="Overrides/Editor.json" ? try Self.campaignMetadata(bytes) : bytes
+        return try JSONSerialization.jsonObject(with:checked) as? NSDictionary
+      }
+      guard try dictionary(data)==dictionary(encode(result)) else {throw bad}
       return result
     }
     let h: WorkspaceManifest = try read("Manifest.json")
@@ -530,7 +568,13 @@ struct ModWorkspace {
       let raw = files["Overrides/Project.json"]
     else { throw bad }
     let p = try engine.load(raw)
-    let x: Extras = try read("Overrides/Editor.json")
+    var x: Extras = try read("Overrides/Editor.json")
+    guard x.campaign?.coverPNG == nil else {throw bad}
+    if let cover=files["Overrides/Expansion.png"] {
+      guard x.campaign?.site==true, SiteKit.hosted(x.campaign?.sitePin) else {throw bad}
+      try CampaignCover.validate(cover)
+      x.campaign?.coverPNG=cover
+    }
     var scene = MapFile(scene: city.id, sha: city.sha)
     var assets = [String: Data]()
     for suffix in [".frostdesign.json", ".frostmap.json"] {
@@ -584,6 +628,19 @@ struct ModWorkspace {
 }
 
 extension Extras {
+  func checkEpisodeRemoval(_ id: UUID) throws {
+    guard let campaign else {return}
+    if let next=campaign.chapters.first(where:{$0.prerequisite==id}) {
+      throw Problem("Quita primero el requisito de este evento en «"+next.title+"».")
+    }
+    if let story=campaign.universalStories?.first(where:{$0.episode.prerequisite==id}) {
+      throw Problem("Abre la plantilla "+story.code+" y cambia la decisión previa de «"+story.episode.title+"».")
+    }
+    if blocks?.properties?.contains(where:{$0.id=="campaign/"+campaign.owner && $0.key.hasPrefix(id.uuidString+"/")}) == true {
+      throw Problem("Abre Bloques y retira o desvincula los cambios aplicados a este evento antes de eliminarlo.")
+    }
+  }
+
   // La ocupación de los otros sorteos de Infinito no debe bloquear calles ni edificios.
   func construction(_ engine: Engine, _ city: City) -> Construction {
     let source = engine.construction

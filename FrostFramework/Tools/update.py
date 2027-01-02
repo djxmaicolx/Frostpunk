@@ -91,6 +91,8 @@ NEW.update('Developer/AppEntry/'+n for n in (
     'session_composer.py','frostcampaign.py','tree_buildings.py','tree_messages.py',
     'tree_quests.py','Native/ScenarioGroupSelector.h'))
 NEW.add('Developer/AppEntry/BuildingTypes.json')
+NEW.add('Developer/AppEntry/NativeAuthors.json')
+NEW.add('Developer/AppEntry/MapDocuments/native_icons.c')
 NEW.update('Developer/AppEntry/Native/'+n for n in ('BuildingSheet.h','CityHUD.h','BehaviorHost.m','Behaviors.a','Behaviors.h','TrainerGate.h','LICENSE-Lua.txt'))
 NEW.update('Developer/AppEntry/'+n for n in ('editor_menu.py','editor_resources.py'))
 ALLOWED={'Developer/AppEntry/Native/ModLoader.m','Developer/AppEntry/Native/AutoMenu.m'}|NEW | {'Core/Content.lua','Developer/AppEntry/entry_host.py'} | {'Developer/AutoDevConsole/'+n for n in ('activation.py','developer.py','Manifest.json')} | {
@@ -105,8 +107,23 @@ RETIRED={'Install.command','Uninstall.command','Update.command','Developer/AppEn
 LOCAL={api.MODULE+'/'+name for name in (*api.LOCAL_NATIVE,api.NATIVE_RECORD)}
 LOCAL_FILE=api.MODULE+'/'+api.NATIVE_RECORD
 ALLOWED.update(LOCAL | {'Tools/frostarchive.py','Tools/frostconfig.py'})
-SOURCE_PACKAGE='d9108cf1bb881042a2e36643e2f2e603353b44099ba045cb95b75b70ea5fde77'
-SITE113_PACKAGE='6f367ea2d851437917e2469a38a4a9d3388d213b31e4a439e6661f730ad478e0'
+
+
+B14_BASES={
+    '52d235758d82a2e334637c079818559fcbfc1b4288968e74aa80ea9e514c8e55',
+    '4eb40bbdf228bfe037e5961df599071a7ee8102e9596c4bcd4a7c5b8380a1bf4',
+    'b7736758c117fae48a2e3e7c5562f65be823c21c10eb430571a2e74894adc409',
+    '15c15f58550cce0459322239896826e2bc7f67b8a3f4dad89653c53678732d6d',
+    '6b835d72dc309f6b484746ad22c8b2688aeeb2d51e6e589e94d91f620151d0df',
+    '3f3fea39e1670e9fe15e92792d483a45132cffc132cc6c4c0b9d3200e482c8ff',
+    'c761df8fefa6e15fc9d24a35c6c9d574cdccf780d01d1890552fd1119a73e4ff',
+    '51dafd695527943c48ce29eea908df0cf6af458ea9820595658ad8c651eefc66',
+    '6f367ea2d851437917e2469a38a4a9d3388d213b31e4a439e6661f730ad478e0',
+    'd9108cf1bb881042a2e36643e2f2e603353b44099ba045cb95b75b70ea5fde77',
+    'c5f839e7f0d3ac219a82bb8bbf36d591716a5337c5a60d5ddcce3ceac20ed7a2',
+    'fa041a76107471a54e98dd32402047c8054afc873509166b646e8b47236eb798',
+    'd7b78843f5351feb20cc29c9f7460b0457af2e50a01765a58cb3d27fc2df4dd6',
+}
 
 
 def is_source(name):
@@ -189,7 +206,8 @@ def apply(source,paths,support,version):
     revision=old['release']+('-b'+str(old['build']) if old.get('build',1)>1 else '')
     trusted=BASES.get(revision)==old_record['sha256']
     if revision=='0.6-b14':
-        trusted=version=='0.6' and build==14 and old_record['sha256'] in (new.get('previous'),SITE113_PACKAGE,SOURCE_PACKAGE)
+        trusted=version=='0.6' and build==14 and (
+            old_record['sha256']==new.get('previous') or old_record['sha256'] in B14_BASES)
     if revision=='0.6-b13':
         trusted=build>=14 and version=='0.6' and (trusted or old_record['sha256'] in LOCAL_B13)
     stable=lambda files: {n for n in files if n not in RETIRED|LOCAL and not is_source(n)}

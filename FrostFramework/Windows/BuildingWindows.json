@@ -1,4 +1,43 @@
 {
+  "templates": {
+    "indices": {
+      "templates": "3532632fac11b786708f3c8642214c5dc0bd34bfcee117f83e1ac91f22f017b3"
+    },
+    "members": {
+      "faefc19a": [
+        "templates",
+        "640094af7c311f03d2efabd253f78f302386607fb8ca5cbc4b517087face6801",
+        "51191bcd7d820d0ba7c241989af73fb6486bec1af353113f768d2e3c3502256e"
+      ]
+    },
+    "types": {
+      "63fb8ae8eb540cbff341e6ec8bf6b404": {
+        "member": "faefc19a",
+        "sha": "640094af7c311f03d2efabd253f78f302386607fb8ca5cbc4b517087face6801",
+        "tab": "8af9143e4a7b48923d41cf19988ce7ec",
+        "panel": null,
+        "access": "Sin conexión directa declarada",
+        "street": null,
+        "phase": false,
+        "components": [66, 818, 933, 1000, 1150, 1216, 1309, 1362, 1422, 1480, 1574, 1649],
+        "points": [280, 359],
+        "references": [0, 172],
+        "costs": {"hours": 271, "steel": 854, "wood": 874},
+        "fields": {
+          "description": [562, 675],
+          "display": [444, 558],
+          "names": [558, 562],
+          "selection": [763, 764],
+          "show": [206, 271],
+          "title": [764, 765]
+        },
+        "meshes": [[3020, 3122]],
+        "extra": 3900,
+        "variants": [],
+        "scenarios": []
+      }
+    }
+  },
   "indices": {
     "common": "d56ca58a5241d7e1bef85f713fb22bcf64a256daebf739a4f38fbff1176cef4d",
     "localizations": "86497124ae941b393a18815b08e3399b3d6cd2816cf85758801fabe4199fe823"

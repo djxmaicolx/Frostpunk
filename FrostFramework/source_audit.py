@@ -41,7 +41,11 @@ def audit_source(path):
         require(package['files']=={n:r for n,r in records.items() if n!='Tools/Package.json'}, 'Package.json')
         files = {n[len(app):]:r for n,r in records.items() if n.startswith(app) and n!=app+'Manifest.json'}
         require(manifest['files']==files, 'Manifest.json')
-        require(len([n for n in files if n.startswith('MapDocuments/') and n.endswith('.py')])==20, 'MapDocuments')
+        docs={n for n in files if n.startswith('MapDocuments/')}
+        recipe={'MapDocuments/'+n for n in ('native_icons.c','map_recipe.py','native_build.py',
+                'native_clock.py','native_dock.py','native_icons.py','native_instruments.py')}
+        require(len(docs-recipe)==20 and all(n.endswith('.py') for n in docs-recipe)
+                and (recipe<=docs if 'NativeAuthors.json' in files else not docs & recipe), 'MapDocuments')
         print('ZIP OK',len(records),'files,',len(files),'AppEntry,',sum(n.endswith('.py') for n in records),'Python')
         return {key:records[n]['sha256'] for key,n in [('package','Tools/Package.json'),('app',app+'Manifest.json')]}
 

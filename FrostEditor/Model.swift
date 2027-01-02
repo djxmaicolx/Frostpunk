@@ -23,7 +23,7 @@ enum EditorRuntime {
         var env = ["PATH":"/usr/bin:/bin:/usr/sbin:/sbin","HOME":NSHomeDirectory(),"LANG":"en_US.UTF-8",
                    "TMPDIR":temporary.path,"FROSTPUNK_APP":app.path,"FROSTEDITOR_RESOURCES":cache.path,
                    "FROST_INDEX":cache.appendingPathComponent("Index.sqlite").path]
-        for key in ["FROST_FFMPEG","FROST_BLENDER","FROST_LUAJIT"] {
+        for key in ["FROST_FFMPEG","FROST_MAGICK","FROST_BLENDER","FROST_LUAJIT"] {
             env[key] = UserDefaults.standard.string(forKey:key) ?? ProcessInfo.processInfo.environment[key]
         }
         return env
@@ -397,7 +397,7 @@ final class Engine {
     }
     // La escena y los árboles pertenecen al mod principal. Cada ID conserva su contrato.
     func bundleFiles(_ p:Project, primary:String?=nil, title:String="", author:String="",
-                     additions:[String:Data]=[:], programs:[String:String]=[:], notes:Bool=false)throws->[String:Data] {
+                     additions:[String:Data]=[:], programs:[String:String]=[:])throws->[String:Data] {
         let validated=try load(encode(p))
         var output=[String:Data]()
         func json(_ data:[String:Any])throws->Data {try JSONSerialization.data(withJSONObject:data,options:[.prettyPrinted,.sortedKeys,.withoutEscapingSlashes])}
@@ -437,10 +437,6 @@ final class Engine {
             let manifest=try json(spec)
             guard manifest.count<=ProcessInfo.processInfo.physicalMemory/2048 else {throw Problem("Manifiesto demasiado grande.")}
             files["mod.json"]=manifest
-            if notes {
-                let note = "FrostFramework 0.5 · macOS y Windows\nCierra el juego y copia la carpeta \(id) en FrostFramework/Mods. Para desactivarla, añade .disabled al nombre de la carpeta.\n"
-                files["README.txt"]=Data(note.utf8)
-            }
             for (file,data) in files {output[id+"/"+file]=data}
         }
         return output
@@ -450,7 +446,7 @@ final class Engine {
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at:base,withIntermediateDirectories:false)
         defer { try? fm.removeItem(at:base) }
-        let entries=try bundleFiles(p,notes:true)
+        let entries=try bundleFiles(p)
         let files=entries.keys.sorted()
         for file in files {
             let path=base.appendingPathComponent(file)

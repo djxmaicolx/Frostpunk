@@ -21,8 +21,9 @@ def compose(framework, plan, layer, compiled, expected_update):
     enabled = [row for row in plan['load'] if row['id'] == ID]
     if not enabled:
         return frostupdates.compose(layer, compiled), None
-    api.require(len(enabled) == 1 and len(layer[2]) == 1 and layer[2][0]['id'] == 'frost162'
-                and layer[2][0]['sha256'] == expected_update, 'EDITOR_FROST162')
+    vanilla = expected_update is None and not any(layer) and not getattr(layer, 'records', None)
+    supported = len(layer[2]) == 1 and layer[2][0]['id'] == 'frost162' and layer[2][0]['sha256'] == expected_update
+    api.require(len(enabled) == 1 and (vanilla or supported), 'EDITOR_FROST162')
     folder = api.safe_path(framework, 'Mods/' + ID)
     spec, _ = mods.manifest(folder)
     api.require(spec.get('sha256') == enabled[0]['sha256'] and spec.get('id') == ID
@@ -30,6 +31,17 @@ def compose(framework, plan, layer, compiled, expected_update):
                 'EDITOR_MOD_IDENTITY')
     payload, info = compiled
     api.require(not payload, 'EDITOR_GAMEPLAY_CONFLICT')
+    api.require(not vanilla or 'mapRecipe' in spec, 'EDITOR_FROST162')
+    if 'mapRecipe' in spec:
+        paths = sys.path[:]
+        try:
+            sys.path.insert(0,str(CONTROLLER))
+            import map_recipe
+            if vanilla:
+                map_recipe.verify_base(framework,spec)
+            map_recipe.ensure_local(framework,folder,spec)
+        finally:
+            sys.path[:] = paths
 
     payload, info = {}, dict(info)
     compiled = payload, info
@@ -71,7 +83,12 @@ def compose(framework, plan, layer, compiled, expected_update):
         api.require(ids.intersection(members) == ({0xfdf27723} if family == 'templates' else set()),
                     'EDITOR_ORIGINAL_COLLISION')
     result = frostupdates.compose(layer, compiled)
-    api.require(not result[1]['updatePriority'], 'EDITOR_UPDATE_CONFLICT')
+    if vanilla:
+        files, backups = gp.slots(framework, dict(scenes=result[0]['scenes']))
+        api.require(not backups and {k:api.sha(v) for k,v in files.items()} == spec['sceneFiles'],
+                    'EDITOR_RECIPE_SCENES')
+    else:
+        api.require(not result[1]['updatePriority'], 'EDITOR_UPDATE_CONFLICT')
     info['mapEditor'] = record['sha256']
     return result, models
 
@@ -94,12 +111,22 @@ def prepare(framework, output, plan, menus, layer, compiled, expected_update):
 
 class Controller:
     """One mailbox in the lifetime of the existing AUTO process."""
-    def __init__(self, framework, output, models):
+    def __init__(self, framework, output, models=()):
 
+        if api.platform_io:
+            api.require(framework.resolve(strict=True) == framework and
+                        re.fullmatch('[a-f0-9]{32}', output.name) and
+                        api.safe_path(framework, 'MapSessions/' + output.name) == output and
+                        output.is_dir() and output.resolve(strict=True) == output, 'EDITOR_SESSION')
+            api.require(api.safe_path(framework, 'Runtime/MapDocuments') == CONTROLLER and
+                        CONTROLLER.resolve(strict=True) == CONTROLLER, 'EDITOR_CONTROLLER')
         path = str(CONTROLLER)
         if path not in sys.path:
             sys.path.append(path)
         from controller import Documents
+        if api.platform_io:
+            api.require(Path(sys.modules[Documents.__module__].__file__) == CONTROLLER/'controller.py',
+                        'EDITOR_CONTROLLER')
         self.scratch = tempfile.TemporaryDirectory(prefix='FrostMapEditor-')
         try:
             self.documents = Documents(framework, output, None, framework/'Maps',

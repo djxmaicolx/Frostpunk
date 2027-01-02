@@ -4,6 +4,8 @@ static void testContacts(NSView<FFCityMod> *mp,NSString *dir) {
     void *lib=dlopen([dir stringByAppendingPathComponent:@"libsteam_api.dylib"].fileSystemRepresentation,RTLD_NOW|RTLD_LOCAL);
     assert(lib);
     void (*room)(uint64_t)=dlsym(lib,"FakeRoom");
+    void (*missing)(uint32_t)=dlsym(lib,"FakeMissingDLC");
+    assert(missing);
     void (*account)(uint64_t)=dlsym(lib,"FakeAccount");
     void (*offer)(uint64_t,const void *)=dlsym(lib,"FakeOffer");
     uint64_t (*accepted)(void)=dlsym(lib,"FakeAccepted");
@@ -12,6 +14,10 @@ static void testContacts(NSView<FFCityMod> *mp,NSString *dir) {
     void (^openJoin)(void)=^{
         click(mp,615,291); click(mp,710,420); click(mp,710,420);
         assert([[mp valueForKey:@"socialTab"] intValue]==100);
+    };
+    void (^openOne)(void)=^{
+        click(mp,615,291); click(mp,250,420); click(mp,710,420);
+        assert([[mp valueForKey:@"socialTab"] intValue]==100 && [[mp valueForKey:@"probeChoice"] boolValue]);
     };
     void (^tick)(void)=^{
         [mp setValue:@0 forKey:@"nextCheck"];
@@ -41,6 +47,9 @@ static void testContacts(NSView<FFCityMod> *mp,NSString *dir) {
     offer(other,&message); tick(); offer(other,&message); tick();
     assert([[mp valueForKey:@"offers"] count]==1);
     message.mode=2; message.map=4;
+    offer(other,&message); tick();
+    NSDictionary *original=[[mp valueForKey:@"offers"] objectForKey:@(other).stringValue];
+    assert([original[@"mode"] intValue]==1 && [original[@"map"] intValue]==2);
     offer(me+2,&message); tick(); assert([[mp valueForKey:@"offers"] count]==2);
     render(mp,[dir stringByAppendingPathComponent:@"inbox.png"].fileSystemRepresentation);
     click(mp,720,270); assert([[mp valueForKey:@"offers"] count]==1);
@@ -48,6 +57,11 @@ static void testContacts(NSView<FFCityMod> *mp,NSString *dir) {
     assert(!starts && !opens && ![[mp valueForKey:@"expectedRoom"] unsignedLongLongValue]);
     assert(sent(&message)==me+2 && message.reserved==1 && message.to==me+2);
     click(mp,615,222);
+    assert(![[mp valueForKey:@"probeChoice"] boolValue] && ![[mp valueForKey:@"expectedRoom"] unsignedLongLongValue]);
+    assert([[mp valueForKey:@"status"] containsString:@"Una ciudad"]);
+    [mp dismiss]; openOne();
+    message.mode=1; message.map=2; message.to=me; message.reserved=0;
+    offer(other,&message); tick(); click(mp,615,222);
     assert([[mp valueForKey:@"expectedRoom"] unsignedLongLongValue]==12345);
     assert([[mp valueForKey:@"probeChoice"] boolValue] && [[mp valueForKey:@"mapChoice"] intValue]==2);
     assert(!starts && !opens && ![(id<MPTesting>)mp canStart]);
@@ -56,12 +70,25 @@ static void testContacts(NSView<FFCityMod> *mp,NSString *dir) {
     assert([(id<MPTesting>)mp canStart] && [[mp valueForKey:@"screen"] isEqual:@"room"] && !starts && !opens);
     render(mp,[dir stringByAppendingPathComponent:@"accepted.png"].fileSystemRepresentation);
     [mp dismiss];
-    openJoin(); message.mode=1; message.map=2; message.token=54321; message.to=me; message.reserved=0;
+    openOne(); message.mode=1; message.map=2; message.token=54321; message.to=me; message.reserved=0;
     offer(other,&message); tick(); click(mp,615,222);
     room(98765); tick();
     assert([[mp valueForKey:@"screen"] isEqual:@"home"] && ![(id<MPTesting>)mp canStart] && !starts && !opens);
     puts("PASS simulated Steam greeting, accepted room ready without starting, wrong room token aborted");
     [mp dismiss];
+    const unsigned maps[]={7,5,6,14,14},options[]={0,0,0,MPBuilders,MPSettlements};
+    const unsigned ids[]={1125020,1146960,1147010,1146960,1147010};
+    for(unsigned i=0;i<5;i++) {
+        openJoin(); message.mode=2; message.map=maps[i]; message.reserved=options[i]<<1;
+        message.token=200+i; message.expires=MPWall()+40000;
+        offer(other,&message); tick(); click(mp,615,222);
+        missing(ids[i]); room(message.token); tick();
+        assert([[mp valueForKey:@"status"] containsString:@"Falta la expansión"]);
+        assert([[mp valueForKey:@"screen"] isEqual:@"home"] && ![(id<MPTesting>)mp canStart] && !starts && !opens);
+        [mp dismiss]; missing(0);
+    }
+    [mp setValue:@0 forKey:@"gameOptions"];
+    puts("PASS immutable offers, explicit mode choice, simulated missing DLC for three maps, Builders and settlements before consent");
     click(mp,615,291); click(mp,710,420); testInvite(mp,2);
     assert([[mp valueForKey:@"socialTab"] intValue]==101);
     render(mp,[dir stringByAppendingPathComponent:@"friends.png"].fileSystemRepresentation);

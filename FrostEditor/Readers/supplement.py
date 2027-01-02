@@ -2,7 +2,17 @@
 import json
 import frost
 
-MANIFEST='d94980a97191c3abc355a12d1c3d8853cc980fb347cf8a0ba2cae4873f92e9ab'
+# El perfil de autoría no consume vídeos ni depende de la versión del contenedor.
+DATA_PROFILE='617a861b5510ab5aaa539bcbc3df912f43a1ccd72fad2d9df044dc36c5766425'
+
+
+def compatible(source):
+    doc=json.loads(source)
+    if doc.get('id')!='frost162' or doc.get('gameVersion')!='1.6.1' or doc.get('schema')!='FrostUpdate/2':
+        return False
+    rows=[r for r in doc['resources'] if r['family']!='videos']
+    return frost.digest(json.dumps(rows,sort_keys=True,separators=(',',':')).encode())==DATA_PROFILE
+
 
 def read(*,menu=False):
     result={name:{} for name in ('templates','textures-s3','common')}
@@ -12,13 +22,13 @@ def read(*,menu=False):
         return result
     meta=directory/'update.json'
     frost.require(not directory.is_symlink() and meta.is_file() and not meta.is_symlink()
-                  and meta.stat().st_size<=1024*1024,'Falta el manifiesto local de Frost162 1.0.0')
+                  and meta.stat().st_size<=1024*1024,'Falta el manifiesto local de Frost162')
     source=meta.read_bytes()
-    frost.require(frost.digest(source)==MANIFEST,'Versión no reconocida de Frost162. Se necesita 1.0.0.')
+    frost.require(compatible(source),'Perfil de recursos no reconocido de Frost162.')
     for entry in json.loads(source)['resources']:
         family,key=entry['family'],entry['key']
         if menu and family=='localizations' and key=='93d6426a':
-            # El manifiesto completo ya está cotejado con la huella de la entrega.
+            # El perfil de datos ya está cotejado con la huella de la entrega.
             result['spanish']={k:v for k,v in entry['edits'].items() if k.startswith('UI/Menu/')}
             continue
         if family not in result:continue

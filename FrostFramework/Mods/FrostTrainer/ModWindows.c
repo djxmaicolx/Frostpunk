@@ -18,6 +18,8 @@ static void status(const char *text) {
     lastStatus=text;
 }
 static bool opened,busy,tracking,spanish;
+static bool gatherWaiting;
+static int trackedSources=-1;
 static FFWinScene scene;
 static FFTrainerSnapshot snapshot;
 static int height,unit,warning,diameter;
@@ -97,14 +99,37 @@ static void refresh(void) {
         row=&rows[count++];
         *row=(Row){i,{0},label(i),L"—"};
         if (!rates(i==GATHER,scene.raw,&r)) continue;
-        bool active=(i==GATHER && tracking) || (r.count && r.boosted==r.count);
+        bool active=r.count && r.boosted==r.count;
         row->steps[1]=1; row->steps[2]=2;
-        wcscpy(row->value,active?L"×2":r.boosted?L"±":L"×1");
+        wcscpy(row->value,i==GATHER && tracking && !r.count?L"×2…":
+               active?L"×2":r.boosted?L"±":L"×1");
     }
 }
 static bool sameCity(const FFWinScene *s) {
     return s->state==scene.state && s->scenario==scene.scenario && s->timer==scene.timer &&
         !memcmp(scene.guid,s->guid,16) && s->raw>=scene.raw;
+}
+/* Staffing changes can replace the whole list. Re-read it on each tick.
+   An empty list means no one is gathering right now. */
+static void trackGathering(int64_t now) {
+    if (!tracking) return;
+    Rates current;
+    if (!rates(true,now,&current) || (current.boosted<current.count &&
+        (!bindEngine() || !setRates(true,now,true) || !rates(true,now,&current) ||
+         current.boosted!=current.count))) {
+        tracking=gatherWaiting=false;
+        warning=18;
+        if (host) host->log("FrostTrainer GATHER UNCONFIRMED");
+        return;
+    }
+    gatherWaiting=current.count==0;
+    if (host && trackedSources!=current.count) {
+        char line[96];
+        snprintf(line,sizeof line,"FrostTrainer GATHER %s sources=%d boosted=%d",
+                 gatherWaiting?"WAIT":"ACTIVE",current.count,current.boosted);
+        host->log(line);
+    }
+    trackedSources=current.count;
 }
 static bool action(int key,int delta) {
     FFWinScene s;
@@ -132,9 +157,16 @@ static bool action(int key,int delta) {
             b.average>a.average && b.average<=a.average+change[0]+.001f;
     }
     if ((key!=RESEARCH && key!=GATHER) || (delta!=1 && delta!=2)) return false;
-    if (key==GATHER) tracking=false;
+    if (key==GATHER) {
+        tracking=gatherWaiting=false;
+        trackedSources=-1;
+    }
     if (!setRates(key==GATHER,s.raw,delta==2)) return false;
-    if (key==GATHER) tracking=delta==2;
+    if (key==GATHER && delta==2) {
+        tracking=true;
+        trackGathering(s.raw);
+        return tracking;
+    }
     return true;
 }
 
@@ -194,6 +226,7 @@ static void paint(HWND window) {
         const wchar_t *status=spanish?L"Esc para cerrar":L"Esc to close";
         if (!stockReady) status=spanish?L"Esperando los recursos":L"Waiting for resources";
         if (warning) status=spanish?L"Cambio sin confirmar":L"Change unconfirmed";
+        else if (tracking && gatherWaiting) status=spanish?L"En espera de recolección":L"Waiting for gathering to start";
         else if (tracking) status=spanish?L"Recolección ×2 activa":L"Gathering ×2 active";
         box(dc,0,h-u,w,u,ink,status);
     }
@@ -281,13 +314,7 @@ static void update(void) {
         hammer=popup(); sheet=popup(); diameter=0;
         if (!hammer || !sheet) { status("FrostTrainer WINDOW ERROR"); goto hide; }
     }
-    if (tracking) {
-        Rates current;
-        if (rates(true,s.raw,&current) && current.boosted<current.count &&
-            (!bindEngine() || !setRates(true,s.raw,true))) {
-            tracking=false; warning=18; host->log("FrostTrainer GATHER UNCONFIRMED");
-        }
-    }
+    trackGathering(s.raw);
     unit=min(48,min(r.bottom/20,r.right/19));
     double scale=min(r.right/1280.,r.bottom/720.);
     int d=(int)(24*scale+.5);

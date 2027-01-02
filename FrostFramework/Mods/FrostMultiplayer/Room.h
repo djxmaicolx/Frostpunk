@@ -31,16 +31,17 @@ static inline bool MPOptionsValid(unsigned map,unsigned options) {
 /* Estado anunciado periódicamente por ambos jugadores. Los desafíos pertenecen
  * a esta conexión. Solo una acción local puede autorizar una partida nueva. */
 enum { Waiting=1, Accepted, Preparing, Prepared, Commit, Countdown, Loading, Arrived };
+enum { MPTwoCitiesRoom=7, MPOneCityRoom=6 };
 typedef struct {
     uint64_t source, destination;
     uint32_t version, host, map, phase;
 } RoomPacket;
 _Static_assert(sizeof(RoomPacket)==32,"lobby v1");
 typedef struct {
-    bool host, probe;
+    bool host, probe, contentChecked;
     uint32_t map, options, phase, peerPhase;
     uint64_t token, peerToken;
-    double expires, announce, startAt, sentAt;
+    double expires, announce, startAt, sentAt, barDeadline;
 } MPRoom;
 static inline void roomInit(MPRoom *r,bool host,unsigned map,double now) {
     *r=(MPRoom){.host=host,.map=host?map:0,.phase=Waiting,.token=MPNonce(),.expires=now+60};
@@ -56,16 +57,19 @@ static inline bool roomAction(MPRoom *r,double now) {
     return true;
 }
 static inline RoomPacket roomState(const MPRoom *r) {
-    return (RoomPacket){r->token,r->peerToken,r->probe?6:4,r->host,r->map|(r->options<<8),r->phase};
+    return (RoomPacket){r->token,r->peerToken,r->probe?MPOneCityRoom:MPTwoCitiesRoom,r->host,
+                        r->map|(r->options<<8),r->phase};
 }
 static inline bool roomReceive(MPRoom *r,RoomPacket p,double now) {
     unsigned options=p.map>>8;
     p.map&=255;
-    if(!MPOptionsValid(p.map,options) || !r->phase || p.version!=(r->probe?6u:4u) || !p.source || p.host!=!r->host ||
+    if(!MPOptionsValid(p.map,options) || !r->phase || p.version!=(r->probe?MPOneCityRoom:MPTwoCitiesRoom) ||
+       !p.source || p.source==r->token || p.host!=!r->host || (p.host && p.phase==Accepted) ||
        p.phase<Waiting || p.phase>Arrived || p.map>14 ||
        (r->peerToken && p.source!=r->peerToken) ||
        (p.destination && p.destination!=r->token) ||
-       (!p.destination && p.phase!=Waiting) || (p.host && !p.map)) return false;
+       (!p.destination && (p.phase!=Waiting || r->peerPhase)) || ((p.host || p.destination) && !p.map)) return false;
+    if(p.phase<r->peerPhase || p.phase>r->phase+1) return false;
     if(r->map && p.map && (r->map!=p.map || r->options!=options)) return false;
     if(!r->host && !r->map) {
         if(p.phase!=Waiting) return false;
@@ -73,8 +77,7 @@ static inline bool roomReceive(MPRoom *r,RoomPacket p,double now) {
     }
     if(!r->peerToken) { r->peerToken=p.source; r->announce=0; r->expires=now+180; }
     if(!p.destination) return true;
-    if(p.map!=r->map || p.phase<r->peerPhase) return false;
-    if(p.phase>r->phase+1 && !(r->host && r->phase==Preparing && p.phase==Prepared)) return false;
+    if(p.map!=r->map) return false;
     if(p.phase==Preparing && !r->host && r->phase==Accepted) roomMove(r,Preparing,now);
     if(p.phase==Commit && !r->host && r->phase==Prepared) roomMove(r,Commit,now);
     if(p.phase==Countdown && !r->host && r->phase==Commit) {

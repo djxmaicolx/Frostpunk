@@ -62,4 +62,3 @@ enum Startup {
         return info
     }
 }
-

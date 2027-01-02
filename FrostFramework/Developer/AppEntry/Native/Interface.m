@@ -382,6 +382,7 @@ static void FFInterfaceHostPoll(void *unused)
                 [FFOverlay stopWatching]; [FFOverlay removeFromSuperview]; FFOverlay=nil;
             }
         }
+        if (reason) FFScenarioGroupsAbort();
         NSDictionary *record=@{@"schema":@1,@"kind":@"FROST_FRAMEWORK_UI",@"run":FFString(FFRun,36),@"pid":@(getpid()),
             @"status":reason?@"BLOCKED":@"ATTACHED",@"reason":reason?FFString(reason,128):@"OWN_VIEW_ATTACHED_TO_SDL_WINDOW",
             @"core_connection_acknowledged":ready==1?@YES:@NO,@"external_window_created":@NO,

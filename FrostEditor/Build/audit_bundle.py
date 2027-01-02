@@ -43,7 +43,7 @@ def audit(app):
             continue
         check(key.startswith('Resources/'))
         name=key[len('Resources/'):]
-        if name.startswith('BlocksSDK/') or name=='Systems.json':
+        if name.startswith(('BlocksSDK/', 'Frostland/')) or name=='Systems.json':
             check(hashlib.sha256(raw).hexdigest()==expected.get(key))
         elif path.parent==contents/'Resources/Creator':
             own[path.name]=raw

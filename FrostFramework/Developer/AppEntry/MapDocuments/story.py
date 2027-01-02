@@ -43,7 +43,9 @@ def _read(fw, indices, family, source, *, packed=False):
     key, digest = source
     size, expanded, offset, flag = indices[family][int(key,16)]
     require(flag == 1 and 0 < size <= 68*1024**2 and expanded <= 68*1024**2, 'EDITOR_STORY_SIZE')
-    with (resources(fw)/(family+'.dat')).open('rb') as f:
+    path = resources(fw)/(family+'.dat')
+    require(path.resolve(strict=True)==path,'EDITOR_STORY_PATH')
+    with path.open('rb') as f:
         f.seek(offset)
         stored = f.read(size)
     require(sha(stored) == digest, 'EDITOR_STORY_HASH')
@@ -104,17 +106,18 @@ def _scene(profile, key, files, catalog, spec, old, guid, route):
     return dict(route=route,root=root,sha256=sha(body),filter=info)
 
 
-def append(fw, scratch, payload, report):
+def append(fw, scratch, payload, report, *, specs=None):
     """Los cinco bancos caben en un segmento auxiliar de texturas de la sesión.
     Solo se monta al entrar en la primera ciudad de nieve. No reinstala nada.
     """
     import model_instances
-    profile = read_json(fw/'Developer/AppEntry/MapProfile.json')
+    profile = read_json(Path(frostmaps.__file__).with_name('MapProfile.json'))
     model_instances.bind(profile,report['models'])
     for row in report['buildings']:
         if 'parts' in row:
             profile['roles']['visuals'][row['asset']] = row['parts']
-    specs = read_json(Path(__file__).with_name('StoryProfile.json'))
+    if specs is None:
+        specs = read_json(Path(__file__).with_name('StoryProfile.json'))
     require(set(specs)==set(SCENES[1:]),'EDITOR_STORY_PROFILE')
     indices = _members(fw,profile)
     directory = scratch/'Story'

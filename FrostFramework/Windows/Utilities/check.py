@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from build import TOOLS, FRAMEWORK, VERSION, digest
+from legacy_checks import TOOLS, FRAMEWORK, VERSION, digest
 
 
 def fixture(game, package, output, folder):

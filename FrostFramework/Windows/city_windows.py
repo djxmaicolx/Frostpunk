@@ -99,9 +99,9 @@ def pack(payload):
     files={}
     for family,items in payload.items():
         stem=family+'_001'
-        # Conservar los límites y el nivel de zlib de Steam Windows b12.
-        limit={'textures-s3':144,'localizations':12}.get(family,8)*1024**2
-        dat,idx=gp.pack(items,limit)
+        # El límite es común. Conservar la compresión de los suplementos anteriores.
+        limit=gp.slot_limit(family+'_001.dat')
+        dat,idx=gp.pack(items,limit,compression=6 if family in ('textures-s3','localizations') else 9)
         # zlib escribe el sistema anfitrión en cada cabecera gzip. Preservar el
         # byte de las exportaciones 0.33.0 para obtener el mismo DAT en ambos bancos.
         dat=bytearray(dat)

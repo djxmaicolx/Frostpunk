@@ -11,7 +11,7 @@ $('focus').onclick=()=>{
   const item=state?.points.find(p=>p.id===state.selected||p.source===state.selected);
   if(!item)return;
   free();stopZoom();
-  // Frame the transformed volume. The pivot may lie outside its geometry.
+  // Encuadrar el volumen transformado. El pivote de una pieza puede quedar fuera de su geometría.
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   for(const [key,,m,,id] of scene.nodes){
     if(id!==item.id)continue;
@@ -83,7 +83,7 @@ function place(o){
     scene.nodes.push([key,o.kind,m,o.name,o.id]);
   }
 }
-// Convert scene matrices from world coordinates to the city center.
+// Las matrices de Scene están en coordenadas mundiales. El visor usa el centro de la ciudad.
 function buildMap(next){
   const base=next.base,known=atlas.maps.find(m=>m.id===next.scene&&m.sha===next.sha);
   Object.assign(atlas.meshes,base.models);
@@ -91,21 +91,21 @@ function buildMap(next){
   const cam=base.camera.slice(),ox=cam[5],oz=cam[6],groups=new Map();
   cam[5]=cam[6]=0;
   const keep=known&&!base.blank;
-  // The atlas preserves lights and the entity pivot. Multiple accessories
-  // or lamps in a full scene may share the same root GUID.
+  // El atlas conserva las luces y el pivote de la entidad. La escena completa
+  // puede añadir varias lámparas o accesorios con el mismo GUID de raíz.
   const excluded=new Set(base.excluded),modules=new Set(Object.values(atlas.street).flat());
   const objects=keep?known.objects.filter(o=>!excluded.has(o[4])).map(o=>{
     const copy=o.slice();copy[3]=o[3].slice();return copy;
   }):[];
   const loaded=new Map(objects.map(o=>[o[4],o]));
   for(const [id,key,m,group] of base.nodes){
-    // Tessellate the editable network once from its actual segments.
+    // La red editable se tesela una sola vez, a partir de sus tramos reales.
     if(modules.has(key))continue;
     const t=[...m.slice(0,3),...m.slice(4,7),...m.slice(8,11),m[12]-ox,m[13],m[14]-oz];
     const root=loaded.get(id);
     if(root){
-      // Atlas matrices are rounded. Compare full transforms to distinguish
-      // instances that share a mesh.
+      // Las matrices del atlas están redondeadas. Compartir malla no implica
+      // compartir instancia: se compara también la transformación completa.
       const duplicate=root[3].some(([k,p])=>k===key&&p.every((v,i)=>Math.abs(v-t[i])<.0005));
       if(!duplicate)root[3].push([key,t]);
       continue;
@@ -125,8 +125,8 @@ function buildMap(next){
   for(const id of ['first','second','compare'])$(id).hidden=!keep;
   return result;
 }
-// Match the FrostMaps street graph. A junction requires a shared node
-// so the atlas selects the connector instead of two straight segments.
+// Misma topología que street_graph de FrostMaps. Un cruce necesita un nodo
+// compartido para que el atlas elija la pieza de unión en vez de dos rectas.
 function streetGraph(net){
   if(!net)return {center:[0,0],radius:map.streets.radius,nodes:[],links:[]};
   if(!net.changed&&map.streets.links.length)return map.streets;
@@ -161,9 +161,9 @@ function streetGraph(net){
   }
   return {center,radius:net.base,nodes,links};
 }
-// Templates name sites and meshes separately. Assign visuals under
-// the same root by their original geometric centers and keep every
-// part, with at least one piece at each end of a pair.
+// Las plantillas nombran las parcelas y las mallas por separado. Asignar solo
+// piezas visuales de la misma raíz según su centro geométrico en la posición
+// original. Conservar todas las piezas y al menos una en cada extremo del par.
 function splitDeposits(items,pairs){
   if(!pairs?.length)return items;
   const groups=new Map(),centers=new Map();
@@ -210,7 +210,7 @@ function receive(next){
   if(!gpu)gpu=renderer(canvas);
   if(change||next.land||['albedos','hidden','moves','added','roadNet'].some(k=>JSON.stringify(next[k])!==JSON.stringify(state[k]))){
     objects=new Map(map.objects.map(o=>[o[4],o]));
-    // Meshless WallDrillSlot sites also have an ID and a height.
+    // Los pozos sin malla (WallDrillSlot) también tienen identidad y altura.
     for(const p of next.points)if(p.source){
       const [x,z]=local(p.pos);
       const item=objects.get(p.id);
@@ -220,7 +220,7 @@ function receive(next){
     scene=sceneData({...map,streets:streetGraph(next.roadNet),
       objects:map.objects.filter(o=>!hidden.has(o[4]))},!map.blank,!!next.roadNet,next.moves);
     if(map.land.paint)scene.paint=Uint8Array.from(atob(map.land.paint),c=>c.charCodeAt(0));
-    // Removing an instance must retain materials used by the terrain.
+    // Al retirar una instancia no se debe perder el material usado por el terreno.
     for(const key of Object.keys(state?.png||{}))if(!map.baseTextures.has(key))delete atlas.textures[key];
     for(const [key,png] of Object.entries(next.png||{}))atlas.textures[key]=png;
     for(const [id,bytes] of Object.entries(next.meshes||{})){
@@ -576,8 +576,8 @@ function nearest(x,y){
 function matchesFilter(p){
   return state.filter==='Todos'||state.filter===p.kind||state.filter==='Cambios'&&state.moves[p.id];
 }
-// Use the shared mesh to find the root and resolve the closest site
-// within that root. Keep entities with different GUIDs separate.
+// Una malla compartida identifica la raíz. Solo entonces se resuelve su parcela
+// más próxima al clic, sin fusionar entidades que tengan otro GUID.
 function meshPoint(x,y){
   const id=gpu.pick(cam,x+(zoomWidth-1512)/2,y);
   if(!id)return;
@@ -621,7 +621,7 @@ function terrainPoint(a,b){
   for(let i=0;i<6;i++)[x,z]=plane(cam,a,b,altitude(x,z));
   return [x+map.origin[0],z+map.origin[2]];
 }
-// Show an approximate frame while Swift checks anchors and collisions.
+// Primer cuadro aproximado mientras Swift comprueba anclajes y colisiones.
 function streetPreview(from,to){
   const {center:[x,z],base,step,arc}=state.drawing;
   const radius=([a,b])=>base+step*max(0,Math.round((hypot(a-x,b-z)-base)/step));
@@ -752,7 +752,7 @@ function finish(e){
     else if(drag.vertex!==undefined)msg.vertex=drag.vertex;
     else if(state.trial!==undefined){
       msg.trial=state.trial;
-      // Give the highlighted target priority over the rock covering it.
+      // Al construir, el destino resaltado tiene prioridad sobre la roca que lo cubre.
       let limit=11*zoomWidth/layer.clientWidth,parcel;
       for(const pos of state.parcels||[]){
         const q=screen(pos);if(!q)continue;

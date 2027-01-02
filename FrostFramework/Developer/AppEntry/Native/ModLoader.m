@@ -121,10 +121,12 @@ static NSMutableDictionary<NSNumber *, NSView<FFCityMod> *> *FFEarlyViews;
 static NSArray *FFEarlyPlan;
 static void FFPrepareEarlyViews(void)
 {
-    if (FFEarlyPlan || !pthread_main_np()) return;
-    FFEarlyPlan=FFReadModPlan();
+    if (!pthread_main_np()) return;
+    if (!FFEarlyPlan) FFEarlyPlan=FFReadModPlan();
     if (!FFEarlyPlan) return;
     FFSetupModServices();
+    FFScenarioGroupsEarly();
+    if (FFEarlyViews) return;
     FFEarlyViews=[NSMutableDictionary dictionary];
     for (NSDictionary *spec in FFEarlyPlan) {
         if (![spec isKindOfClass:NSDictionary.class] || ![spec[@"early"] isEqual:@YES] ||
@@ -145,7 +147,7 @@ static void FFPrepareEarlyViews(void)
 static void FFLoadMods(NSView *parent,NSMutableArray *views)
 {
     FFModResults=[NSMutableArray array];
-    FFScenarioResult=nil;
+    if (FFScenarioResult) [FFModResults addObject:FFScenarioResult];
     FFSetupModServices();
 #ifdef FF_BEHAVIORS_ENABLED
     FFBLoad(parent,views);

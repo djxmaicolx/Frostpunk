@@ -1,9 +1,9 @@
 from pathlib import Path
 import sys, subprocess, plistlib
 here=Path(__file__).resolve().parent
-app=here.parents[2]/'AppEntry'
-sys.path.insert(0,str(app/'tests'))
-from test_trainer import TrainerTests
+app=here.parents[2]/'Developer/AppEntry'
+sys.path.insert(0,str(here))
+from city_fixture import TrainerTests
 test=TrainerTests()
 test.fixture(0)
 # Cámara y edificios sintéticos. El eje Z se proyecta en vertical.
@@ -106,6 +106,16 @@ test.put(0x102dbb4a0,'<Q',0x980000)
 test.put(0x980000,'<Q',test.controller)
 test.put(0x101791d98,'<QQ',0,0x1017921c0)
 test.put(0x10174fc30,'<Q',0xf10000)
+def difficulty(base,rows):
+    keys=['c351947902fe6b8e334a70b177e3b316','390c177af15d3eba0b421f611ded1c31',
+          '49dca628bf2d92a104453da91fb32fa3','11fa91892c934d82294fe6b800dd1522',
+          '8bd876fd71886790e9419bfba4c5a277']
+    for i,(category,n) in enumerate(rows):
+        link=base+0x800+i*0x80
+        test.put(base+0x200+i*0xb8+0x28,'<Qi',link,n)
+        test.memory[link]=bytes.fromhex(keys[category-1])
+difficulty(0x962000,[(1,2),(2,6),(2,7),(3,1),(4,2),(5,1)])
+difficulty(0x9a2000,[(1,2),(2,6),(4,2),(5,1)])
 for panel,offset,cfg,cfgOffset,count in [(0x960000,0x1d8,0xf10000,0xdf0,6),(0x9a0000,0x1b0,mode,0xa8,4 if variant==1 else 3)]:
     base=panel+0x2000
     test.put(panel+offset,'<Qi',base,count)
@@ -128,6 +138,7 @@ for i in range(2):
 import re
 test.memory={}
 test.put(0x9601a8,'<Qi',0x970000,6)
+difficulty(0x962000,[(1,2),(2,7),(3,1),(4,2),(5,1)])
 for i,k in enumerate(['DEFAULT','TECHHAVEN','REFUGEES','WINTERHOME','BUILDERS','RECONQUEST']):
     ptr=0x4200000+i*0x1000
     test.put(0x970000+8*i,'<Q',ptr)
@@ -159,7 +170,7 @@ for i,guid in enumerate(re.findall(r'"ENDURANCE_[0-9]+",\{([0-9,]+)',(here.paren
 (out/'chooser.plist').write_bytes(plistlib.dumps({str(k):v for k,v in test.memory.items()}))
 subprocess.run(['/usr/bin/clang','-arch','x86_64','-dynamiclib' ,here/'identity.c','-o',out/'libsteam_api.dylib'],check=True)
 subprocess.run(['/usr/bin/clang','-arch','x86_64','-fobjc-arc','-fblocks','-framework','Cocoa',
-                '-framework','QuartzCore',here/'view.m','-o',out/'preview'],check=True)
+                '-framework','QuartzCore','-I',app/'Native',here/'view.m','-o',out/'preview'],check=True)
 if '--compile-only' in sys.argv:
     sys.exit(0)
 subprocess.run([out/'preview',out/'memory.plist',sys.argv[2],sys.argv[3],out/'setup.png',out/'trade.png'],check=True)

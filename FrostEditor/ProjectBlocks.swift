@@ -150,6 +150,7 @@ extension BuildingType {
 struct ProjectTreeBlocks {
     typealias Row = [String:Any]
     static let shared = ProjectTreeBlocks()
+    var campaignTrees = [String:CampaignTree]()
     var names = [String:[String:String]]()
     var options = [String:[(String,String)]]()
     init() {
@@ -157,6 +158,7 @@ struct ProjectTreeBlocks {
               text.hasPrefix("const DATA="), text.hasSuffix(";"),
               let data = try? JSONSerialization.jsonObject(with:Data(text.dropFirst(11).dropLast().utf8)) as? Row,
               let rows = data["catalog"] as? [String:[Row]] else { return }
+        campaignTrees=CampaignTree.read(data,rows)
         let labels = data["labels"] as? [String:String] ?? [:]
         // Optional text may be null. Only the first title matters.
         func localized(_ row:Row) -> String {

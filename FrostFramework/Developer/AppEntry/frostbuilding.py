@@ -115,7 +115,7 @@ def _translate(raw,fields):
 
 def apply(payload,spec):
     """Devolver una copia compuesta. Solo el primer rol obtiene una fila construible."""
-    require(not api.platform_io and type(spec) is dict and set(spec)=={'key','title','description','templates'},
+    require(type(spec) is dict and set(spec)=={'key','title','description','templates'},
             'BUILDING_SPEC')
     key=spec['key']
     require(type(key) is str and key.isascii() and KEY.fullmatch(key.encode()),'BUILDING_KEY')
@@ -168,6 +168,14 @@ SHEET_PROFILE=dict(indices={'templates':'e3745cf6a8ddcb3572d3fd4851e042c51a1b88f
                          '7361244d160d1619d8919e0028a8f9657f0b6082aed463ceb9c5ccef51f7b98b'],
              '34f4f70d':['templates','e3933d9b74878c9de7b1bc02675e09cc6bb0635764732bb510881f51ee11491a',
                          'eab138f639938df6fe7a493a12c5df7b238d56366ecfcac646de25c58409dc83']})
+
+
+def supports_building_sheet():
+    """La receta requiere también el control nativo de la ficha seleccionada."""
+    if not api.platform_io:
+        return True
+    supports=getattr(api.platform_io,'supports_building_sheet',None)
+    return callable(supports) and supports() is True
 
 
 def sheet_size(panel,title):
@@ -343,7 +351,14 @@ def use_editor_types(raw,expected):
 def profile_data():
     from pathlib import Path
     if _bank_types is not None:return _bank_types
-    return api.read_json(Path(__file__).with_name('BuildingTypes.json'))
+    registry=api.read_json(Path(__file__).with_name('BuildingTypes.json'))
+    if api.platform_io:
+
+
+        local=api.read_json(Path(__file__).with_name('BuildingWindows.json'))['templates']
+        registry['types'].update(local['types'])
+        registry['local_templates']=local
+    return registry
 
 
 def generator_signature(r):
@@ -553,13 +568,16 @@ def compile_types(framework,members,definitions,payload,*,composer=None):
     folder=Path(api.__file__).parent
     gameplay=api.read_json(folder/'GameplayProfile.json')
     maps=api.read_json(folder/'MapProfile.json')
+    registry=profile_data()
+    local=registry.get('local_templates')
     def load(key):
         profile=maps if key in maps['members'] else gameplay
+        if local and key in local['members']:
+            profile=local
         if composer is not None:
             return composer.get_base_member('templates',int(key,16),
                 lambda fam,ident,p=profile,k=key: members(framework,p,{k:[]})[fam][ident])
         return members(framework,profile,{key:[]})['templates'][int(key,16)]
-    registry=profile_data()
     profiles=registry['types']
     occupied={r[0] for r in ENTRY.iter_unpack((api.repository(framework)/'templates.idx').read_bytes()[11:])}
     packages={name:(path,files,pairs) for name,(_,path,files,pairs) in definitions.items() if pairs}
@@ -611,8 +629,7 @@ def compile_types(framework,members,definitions,payload,*,composer=None):
                 require(row['asset'] in pairs,'TYPES_MODEL')
                 used.add(row['asset'])
                 parts=models[owner][0][row['asset']]
-            if profile['member']=='faefc19a':
-                require(not api.platform_io,'TYPES_WINDOWS_MONUMENT_UNVERIFIED')
+            if profile['member']=='faefc19a' and not api.platform_io:
                 if composer is not None and composer.has_base_update('templates',0xfaefc19a):
                     raw=composer.get_updated_member('templates',0xfaefc19a)
                 else:

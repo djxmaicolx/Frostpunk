@@ -144,7 +144,13 @@ def parse_json(raw):
 
 
 def read_json(path, required_mode=None):
-    return parse_json(read_verified(path, required_mode)[0])
+    data = parse_json(read_verified(path, required_mode)[0])
+
+
+    if (platform_io and isinstance(path, Path) and path.parent == Path(__file__).parent
+            and path.name in ('MapProfile.json', 'EndlessProfile.json')):
+        return platform_io.local_profile(path.name, data)
+    return data
 
 
 def valid_item(item):

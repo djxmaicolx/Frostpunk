@@ -1,6 +1,7 @@
 {
   "id": "FrostMultiplayer",
-  "version": "0.16.1",
+  "version": "0.17.0",
+  "framework": ">=0.6",
   "api": 1,
   "game_uuid": "381A9DB7-5849-39B1-85BC-208861544E41",
   "mainMenu": {
@@ -9,7 +10,7 @@
     "frostUI": {
       "version": 3,
       "city": true,
-      "notices": {"HOME": "No se pudo abrir el selector. Vuelve a pulsar Crear partida."},
+      "notices": {"HOME": "Selector no disponible. Revisa los mods de escenarios."},
       "pages": {
         "HOME": [
           {"key": "create", "size": 274, "y": 283},
@@ -23,30 +24,30 @@
       "MODES": {
         "title": "MULTIJUGADOR",
         "choices": [
-          ["Una ciudad", "Un mismo generador", "Mientras uno construye viviendas, el otro puede levantar una cocina o un taller."],
-          ["Dos ciudades", "Aliados en el hielo", "Cada uno gobierna su ciudad. Intercambiad comida y madera para superar el invierno."]
+          ["Una ciudad", "Modo experimental", "Probad a coordinar obras y recursos. Las ciudades pueden diferir."],
+          ["Dos ciudades", "Aliados en el hielo", "Cada uno gobierna su ciudad. Pedid ayuda y compartid recursos para superar el invierno."]
         ]
       },
       "HOME": {
         "title": "PARTIDA MULTIJUGADOR",
         "choices": [
-          ["Crear partida", "Como anfitrión", "Elige un escenario o un mapa infinito e invita a un amigo."],
+          ["Crear partida", "Organiza la partida", "Elige un escenario o un mapa infinito e invita a un amigo."],
           ["Unirse", "Jugar con un amigo", "Consulta invitaciones o conecta por ID o IP."]
         ]
       },
       "GUEST": {
         "title": "UNIRSE A UNA PARTIDA",
         "choices": [
-          ["Invitaciones", "Bandeja de entrada", "Acepta una invitación de Steam."],
+          ["Invitaciones", "Bandeja de entrada", "Acepta la propuesta de tu amigo en Steam."],
           ["Mis amigos", "Contactos guardados", "Busca a la persona que te invita."],
-          ["ID o IP", "Conexión directa", "Introduce el ID de Steam o una IP local."]
+          ["ID o IP", "Acceso directo", "Introduce el ID de Steam o una IP local."]
         ]
       },
       "HOST": {
         "title": "INVITAR A LA PARTIDA",
         "choices": [
-          ["Mis amigos", "Invitar por nombre", "Elige un contacto para enviar la invitación."],
-          ["ID o IP", "Conexión directa", "Comparte tu ID de Steam o tu IP local."]
+          ["Mis amigos", "Invitar por nombre", "Elige un contacto para invitarlo."],
+          ["ID o IP", "Acceso directo", "Comparte tu ID de Steam o tu IP local."]
         ]
       }
     }

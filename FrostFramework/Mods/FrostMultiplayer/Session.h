@@ -36,45 +36,7 @@ static bool MPGreet(MPNode *node,bool ack,const MPGreeting *hello) {
     if(!ack && node->room.probe) memcpy(g.city+56,"FFWORK1",8);
     return MPSend(&node->link,s,ack?MPAck:MPHello,&g,sizeof g);
 }
-static bool MPSendResult(MPNode *node,MPTrade result) {
-    return MPSend(&node->link,&node->session,MPResult,&result,sizeof result);
-}
-static bool MPDecide(MPNode *node,bool accept,double now) {
-    MPSession *s=&node->session;
-    MPTrade t=s->offer;
-    if(!t.id) return false;
-    s->offer=(MPTrade){0};
-    int a=0;
-    if(accept && !node->room.probe && !node->readOnly && node->apply && now<s->offerUntil && now<s->deadline)
-        a=node->apply(node->context,t.kind,t.amount);
-    if(a<0 || a>t.amount) { node->event="UNKNOWN"; return false; }
-    s->cached=(MPTrade){t.id,a==t.amount?1:-1,a};
-    node->event=!a?"REJECTED":a==t.amount?"RECEIVED":"PARTIAL";
-    return MPSendResult(node,s->cached);
-}
-static bool MPPay(MPNode *node,int kind,int amount,double now) {
-    MPSession *s=&node->session;
-    MPTrade t={s->nextID+1,kind,amount};
-    if(node->room.probe || !s->connected || !MPTradeValid(t) || s->offer.id || s->outgoing.id ||
-       node->readOnly || !node->apply || now>=s->deadline || !s->hasStock || now-s->lastCity>5 ||
-       s->stock.stock[kind]<0) { node->event="UNAVAILABLE"; return true; }
-    int a=node->apply(node->context,kind,-amount);
-    if(a!= -amount) {
-        if(a>0 || a< -amount || (a<0 && node->apply(node->context,kind,-a)!=-a)) {
-            node->event="UNKNOWN"; return false;
-        }
-        node->event="NO_DEBIT"; return true;
-    }
-    s->outgoing=t; s->nextID=t.id; s->replyUntil=now+10;
-    node->event="SENDING";
-    /* Fallo local antes de encolar cualquier byte, sin entrega posible. */
-    if(!MPSend(&node->link,s,MPRequest,&t,sizeof t)) {
-        s->outgoing=(MPTrade){0};
-        node->event=node->apply(node->context,kind,amount)==amount?"REFUNDED":"UNKNOWN";
-        return false;
-    }
-    return true;
-}
+#include "Trade.h"
 static bool MPReceive(MPNode *node,const MPMessage *m,double now) {
     MPSession *s=&node->session;
     MPHeader h=m->header;
@@ -97,14 +59,17 @@ static bool MPReceive(MPNode *node,const MPMessage *m,double now) {
         if(!s->connected) node->event="CONNECTED";
         s->connected=true;
     }
-    s->deadline=now+(node->room.phase>=Countdown && (node->room.phase<Arrived || node->room.peerPhase<Arrived)?300:node->room.probe && node->room.phase==Arrived?45:15);
+    s->deadline=now+(node->room.phase>=Countdown && (node->room.phase<Arrived || node->room.peerPhase<Arrived)?300:node->room.probe?(node->room.phase==Arrived?45:15):60);
     s->last=h.sequence;
-    if(node->room.probe && (h.type==MPRequest || h.type==MPResult || h.type==MPCity)) return false;
+    if(node->room.probe && h.type==MPCity) return false;
     switch(h.type) {
         case MPPulse: {
             uint64_t stamp;
             memcpy(&stamp,m->data,sizeof stamp);
-            // Los clientes anteriores ignoran el contenido del latido.
+            if(!node->room.probe) {
+                s->peerHidden=(stamp>>63)!=0;
+                if(s->peerHidden) s->hasStock=false;
+            }
             if((stamp>>63) && node->room.probe && node->room.phase==Arrived) {
                 MPObservation *o=&node->observation;
                 if(!o->held) fprintf(stderr,"[FFMP] PEER_CITY_HIDDEN\n");
@@ -153,7 +118,7 @@ static bool MPReceive(MPNode *node,const MPMessage *m,double now) {
             MPStock stock;
             memcpy(&stock,m->data,sizeof stock);
             for(unsigned i=0;i<6;i++) if(stock.stock[i]<-1) return false;
-            s->stock=stock; s->hasStock=true; s->lastCity=now;
+            s->stock=stock; s->hasStock=true; s->peerHidden=false; s->lastCity=now;
             break;
         }
         case MPChat:
@@ -162,33 +127,24 @@ static bool MPReceive(MPNode *node,const MPMessage *m,double now) {
             memcpy(node->inbox[node->count],m->data,h.length);
             node->inbox[node->count++][h.length]=0;
             break;
-        case MPRequest: {
+        case MPRequest: case MPApprove: case MPCommitTrade: case MPAbortTrade: case MPResult: {
             MPTrade t;
             memcpy(&t,m->data,sizeof t);
-            if(!t.id) return false;
-            if(t.id==s->cached.id) return MPSendResult(node,s->cached);
-            if(t.id<s->cached.id) return true;
-            if(s->offer.id) {
-                if(t.id==s->offer.id) return t.kind==s->offer.kind && t.amount==s->offer.amount;
-                return false;
-            }
-            s->offer=t; s->offerUntil=now+6;
-            if(!MPTradeValid(t) || s->outgoing.id || node->readOnly || !node->apply)
-                return MPDecide(node,false,now);
-            node->event="OFFER";
+            return MPTradeReceive(node,h.type,t);
+        }
+        case MPAid: {
+            MPTrade t;
+            memcpy(&t,m->data,sizeof t);
+            if(!MPReadyPair(node) || !MPTradeValid(t)) return false;
+            if(t.id>s->aid.id) { s->aid=t; s->aidUntil=now+120; }
             break;
         }
-        case MPResult: {
-            MPTrade t=s->outgoing,r;
-            memcpy(&r,m->data,sizeof r);
-            if(!t.id || r.id!=t.id) break;
-            if(!MPResultValid(t,r)) return false;
-            s->outgoing=(MPTrade){0};
-            int refund=t.amount-r.amount;
-            if(refund && node->apply(node->context,t.kind,refund)!=refund) {
-                node->event="UNKNOWN"; return false;
+        case MPGoodbye: {
+            uint64_t destination;
+            memcpy(&destination,m->data,sizeof destination);
+            if(destination==s->started && !node->room.probe) {
+                node->event="LEFT"; return false;
             }
-            node->event=!refund?"SENT":r.amount?"PARTIAL":"REFUNDED";
             break;
         }
     }
@@ -199,14 +155,15 @@ static bool MPTick(MPNode *node,double now,const MPStock *stock) {
     MPLink *l=&node->link;
     node->count=0;
     bool sharing=node->room.probe && node->room.phase==Arrived && node->room.peerPhase==Arrived && s->connected;
-    if((!sharing && now>=s->deadline) || (s->outgoing.id && now>=s->replyUntil)) {
+    bool pair=MPReadyPair(node);
+    if(!sharing && !pair && now>=s->deadline) {
         node->event="TIMEOUT"; return false;
     }
-    l->sharedCity=sharing;
+    l->sharedCity=sharing; l->twoCities=pair;
     if(!MPPump(l)) return false;
-    if(sharing && l->queued) {
+    if((sharing || pair) && l->queued) {
         if(!l->stalled) { l->stalled=now; fprintf(stderr,"[FFMP] LINK_BUFFERED\n"); }
-        if(now-l->stalled>45) { node->event="TIMEOUT"; return false; }
+        if(now-l->stalled>(sharing?45:60)) { node->event="TIMEOUT"; return false; }
     } else if(l->stalled) {
         fprintf(stderr,"[FFMP] LINK_DRAINED\n"); l->stalled=0;
     }
@@ -223,7 +180,7 @@ static bool MPTick(MPNode *node,double now,const MPStock *stock) {
         if(n<0 || !MPReceive(node,&m,now)) return false;
     }
     // Tras una pausa del hilo principal, primero consumir los mensajes ya entregados.
-    if(sharing && now>=s->deadline) { node->event="TIMEOUT"; return false; }
+    if((sharing || pair) && now>=s->deadline) { node->event="TIMEOUT"; return false; }
     if(!s->connected) return true;
     MPRoom *r=&node->room;
     if(r->phase && now>=r->announce) {
@@ -232,14 +189,17 @@ static bool MPTick(MPNode *node,double now,const MPStock *stock) {
         if(r->host && r->phase==Countdown && !r->sentAt) r->sentAt=now;
         r->announce=now+(r->phase==Arrived && r->peerPhase==Arrived?5:.5);
     }
-    if(s->offer.id && now>=s->offerUntil && !MPDecide(node,false,now)) return false;
+    if(MPReadyPair(node)) {
+        if(stock && !MPSettle(node,now)) return false;
+        if(s->outgoing.id && now>=s->retryAt && !l->queued && !MPRetryTrade(node,now)) return false;
+    }
     if(now>=s->nextPulse) {
         uint64_t uptime=(uint64_t)(now*1000);
-        if(sharing && node->holding) uptime|=UINT64_C(1)<<63;
+        if((sharing || pair) && node->holding) uptime|=UINT64_C(1)<<63;
         if(!MPSend(l,s,MPPulse,&uptime,8)) return false;
-        s->nextPulse=now+(sharing?1:3);
+        s->nextPulse=now+(sharing || pair?1:3);
     }
-    if(stock && !r->probe && now>=s->nextCity) {
+    if(stock && !node->holding && !r->probe && now>=s->nextCity) {
         if(!MPSend(l,s,MPCity,stock,sizeof *stock)) return false;
         s->nextCity=now+1;
     }

@@ -48,7 +48,7 @@ typedef struct {
     MPSteam steam;
     uint8_t input[65540],output[8192];
     size_t used,queued;
-    bool sharedCity;
+    bool sharedCity, twoCities;
     double stalled;
 } MPLink;
 
@@ -139,12 +139,13 @@ static bool MPPump(MPLink *l) {
 }
 static bool MPSend(MPLink *l,MPSession *s,uint16_t type,const void *data,uint32_t size) {
     if(!MPSize(type,size) || size>MPTextLimit || s->seq==UINT32_MAX) return false;
-    MPMessage m={{MPMagic,MPVersion,type,++s->seq,size,s->local,MPWall()},{0}};
+    MPMessage m={{MPMagic,MPVersion,type,++s->seq,size,s->local,s->started},{0}};
     memcpy(m.data,data,size);
-    bool transient=l->sharedCity && (type==MPObservationPacket || type==MPPulse || type==MPLobby);
+    bool transient=(l->sharedCity && type==MPObservationPacket) || (l->twoCities && type==MPCity) ||
+        ((l->sharedCity || l->twoCities) && (type==MPPulse || type==MPLobby));
     if(l->mode==MPP2P) {
         if(!l->queued && l->steam.send(l->steam.net,l->steam.peer,&m,32+size,2,MPChannel)) return true;
-        if(!l->sharedCity) return false;
+        if(!l->sharedCity && !l->twoCities) return false;
         // Las muestras de posición y latido se renuevan en el siguiente ciclo.
         if(transient) return true;
     } else if(l->mode!=MPStream) return false;
@@ -169,7 +170,7 @@ static int MPNext(MPLink *l,MPSession *s,MPMessage *m) {
     }
     if(l->used<4) return 0;
     memcpy(&n,l->input,4); n=ntohl(n);
-    if(n<32 || n>65536) return -1;
+    if(n<32 || n>sizeof *m) return -1;
     if(l->used<n+4) return 0;
     bool ok=MPParse(s,l->input+4,n,m);
     l->used-=n+4;

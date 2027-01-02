@@ -8,9 +8,9 @@ A scenario selects a base city, world map and variation together with scenario f
 
 ## Campaign authoring
 
-**Build 99 preview.** The [illustrated campaign guides](../campaigns/) cover branching events, research and the return to camp on day 45. In offline tests, the updated readers accepted exports from all six starting scenarios, including The Fall of Winterhome. In-game testing of these exports on macOS and Windows is still pending.
+**[Build 99 for macOS](../../README.md#source-and-downloads).** The [illustrated campaign guides](../campaigns/) cover branching events, research and the return to camp on day 45. In offline tests, the updated readers accepted exports from all six starting scenarios, including The Fall of Winterhome. In-game testing of these exports on macOS and Windows is still pending.
 
-**Published build 72.** Tests of FrostEditor 0.40.0 on macOS covered five starting points for a custom campaign. A New Home, The Arks, The Refugees, The Last Autumn and On The Edge each produced an export accepted by the framework reader. Each copy gets its own scenario identity and retains its original access and DLC requirements. The Fall of Winterhome needs a third variant that the reader used in those tests could not supply.
+**Earlier build 72.** Tests of FrostEditor 0.40.0 on macOS covered five starting points for a custom campaign. A New Home, The Arks, The Refugees, The Last Autumn and On The Edge each produced an export accepted by the framework reader. Each copy gets its own scenario identity and retains its original access and DLC requirements. The Fall of Winterhome needs a third variant that the reader used in those tests could not supply.
 
 The branching example asks for ten wood on day two. Giving the wood and keeping it lead to different events on day three. The editor checked both sequences, rejected a missing link and reopened the edited project. The new events check the scenario identity. Changes to shared laws, technology and city rules can still reach other scenarios while a mod is active.
 

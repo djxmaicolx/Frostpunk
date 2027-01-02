@@ -45,12 +45,13 @@ def publish(path,blob,replace=False):
 
 
 def _sources(framework,repo,artwork):
-    base=framework.parent/'Frostpunk.app/Contents/Resources'
+    base=api.resources(framework)
     for name in (['templates','textures-s3'] if artwork else ['templates']):
         api.require(not any(repo.glob(name+'_00[23].*')),'MENU_RESOURCE_PRIORITY_CONFLICT')
         for ext in ('idx','dat'):
             p=repo/(name+'.'+ext)
-            api.require(p.is_symlink() and p.resolve(strict=True)==(base/p.name).resolve(strict=True),
+            api.require((p.is_symlink() if not api.platform_io else p==base/p.name and not p.is_symlink())
+                        and p.resolve(strict=True)==(base/p.name).resolve(strict=True),
                         'INVALID_MENU_BASE')
 
 
@@ -58,11 +59,11 @@ def compose(framework,menus,composer):
     """AUTO comparte los miembros en memoria. Solo gameplay_resources publica los pares."""
     if not menus:
         return
-    repo=api.safe_path(framework,'Repository')
+    repo=api.repository(framework)
     artwork=any('frostUI' in m or m.get('cityHUD',{}).get('version')==2 for m in menus)
     _sources(framework,repo,artwork)
     with composer.composing_updates():
-        ui.compile_menu(repo,menus,composer=composer)
+        ui.compile_menu(repo,menus,composer=composer,digests=api.platform_io.MENU if api.platform_io else None)
         if artwork:
             ui.frost_ui.compose_textures(repo,menus,composer)
 

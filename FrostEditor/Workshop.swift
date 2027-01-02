@@ -52,6 +52,7 @@ extension Studio {
     behaviorHistory = History(nil)
     menuHistory = History(nil)
     landHistory = History(nil)
+    landBookmarks.removeAll();landRoute=("","","")
     treeHistory = History(nil)
     savedExtra = extra
     binaries = [:]
@@ -157,6 +158,7 @@ extension Studio {
       behaviorHistory = History(extra.behaviors)
       menuHistory = History(extra.menu)
       landHistory = History(extra.land)
+      landBookmarks.removeAll();landRoute=("","","")
       treeHistory = History(extra.trees)
       binaries = w.binaries
       savedExtra = url == nil ? Extras() : extra

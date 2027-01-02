@@ -3,12 +3,17 @@
   "blockId": "ff_campaign_reward",
   "operation": "campaign_reward",
   "category": "Campaña",
-  "messageEs": "Al aceptar %1 cambiar %2 en %3",
+  "messageEs": "En %1 con %2 cambiar %3 en %4",
   "inputs": [
     {
       "name": "EPISODE",
       "type": "Choice",
       "default": ""
+    },
+    {
+      "name": "ANSWER",
+      "type": "Choice",
+      "default": "1"
     },
     {
       "name": "STOCK",

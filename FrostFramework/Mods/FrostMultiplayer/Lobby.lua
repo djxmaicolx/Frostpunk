@@ -20,8 +20,9 @@ local routes = {
     modes = {one="home", two="home"},
     home = {back="modes", create="maps", join="guest"},
     maps = {back="home", invite="host"},
-    host = {back="maps"},
-    guest = {back="home"}
+    host = {back="maps", connected="room"},
+    guest = {back="home", connected="room"},
+    room = {back="home"}
 }
 local labels = {
     modes="MULTIJUGADOR|UNA CIUDAD|DOS CIUDADES",
@@ -32,6 +33,9 @@ local labels = {
     room="SALA MULTIJUGADOR|CREAR PARTIDA|ESTOY LISTO"
 }
 local route = routes[screen]
+-- El modo y el consentimiento pertenecen a la sala nativa. Aquí se resuelve
+-- solo la navegación y se distingue la clave interna del título visible.
 screen = (route and route[action]) or screen
 local map = maps[choice]
+if not map or not labels[screen] then return nil end
 return screen, choice, map[1], map[2], labels[screen]

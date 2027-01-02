@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="Exploration.css">
+<title>Tierra helada</title>
+<body>
+<header><h1></h1><select id="variant"></select><span id="counts"></span><span class="space"></span><button id="reset"></button></header>
+<main>
+<section>
+<div id="tools"></div>
+<div id="view"><canvas id="ground"></canvas><div id="map"></div><div id="legend"></div><div id="loading"></div></div>
+<footer id="hint"></footer>
+</section>
+<aside><div id="head"></div><article></article><div id="local"></div></aside>
+</main>
+<dialog id="picker"><div class="row"><input type="search" id="search" autocomplete="off"><button id="close">×</button></div><div id="results"></div></dialog>
+<script src="Relief.js"></script><script src="Exploration.js"></script>
+</body></html>

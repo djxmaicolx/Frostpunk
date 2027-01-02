@@ -1,4 +1,4 @@
-"""Exchange revisions manually with the FrostMapEditor reader."""
+"""Intercambio manual de revisiones con el lector original de FrostMapEditor."""
 from pathlib import Path
 import json
 
@@ -30,4 +30,4 @@ def transfer(action, root, code, target, scratch):
         frostterrain.apply(root,{},terrain,api.sha(project.terrain),scene=project.scene)
     if action=='write-map':
         project.save(target)
-    print('FrostMapProject/1 ·',len(project.doc['design']['objects']),'objects ·',project.scene)
+    print('FrostMapProject/1 ·',len(project.doc['design']['objects']),'objetos ·',project.scene)

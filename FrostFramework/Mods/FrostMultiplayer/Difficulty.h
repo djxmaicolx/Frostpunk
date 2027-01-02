@@ -61,6 +61,23 @@ static bool MPToggles(uintptr_t panel,uintptr_t mode,unsigned options,bool apply
     }
     return true;
 }
+/* Reference the first Medium setting of each category in UIConfig and EndlessMode.
+ * Reject a table with the right length but different category order. */
+static bool MPDifficultyRow(uintptr_t definition,unsigned row,unsigned expected) {
+    static const unsigned char keys[5][16]={
+        {0xc3,0x51,0x94,0x79,0x02,0xfe,0x6b,0x8e,0x33,0x4a,0x70,0xb1,0x77,0xe3,0xb3,0x16},
+        {0x39,0x0c,0x17,0x7a,0xf1,0x5d,0x3e,0xba,0x0b,0x42,0x1f,0x61,0x1d,0xed,0x1c,0x31},
+        {0x49,0xdc,0xa6,0x28,0xbf,0x2d,0x92,0xa1,0x04,0x45,0x3d,0xa9,0x1f,0xb3,0x2f,0xa3},
+        {0x11,0xfa,0x91,0x89,0x2c,0x93,0x4d,0x82,0x29,0x4f,0xe6,0xb8,0x00,0xdd,0x15,0x22},
+        {0x8b,0xd8,0x76,0xfd,0x71,0x88,0x67,0x90,0xe9,0x41,0x9b,0xfb,0xa4,0xc5,0xa2,0x77}
+    };
+    uintptr_t links=0;
+    unsigned count=0;
+    unsigned char guid[16];
+    return row>=1 && row<=5 && services->read(definition+0x28,&links,8) && links &&
+        links<=UINTPTR_MAX-16 && services->read(definition+0x30,&count,4) && count==expected &&
+        services->read(links,guid,16) && !memcmp(guid,keys[row-1],16);
+}
 static bool MPSettings(uintptr_t panel,uintptr_t mode,const MPRoom *r,bool apply,unsigned *capture) {
     bool endless=r->map>6;
     unsigned options=r->options;
@@ -70,30 +87,57 @@ static bool MPSettings(uintptr_t panel,uintptr_t mode,const MPRoom *r,bool apply
     if(!endless && !services->read(FFMenuAddress(0x10174fc30,services->slide),&config,8)) return false;
     if(!config || config>UINTPTR_MAX-0xe00 ||
        !services->read(config+(endless?0xa8:0xdf0),&defs,8) || !defs || defs>UINTPTR_MAX-6*0xb8 ||
-       !services->read(config+(endless?0xb0:0xdf8),&total,4) || total!=expected ||
+       !services->read(config+(endless?0xb0:0xdf8),&total,4) ||
        !services->read(panel+(endless?0x1b0:0x1d8),&table,8) || !table || table>UINTPTR_MAX-96 ||
-       !services->read(panel+(endless?0x1b8:0x1e0),&count,4) || count!=expected) return false;
-    /* Hay dos economías en campaña. El último otoño usa la segunda.
-     * Resolver la definición, sin depender del orden del mapa de punteros. */
+       !services->read(panel+(endless?0x1b8:0x1e0),&count,4) ||
+       (total!=expected && (endless || total!=5)) || count!=total) {
+        fprintf(stderr,"[FFMP] DIFFICULTY_TABLE map=%u definitions=%d rows=%d\n",r->map,total,count);
+        return false;
+    }
+    /* Frost162 merges Economy at index 1. Steam 1.6.1 has both definitions.
+ * Do not infer categories from the order of the controls. */
     const unsigned story[]={1,2,2,3,4,5},infinite[]={1,2,4,5};
-    unsigned seen=0;
+    const unsigned baseCounts[]={2,6,7,1,2,1},frostCounts[]={2,7,1,2,1},modeCounts[]={2,6,2,1};
+    unsigned seen=0,levels[6]={0};
+    uintptr_t sliders[6]={0};
     for(int i=0;i<count;i++) {
         uintptr_t pair[2];
         if(!services->read(table+16*i,pair,sizeof pair) || pair[0]<defs ||
-           (pair[0]-defs)%0xb8 || (pair[0]-defs)/0xb8>=(unsigned)count) return false;
+           (pair[0]-defs)%0xb8 || (pair[0]-defs)/0xb8>=(unsigned)total) {
+            fprintf(stderr,"[FFMP] DIFFICULTY_PAIR map=%u index=%d\n",r->map,i);
+            return false;
+        }
         unsigned index=(pair[0]-defs)/0xb8;
         if(seen&(1u<<index)) return false;
         seen|=1u<<index;
-        unsigned row=(endless?infinite:story)[index];
-        if(capture) {
-            if(!MPHasRow(r->map,options,row) ||
-               (!endless && row==2 && index!=(r->map==5?2u:1u))) continue;
-            unsigned level;
-            if(!MPSliderRead(pair[1],&level)) return false;
-            *capture=MPWithLevel(*capture,row,level);
-            continue;
+        unsigned row=endless?infinite[index]:total==5?index+1:story[index];
+        unsigned settings=(endless?modeCounts:total==5?frostCounts:baseCounts)[index];
+        if(!MPDifficultyRow(pair[0],row,settings)) {
+            fprintf(stderr,"[FFMP] DIFFICULTY_ID map=%u index=%u row=%u\n",r->map,index,row);
+            return false;
         }
-        if(!MPSliderSet(pair[1],MPLevel(options,row),false,apply)) return false;
+        if(!MPHasRow(r->map,options,row)) continue;
+        // ApplyDifficultySettings also reads the second Economy entry when present.
+        // Its six shared settings must have the same level.
+        if(!endless && total==6 && row==2 && index!=(r->map==5?2u:1u)) {
+            if(capture) continue;
+            row=0;
+        }
+        if(!MPSliderRead(pair[1],&levels[row])) {
+            fprintf(stderr,"[FFMP] DIFFICULTY_SLIDER map=%u index=%u row=%u\n",r->map,index,row);
+            return false;
+        }
+        for(unsigned j=0;j<=5;j++) if(sliders[j]==pair[1]) return false;
+        sliders[row]=pair[1];
+    }
+    for(unsigned row=1;row<=5;row++) if(MPHasRow(r->map,options,row) && !sliders[row]) {
+        fprintf(stderr,"[FFMP] DIFFICULTY_MISSING map=%u row=%u\n",r->map,row);
+        return false;
+    }
+    for(unsigned row=0;row<=5;row++) if(sliders[row]) {
+        unsigned target=MPLevel(options,row?row:2);
+        if(capture) *capture=MPWithLevel(*capture,row,levels[row]);
+        else if(levels[row]!=target && !MPSliderSet(sliders[row],target,false,apply)) return false;
     }
     return !endless || MPToggles(panel,mode,options,apply,capture);
 }

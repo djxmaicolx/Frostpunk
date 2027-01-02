@@ -24,7 +24,10 @@ import AppKit
         window?.title=Self.title
         menus()
     }
-    static var title:String { EditorLanguage.shared.english ? "FrostEditor 0.40.0 · Build 72":"FrostEditor 0.40.0 · Compilación 72" }
+    static var title:String {
+        let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.40.0"
+        return "FrostEditor \(version)"
+    }
     @objc func selectLanguage(_ sender:NSMenuItem){EditorLanguage.shared.english=sender.tag==1}
     func showEditor() throws {
             studio=Studio(try Engine(EditorRuntime.cache))

@@ -1,4 +1,4 @@
-"""Exchange JSON with the editor over standard input and output."""
+"""Comunicación por entrada y salida estándar con el editor. Solo recibe datos JSON."""
 import hashlib
 import json
 from pathlib import Path
@@ -23,13 +23,13 @@ class FrostHostBridge:
                 data = z.read('FrostFramework/Developer/AppEntry/GameplayProfile.json')
         self.profile = json.loads(data)
         if hashlib.sha256(json.dumps(self.profile,sort_keys=True,separators=(',',':')).encode()).hexdigest()!=PROFILE:
-            raise ValueError('Incompatible gameplay profile')
+            raise ValueError('Perfil de jugabilidad incompatible')
 
     def validate(self, request, exporting):
         result = {}
         if request.get('json'):
             raw=request['json'].encode()
-            if len(raw)>131072: raise ValueError('JSON exceeds 128 KiB')
+            if len(raw)>131072: raise ValueError('JSON supera 128 KiB')
             with tempfile.TemporaryDirectory() as work:
                 source = Path(work).resolve()/'Gameplay.json'
                 source.write_bytes(raw)
@@ -41,13 +41,13 @@ class FrostHostBridge:
                     result['json'] = target.read_text()
         if request.get('lab'):
             raw=json.dumps(request['lab'],allow_nan=False).encode()
-            if not self.lab: raise ValueError('Missing BehaviorLab')
+            if not self.lab: raise ValueError('Falta BehaviorLab')
             proc=subprocess.run([self.lab],input=raw,timeout=8,capture_output=True,check=True)
             data=json.loads(proc.stdout)
             errors=data.get('errors',[])+[err for frame in data['results'] for err in frame.get('errors',[])]
             if errors: raise ValueError(str(errors))
             result['frames']=len(data['results'])
-        if not result: raise ValueError('Supply a gameplay or BehaviorLab plan')
+        if not result: raise ValueError('Falta un plan de jugabilidad o de BehaviorLab')
         return result
 
 def main():
@@ -55,7 +55,7 @@ def main():
         bridge = FrostHostBridge(HERE/'BlocksSDK/sdk', HERE/'BlocksSDK/FrostFramework', HERE/'BehaviorLab')
         request = json.load(sys.stdin)
         if request.get('method') not in ('validate','export','apply'):
-            raise ValueError('Unsupported operation')
+            raise ValueError('Operación no admitida')
         result = bridge.validate(request, request['method'] != 'validate')
     except (ValueError,TypeError,AttributeError,KeyError,RuntimeError,RecursionError,OSError,subprocess.SubprocessError) as error:
         result = {'error':str(error)}

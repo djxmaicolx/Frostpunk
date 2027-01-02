@@ -1,121 +1,88 @@
-"""Dos mods independientes para el host x64 de FrostFramework 0.6 b12."""
+"""Build the in-process Windows map editor against FrostFramework 0.6."""
 import argparse
+import ast
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
 FRAMEWORK_SOURCE = HERE.parents[1]
-TOOLS = {'FrostMapEditor': 'Map', 'FrostTrainer': 'Trainer'}
+sys.path.insert(0, str(FRAMEWORK_SOURCE))
+from package import pack
+
 VERSION = '0.1.0'
-FRAMEWORK = 'f99d7a32103ceadfd749f5af5aa3c4b9b5619a1203e66519f8076ec44b174c32'
+FRAMEWORK = 'a2fd870209061c6ed6a77755fa7ecdb44df624f11a88cd979a2b3772522c9647'
+MANIFEST = 'bc6610cf535e6b9b842453008b17f77e98b0a67c64f8c021dc3a5fa2fa0fe6e4'
+MAP = 'e9332a16669deceaad724ba7a9a036bbd13c5499170280d06d26f9cb5a7fd206'
 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def compile_panel(ident, tool_sha, output):
-    if ident not in TOOLS or len(tool_sha) != 64 or bytes.fromhex(tool_sha).hex() != tool_sha:
-        raise ValueError('Identidad del panel incorrecta.')
-    subprocess.run(['zig', 'cc', '-target', 'x86_64-windows-gnu', '-Os', '-s', '-Wall', '-Werror',
-                    '-I..', '-shared', '-DTOOL_SHA="' + tool_sha + '"',
-                    *(['-DTRAINER'] if ident == 'FrostTrainer' else []),
-                    'panel.c', '-lbcrypt', '-luser32', '-lgdi32', '-o', str(output.resolve())],
-                   cwd=HERE, check=True)
-
-
-def command(action, pin, tool_hash):
-    # Se comprueba el archivo antes de importar su código. La orden no toma
-    # la huella de una copia de mod.json que se haya podido editar.
-    verify = ("import hashlib,pathlib,runpy,sys; p='Tool.pyz'; "
-              f"hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()=='{tool_hash}' "
-              "or sys.exit('Tool.pyz modificado. Vuelve a extraer el ZIP.'); "
-              "runpy.run_path(p,run_name='__main__')")
-    lines = ['@echo off', 'setlocal DisableDelayedExpansion', 'cd /d "%~dp0" || exit /b 1',
-             'if not exist "..\\..\\Runtime\\python.exe" (echo Extrae la carpeta del mod en FrostFramework\\Mods. & pause & exit /b 1)',
-             f'"..\\..\\Runtime\\python.exe" -IB -X utf8 -c "{verify}" {action} {pin}',
-             'if errorlevel 1 (pause & exit /b 1)']
-    if action != 'open':
-        lines.append('pause')
-    lines.append('exit /b 0')
-    return ('\r\n'.join(lines) + '\r\n').encode('ascii')
-
-
-def assemble(ident, work, exe, manifest):
-    src = HERE / TOOLS[ident]
-    folder = work / ident
+def integrated_map(work, exe):
+    """The embedded runtime verifies four files before opening the panel."""
+    folder = work / 'FrostMapEditor'
     folder.mkdir()
-    tool = folder / 'Tool.pyz'
-    paths = [HERE / '__main__.py', HERE / 'utility.py',
-             *(src / name for name in ('tool.py', 'index.html', 'panel.js', 'style.css'))]
-    if ident == 'FrostMapEditor':
-        paths.append(src / 'terrain.js')
-        paths.extend(FRAMEWORK_SOURCE / 'Mods/FrostMapEditor' / name
-                     for name in ('project.py', 'project_terrain.py', 'structures.py'))
-    with zipfile.ZipFile(tool, 'x') as archive:
-        for path in sorted(paths):
-            data = path.read_bytes()
-            if path.name == 'utility.py' and manifest.encode() not in data:
-                raise ValueError('El auxiliar no corresponde a b12.')
-            if path.suffix == '.py':
-                compile(data, path.name, 'exec')
-            if any(word in data for word in (b'/Users/', b'/Volumes/', b'/private/tmp', b'Frostpunk-Research')):
-                raise ValueError('Ruta de desarrollo en ' + path.name)
-            item = zipfile.ZipInfo(path.name, (2026, 12, 22, 0, 0, 0))
-            item.create_system = 3
-            archive.writestr(item, data, zipfile.ZIP_DEFLATED, compresslevel=9)
-    if tool.stat().st_size > 1048576:
-        raise ValueError('El auxiliar supera el límite del panel.')
-    tool_hash = digest(tool.read_bytes())
-    # El enlazador puede dejar una biblioteca de importación junto a la DLL.
-    dll = work / 'mod.dll'
-    compile_panel(ident, tool_hash, dll)
-    dll.rename(folder / dll.name)
-    spec = dict(id=ident, version=VERSION, type='native', api=1, game_uuid=exe,
-                sha256=digest((folder / dll.name).read_bytes()), tool_sha256=tool_hash)
-    raw = (json.dumps(spec, indent=2, sort_keys=True) + '\n').encode()
-    (folder / 'mod.json').write_bytes(raw)
-    for name, action in [('Activar', 'enable'), ('Desactivar', 'disable'), ('Abrir', 'open')]:
-        (folder / (name + '.cmd')).write_bytes(command(action, digest(raw), tool_hash))
-    guide = (HERE / 'LEEME.txt').read_text(encoding='utf-8').format(ident=ident, version=VERSION)
-    guide += '\n' + (src / 'LEEME.txt').read_text(encoding='utf-8')
-    (folder / 'LEEME.txt').write_bytes(guide.replace('\n', '\r\n').encode('utf-8'))
+    src = HERE / 'Map'
+    html = (src / 'index.html').read_text()
+    terrain = '  <script defer src="terrain.js"></script>\n'
+    if html.count(terrain) != 1:
+        raise ValueError('Unexpected terrain script tag')
+    assets = {
+        'tool.py': (src / 'tool.py').read_bytes(),
+        'style.css': (src / 'style.css').read_bytes(),
+        'index.html': html.replace(terrain, '').encode(),
+        'panel.js': (src / 'terrain.js').read_bytes() + b'\n' + (src / 'panel.js').read_bytes(),
+    }
+    compile(assets['tool.py'], 'tool.py', 'exec')
+    for name, body in assets.items():
+        (folder/name).write_bytes(body)
+    dll = folder/'mod.dll'
+    subprocess.run(['zig', 'cc', '-target', 'x86_64-windows-gnu', '-Os', '-s', '-Wall', '-Werror',
+                    '-I..', '-shared', '-DIN_PROCESS', 'panel.c', '-luser32', '-lgdi32',
+                    '-o', str((work/'mod.dll').resolve())],cwd=HERE, check=True)
+    (work/'mod.dll').rename(dll)
+    spec = dict(id=folder.name, version=VERSION, type='native', api=1, game_uuid=exe,
+                sha256=digest(dll.read_bytes()),panel={k:digest(v) for k,v in assets.items()})
+    (folder/'mod.json').write_text(json.dumps(spec, indent=2, sort_keys=True)+'\n')
     return folder
 
 
 def main():
+    if not __debug__:
+        raise SystemExit('Run the packager without -O to validate its inputs.')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('framework', type=Path, help='ZIP de FrostFramework 0.6 Windows x64 b12')
-    parser.add_argument('output', type=Path, help='Directorio de salida')
-    parser.add_argument('--only', choices=TOOLS)
+    parser.add_argument('framework', type=Path, help='FrostFramework 0.6 Windows x64 ZIP')
+    parser.add_argument('output', type=Path, help='Output directory')
+    parser.add_argument('--only', choices=['FrostMapEditor', 'FrostTrainer'], default='FrostMapEditor')
     args = parser.parse_args()
     if digest(args.framework.read_bytes()) != FRAMEWORK:
-        raise ValueError('Se requiere la entrega original de b12.')
+        raise ValueError('Expected the matching FrostFramework Windows ZIP.')
     with zipfile.ZipFile(args.framework) as z:
-        manifest = digest(z.read('FrostFramework/Package.json'))
+        if digest(z.read('FrostFramework/Package.json')) != MANIFEST:
+            raise ValueError('Unexpected Windows manifest.')
         for name in ('ModAPI.h', 'Runtime/city_windows.py'):
             if z.read('FrostFramework/' + name) != (HERE.parent / Path(name).name).read_bytes():
-                raise ValueError('Contrato de b12 modificado · ' + name)
-    # Solo se necesita la identidad fijada por el lector de Steam.
-    import ast
+                raise ValueError('Framework source mismatch in ' + name)
+    args.output.mkdir(exist_ok=True, parents=True)
+    if args.only == 'FrostTrainer':
+        builder = FRAMEWORK_SOURCE / 'Mods/FrostTrainer/build.py'
+        subprocess.run([sys.executable, '-IB', builder, args.output], check=True)
+        return
     tree = ast.parse((HERE.parent / 'city_windows.py').read_bytes())
     exe, = [ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
             and any(isinstance(t, ast.Name) and t.id == 'EXE' for t in node.targets)]
-    spec = importlib.util.spec_from_file_location('unified_build', UNIFIED / 'build.py')
-    unified = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(unified)
-    args.output.mkdir(exist_ok=True, parents=True)
-    for ident in ([args.only] if args.only else TOOLS):
-        dest = unified.destination(f'{ident}-{VERSION}-Windows.zip', args.output)
-        with tempfile.TemporaryDirectory() as work:
-            folder = assemble(ident, Path(work), exe, manifest)
-            unified.pack(folder, dest)
-            print(dest, digest(dest.read_bytes()))
+    dest = args.output / f'FrostMapEditor-{VERSION}-Windows.zip'
+    with tempfile.TemporaryDirectory() as work:
+        pack(integrated_map(Path(work), exe), dest)
+    if digest(dest.read_bytes()) != MAP:
+        raise ValueError('Map editor ZIP differs from the reference release.')
+    print(dest, MAP)
 
 
 if __name__ == '__main__':

@@ -1,4 +1,5 @@
-/* El contenedor y las transiciones salen de r4.5. Sin SDL ni arranque real. */
+/* Test the framework container and transitions passed to Clang.
+ * This AppKit test requires neither SDL nor Frostpunk startup. */
 #include <AutoMenu.m>
 int SDL_Init(uint32_t flags) { (void)flags; return -1; }
 /* El Lua de Frostpunk recibe float en xmm0. El intérprete del banco
@@ -57,6 +58,8 @@ int main(int argc,char **argv) {
             backing:NSBackingStoreBuffered defer:NO];
         FFOverlayView *parent=[[FFOverlayView alloc] initWithFrame:bounds];
         [window.contentView addSubview:parent positioned:NSWindowAbove relativeTo:nil];
+        Method hitTest=class_getInstanceMethod(FFOverlayView.class,@selector(hitTest:));
+        IMP initialHit=method_getImplementation(hitTest);
         FFServices=(FFModHostV1){1,"TEST",0,readMenu,resolveFixture,verifyFixture,FFModGuard,
             FFInCity,FFModClaim,FFModPublish};
         for(int i=1;i<=2;i++) {
@@ -71,6 +74,7 @@ int main(int argc,char **argv) {
             [parent addSubview:view]; [parent.mods addObject:view];
         }
         NSView<FFCityMod> *mp=parent.mods.firstObject;
+        assert(method_getImplementation(hitTest)!=initialHit);
         [parent observeScene:FFMainMenu]; [parent observeScene:FFMainMenu]; pumpMain();
         NSPoint point=NSMakePoint(969,489);
         fprintf(stderr,"view parent=%s hidden=%d scene=%d active=%d hit=%d\n",
@@ -103,6 +107,7 @@ int main(int argc,char **argv) {
         [parent observeScene:FFMainMenu]; [parent observeScene:FFMainMenu]; pumpMain();
         assert(!mp.hidden && [parent hitTest:point]==mp);
         [parent removeFromSuperview];
-        puts("PASS r4.6 menu, hidden, city, pause, return");
+        assert(method_getImplementation(hitTest)==initialHit);
+        puts("PASS AppKit menu, hidden, city, pause, return, hitTest restored");
     }
 }

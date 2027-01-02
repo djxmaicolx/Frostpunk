@@ -63,12 +63,13 @@ struct Library:View {
         switch filter.type {
         case "@fav":return en ? "Favorites":"Favoritos"
         case "@end":return en ? "Endings":"Finales"
+        case "@layers":return en ? "Layered images":"Composiciones por capas"
         case "":return en ? "All resources":"Todos los recursos"
         default:return title(filter.type)
         }
     }
     private func browse(_ type:String="",_ group:String="",query:String="",tag:String="") {
-        tab=type=="@end" || type=="@fav" ? type:"all"
+        tab=["@end","@layers","@fav"].contains(type) ? type:"all"
         filter=LibraryFilter(type:type,query:query,group:group,tag:tag,order:filter.order)
         position=nil
         page=0
@@ -105,7 +106,8 @@ struct Library:View {
     private func option(_ key:String,_ text:String,_ symbol:String,_ count:Int?=nil)->some View {
         let active=tab==key
         return Button {
-            if key=="tree" {tree()}
+            if key=="templates" {s.templateSheet=true}
+            else if key=="tree" {tree()}
             else if key=="guides" {tree();tab=key}
             else {browse(key=="all" ? "":key)}
         } label:{
@@ -113,7 +115,7 @@ struct Library:View {
                 Image(systemName:symbol).font(.system(size:13))
                 Text(text.uppercased()).font(.custom(libraryFont,size:14)).tracking(0.9).lineLimit(1)
                 if let count {Text(num(count)).monospacedDigit().foregroundStyle(libraryGold)}
-            }.padding(.horizontal,17).frame(minWidth:127,minHeight:38).fixedSize(horizontal:true,vertical:false)
+            }.padding(.horizontal,12).frame(minWidth:95,minHeight:38).fixedSize(horizontal:true,vertical:false)
                 .background(LinearGradient(colors:active ? [librarySteel,Color(red:0.12,green:0.34,blue:0.46)] : [librarySteel,ink],startPoint:.top,endPoint:.bottom))
                 .overlay(RoundedRectangle(cornerRadius:3).stroke(ice.opacity(active ? 1:0.46)))
                 .overlay(alignment:.top){
@@ -127,9 +129,11 @@ struct Library:View {
             Rectangle().fill(ice.opacity(0.4)).frame(height:1)
             option("tree",en ? "Resource tree":"Árbol de recursos","point.3.connected.trianglepath.dotted")
             option("all",en ? "Catalog":"Catálogo","square.3.layers.3d",catalog?.rows.count)
+            option("@layers",en ? "Layers":"Capas","square.stack.3d.up",catalog?.counts["@layers"] ?? 0)
             option("@end",en ? "Endings":"Finales","flag",catalog?.counts["@end"] ?? 0)
             option("@fav",en ? "Favorites":"Favoritos","star",favorites.count)
             option("guides",en ? "Guides":"Guías","book")
+            option("templates",en ? "Templates":"Plantillas","square.grid.2x2",UniversalCatalog.all.count)
             Rectangle().fill(ice.opacity(0.4)).frame(height:1)
         }.padding(.top,6).padding(.bottom,5)
     }
@@ -137,6 +141,7 @@ struct Library:View {
         ZStack {
             ink
             LibraryImage(root:root,path:"Recursos/Galeria/5/527a5ffd.webp",size:2100,fill:true)
+                .allowsHitTesting(false)
             LinearGradient(colors:[ink.opacity(0.95),librarySteel.opacity(0.53),ink.opacity(0.58),ink.opacity(0.94)],startPoint:.top,endPoint:.bottom)
             VStack(spacing:0){
                 Group{header;tabs}.buttonStyle(.plain)
@@ -170,7 +175,7 @@ struct Library:View {
             }
             s.libraryBookmark=nil
             do {
-                let value=try await Task.detached(priority:.userInitiated){try ResourceIndex(folder:folder)}.value
+                let value=try await LibraryIndexReader.shared.read(folder,refresh:revision>0)
                 guard !Task.isCancelled else {return}
                 favorites.formIntersection(value.rows.map(\.path))
                 catalog=value
@@ -179,7 +184,7 @@ struct Library:View {
         .sheet(isPresented:Binding(get:{position != nil},set:{if !$0 {position=nil}}),onDismiss:followSelection){
             if let index=catalog,let i=position,results.indices.indices.contains(i) {
                 let item=index.rows[results.indices[i]]
-                LibraryDetail(s:s,root:root,row:item,english:en,number:i,total:results.indices.count,favorite:favorites.contains(item.path),toggle:{
+                LibraryDetail(s:s,root:root,row:item,art:index.art,english:en,number:i,total:results.indices.count,favorite:favorites.contains(item.path),toggle:{
                     if !favorites.insert(item.path).inserted { favorites.remove(item.path) }
                     UserDefaults.standard.set(Array(favorites),forKey:"ResourceFavorites")
                 },move:{position=i+$0},close:{position=nil},tag:{browse(tag:$0)},bookmark:returning?.path==item.path ? returning:nil) { target,key,scenario in
@@ -232,6 +237,11 @@ struct Library:View {
             HStack {
                 Text(collection).font(.custom("Baskerville",size:29))
                 Spacer()
+                if filter.type=="Mapas" {
+                    Button {s.openAtlas()} label:{
+                        Label(en ? "Frostland in 3D":"Tierra helada en 3D",systemImage:"globe.europe.africa.fill")
+                    }.buttonStyle(GameButton(primary:true))
+                }
                 Button(en ? "Back to tree":"Volver al árbol",action:tree)
                 Button {revision+=1} label:{Image(systemName:"arrow.clockwise")}.help(en ? "Reload":"Actualizar")
             }
@@ -262,23 +272,35 @@ struct Library:View {
             }
         }
     }
-    private func card(_ r:ResourceIndex.Item,_ i:Int)->some View {
-        Button {position=i} label:{
+    private func card(_ r:ResourceIndex.Item,_ i:Int,_ compositions:LibraryCompositions)->some View {
+        let own=compositions.own(r)
+        let linked=compositions.links[r.path]?.first.flatMap{compositions.scenes[$0]}
+        let name=own?.label(en) ?? title(r.title)
+        return Button {position=i} label:{
             let image=r.image ?? r.icon
             let art=ZStack {
                 Color.black.opacity(0.22)
-                if let image {
+                if let linked,own != nil || image==nil {
+                    ArtworkThumbnail(scene:linked,art:compositions,root:root)
+                } else if let image {
                     LibraryImage(root:root,path:image,size:480).padding(r.image==nil ? 7:0)
                 } else {
                     Text((r.path as NSString).pathExtension.uppercased()).font(.caption.monospaced()).foregroundStyle(ice)
                 }
             }
             let copy=VStack(alignment:.leading,spacing:5){
-                Text(title(r.title)).lineLimit(1).font(.headline)
+                Text(name).lineLimit(own==nil ? 1:2).font(.headline)
                 HStack{
-                    Text(title(r.group)).lineLimit(1)
-                    Spacer(minLength:4)
-                    Text(ByteCountFormatter.string(fromByteCount:r.bytes,countStyle:.file))
+                    if let linked {
+                        Label(own != nil ? (en ? "Composition":"Composición"):(en ? "Linked":"Vinculada"),systemImage:"square.stack.3d.up")
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                        Spacer(minLength:4)
+                        Text(String(linked.layers.count)+(linked.layers.count==1 ? (en ? " layer":" capa"):(en ? " layers":" capas"))).foregroundStyle(libraryGold)
+                    } else {
+                        Text(title(r.group)).lineLimit(1)
+                        Spacer(minLength:4)
+                        Text(ByteCountFormatter.string(fromByteCount:r.bytes,countStyle:.file))
+                    }
                 }.font(.caption).foregroundStyle(ice)
             }.padding(10)
             Group{
@@ -286,7 +308,7 @@ struct Library:View {
                 else {HStack{art.frame(width:90,height:53);copy;Text(title(r.origin)).frame(width:115);Image(systemName:"chevron.right").padding(.trailing,14)}}
             }.background(librarySteel).clipShape(RoundedRectangle(cornerRadius:5))
                 .overlay(RoundedRectangle(cornerRadius:5).stroke(ice.opacity(0.24))).contentShape(Rectangle())
-        }.buttonStyle(.plain).help(title(r.title)+" · "+r.id)
+        }.buttonStyle(.plain).help(name+" · "+r.id)
     }
     private var pagination:some View {
         let pages=(results.indices.count+perPage-1)/perPage
@@ -314,6 +336,10 @@ struct Library:View {
             Divider()
             VStack(spacing:14){
                 filters
+                if index.art.unavailable || !index.art.skipped.isEmpty {
+                    Text(en ? "Some layer templates could not be verified. Check the library and reload." : "No se pudieron comprobar algunas plantillas de capas. Revisa la biblioteca y pulsa Actualizar.")
+                        .font(.caption).foregroundStyle(libraryGold)
+                }
                 if results.indices.isEmpty {
                     Spacer()
                     Text(filter.type=="@fav" && favorites.isEmpty ? (en ? "Use the star on a resource to save it here.":"Usa la estrella de una ficha para guardarla aquí.") : (loading ? "":en ? "No results":"Sin coincidencias")).foregroundStyle(ice)
@@ -322,7 +348,7 @@ struct Library:View {
                     ScrollView {
                         LazyVGrid(columns:[grid ? GridItem(.adaptive(minimum:177),spacing:12):GridItem(.flexible())],spacing:grid ? 13:4){
                             ForEach(Array(results.indices.indices.dropFirst(page*perPage).prefix(perPage)),id:\.self){i in
-                                card(index.rows[results.indices[i]],i)
+                                card(index.rows[results.indices[i]],i,index.art)
                             }
                         }.padding(2)
                     }.id(page).disabled(loading)
@@ -363,6 +389,7 @@ private struct LibraryDetail:View {
     @ObservedObject var s:Studio
     let root:URL
     let row:ResourceIndex.Item
+    let art:LibraryCompositions
     let english:Bool
     let number,total:Int
     let favorite:Bool
@@ -373,6 +400,7 @@ private struct LibraryDetail:View {
     let bookmark:LibraryBookmark?
     let open:(LibraryDestination,String,String)->Void
     @State private var note=""
+    @State private var showSource=false
     private var en:Bool {english}
     private func title(_ text:String)->String { LibraryText.label(text,en) }
     private func copyFile(_ path:String) {
@@ -418,6 +446,12 @@ private struct LibraryDetail:View {
         VStack(spacing:0){
             HStack(spacing:14){
                 Text(title(row.type)).font(.headline)
+                if art.links[row.path]?.isEmpty==false {
+                    Button {showSource.toggle()} label:{
+                        Label(showSource ? (en ? "View composition":"Ver composición"):(en ? "Original resource":"Ficha original"),
+                              systemImage:showSource ? "square.stack.3d.up":"doc.text")
+                    }
+                }
                 Spacer()
                 Button(action:toggle){Image(systemName:favorite ? "star.fill":"star").foregroundStyle(favorite ? libraryGold:ice)}
                     .help(en ? "Toggle favorite":"Añadir o quitar de favoritos")
@@ -427,6 +461,17 @@ private struct LibraryDetail:View {
                 Button(action:close){Image(systemName:"xmark")}.keyboardShortcut(.cancelAction)
             }.padding(14)
             Divider()
+            ZStack {
+                if let ids=art.links[row.path],!ids.isEmpty {
+                    ArtworkInspector(s:s,root:root,art:art,row:row,ids:ids,en:en)
+                        .id(row.path).opacity(showSource ? 0:1).allowsHitTesting(!showSource).accessibilityHidden(showSource)
+                }
+                if showSource || art.links[row.path]?.isEmpty != false {original}
+            }
+        }.frame(width:925,height:547).background(librarySteel).preferredColorScheme(.dark)
+            .onChange(of:row.path){_,_ in showSource=false;note=""}
+    }
+    private var original:some View {
             HStack(spacing:0) {
                 ZStack {
                     Color.black.opacity(0.24)
@@ -452,6 +497,12 @@ private struct LibraryDetail:View {
                         if let model=row.buildingModelID ?? keys.first.flatMap({s.engine.buildings[$0]?.models.first?.key}) {
                             LibraryModelActions(s:s,model:model,keys:keys,en:en,bookmark:bookmark,open:open).id(row.path)
                         }
+                        if let missing=art.missing[row.path] {
+                            Text(en ? "Missing textures":"Faltan texturas").foregroundStyle(amber)
+                            Text(Set(missing).sorted().joined(separator:", ")).textSelection(.enabled)
+                        } else if row.type=="Imágenes" && art.links[row.path]==nil {
+                            Text(en ? "No linked layers identified.":"Sin capas vinculadas identificadas.").foregroundStyle(ice)
+                        }
                         if let info=row.info {Text(title(info)).foregroundStyle(ice).textSelection(.enabled)}
                         Divider()
                         field(en ? "Source":"Origen",title(row.origin))
@@ -469,7 +520,6 @@ private struct LibraryDetail:View {
                     }.padding(20).frame(maxWidth:.infinity,alignment:.leading)
                 }.frame(width:416).id(row.path)
             }
-        }.frame(width:925,height:547).background(librarySteel).preferredColorScheme(.dark)
     }
 }
 private struct LibrarySound:View {

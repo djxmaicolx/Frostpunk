@@ -6,7 +6,11 @@ import Observation
 @Observable final class EditorLanguage {
     static let shared=EditorLanguage()
     private init() {}
-    var english = (UserDefaults.standard.object(forKey:"EditorEnglish") as? Bool) ?? true {
+    private static func initialEnglish() -> Bool {
+        if let saved=UserDefaults.standard.object(forKey:"EditorEnglish") as? Bool {return saved}
+        return Locale.preferredLanguages.first?.lowercased().hasPrefix("es") == false
+    }
+    var english=EditorLanguage.initialEnglish() {
         didSet {
             UserDefaults.standard.set(english,forKey:"EditorEnglish")
             NotificationCenter.default.post(name:Self.changed,object:nil)

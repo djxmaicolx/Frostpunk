@@ -366,7 +366,7 @@ def frost162_profile(resources):
 
 
 def is_frost162_report(report):
-    return (len(report)==1 and report[0].get('id')=='frost162'
+    return (not api.platform_io and len(report)==1 and report[0].get('id')=='frost162'
             and report[0].get('profile')=='Frost162/1'
             and isinstance(report[0].get('sha256'),str)
             and bool(re.fullmatch(r'[0-9a-f]{64}',report[0]['sha256'])))

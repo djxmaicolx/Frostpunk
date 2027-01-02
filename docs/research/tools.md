@@ -4,15 +4,23 @@
 
 ## Framework and platform scope
 
-On macOS, FrostFramework 0.6 targets Steam 1.6.1. The compatibility field stays at `build=14`. The [SHA-256 checksums](../../downloads/SHA256SUMS) identify the exact public package. The source-only ZIP contains 206 files. Isolated checks covered local compilation, helper signatures, the behavior VM, installation and recovery. With Frost162 1.0.1, the Winterhome introduction played through to the city. Both processes exited normally and the integrity checks passed. The log recorded two video resync events with no visible playback issue. The [day-one reload](play-tests.md#building-materials-after-a-reload) ran with Frost162 1.0.0. The larger [composition tests](engine.md#combining-mods-on-macos) ran offline.
+The [current test builds](../../README.md#source-and-downloads) share 92 identical files. The Windows build also matches all 57 inputs to the behavior VM. The Windows manifest identifies the exact Mac ZIP used to build the common core. Verify the [SHA-256 checksums](../../downloads/SHA256SUMS) before comparing results.
 
-Windows x64 targets Steam 1.6.2 build 20303936. A ROG Ally on NTFS automatically loaded FrostTrainer 1.4.0 in a city. When a library remained in use at exit, the next launch removed the previous session before starting a new one.
+| Package | Target | Offline checks |
+| --- | --- | --- |
+| macOS 0.6 build 14 · `068a962b` | Steam 1.6.1 | 214 files in the source package. Installation, upgrade and removal in an isolated copy. |
+| Windows x64 0.6 · `a2fd8702` | Steam 1.6.2 build 20303936 | 663 files. Two consecutive updates in a copy preserved user data and logs. |
+| FrostEditor 0.40.0 build 99 · `836e67b1` | Apple silicon, macOS 14 or later | Application signature and resource inventory. Both framework readers accepted exports for [six campaign bases](campaigns.md#campaign-authoring). |
+
+The current pair still needs in-game testing, including a clean launch, mod loading, a city save and reload, and normal shutdown on both systems.
+
+**Earlier game tests.** On macOS with Frost162 1.0.1, the Winterhome introduction played through to the city. Both processes exited normally and the integrity checks passed. The [day-one reload](play-tests.md#building-materials-after-a-reload) ran with Frost162 1.0.0. On Windows, a ROG Ally on NTFS automatically loaded FrostTrainer 1.4.0 in a city. When a library remained in use at exit, the next launch removed the previous session before starting a new one.
 
 Both b12 readers accepted the same compatible single-mod data ZIP directly in `Mods`. The comparison ran nine unchanged export packages through both readers and checked composition against the target installation. The tested packages included scenes, building types and behavior data. Each native library uses the ABI of its host.
 
 On 21 December, the earlier r4.60 Windows build showed the readiness indicator on a ROG Ally. It loaded Test Canyon and Pass of the Dreadnought in separate Endurance sessions and removed the supplements at each exit. The macOS reader also composed both city ZIPs in an isolated installation with Frost162. In-game construction and save/reload were outside those Windows runs.
 
-The earlier b12 installation checks verified 129 files on the Mac and 94 on the Ally. The Windows editor and companion utilities were exercised under CrossOver and in isolated tests. The two Windows 0.1.0 companion utilities require the earlier interpreter layout. [Release downloads](../../README.md#source-and-downloads) · [Framework checks](../../FrostFramework/README.md#verify-the-published-files)
+The earlier b12 installation checks verified 129 files on the Mac and 94 on the Ally. The Windows editor and companion utilities were exercised under CrossOver and in isolated tests. The current Windows map companion uses the panel API. Older packages containing `Tool.pyz` are incompatible with this framework. [Release downloads](../../README.md#source-and-downloads) · [Framework checks](../../FrostFramework/README.md#verify-the-published-files)
 
 ## FrostTrainer
 

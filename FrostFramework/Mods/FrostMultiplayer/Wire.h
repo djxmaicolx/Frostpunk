@@ -13,13 +13,14 @@
 #endif
 
 enum { MPHello=1, MPAck=2, MPPulse=3, MPCity=4, MPChat=5, MPRequest=10, MPResult=11, MPLobby=0x300, MPObservationPacket=0x301, MPMapChunk=0x302, MPConstruction=0x303, MPEnd=0x304, MPWorkFinished=0x305,
-       MPStockAsk=0x306, MPStockState=0x307, MPStockAck=0x308 };
-enum { MPVersion=16, MPMagic=0x31504246, MPPort=27020, MPChannel=17, MPTextLimit=240 };
+       MPStockAsk=0x306, MPStockState=0x307, MPStockAck=0x308,
+       MPApprove=17, MPCommitTrade=18, MPAbortTrade=19, MPAid=20, MPGoodbye=21 };
+enum { MPVersion=17, MPMagic=0x31504246, MPPort=27020, MPChannel=17, MPTextLimit=240 };
 typedef struct {
     uint32_t magic;
     uint16_t version, type;
     uint32_t sequence, length;
-    uint64_t sender, timestamp;
+    uint64_t sender, session;
 } MPHeader;
 typedef struct { char name[64], city[64]; uint64_t started; } MPGreeting;
 typedef struct { int32_t stock[6], population, temperature, hope, discontent; } MPStock;
@@ -41,7 +42,7 @@ static uint64_t MPNonce(void) {
 static bool MPSize(uint16_t type,size_t n) {
     switch (type) {
         case MPHello: case MPAck: return n==136;
-        case MPPulse: return n==8;
+        case MPPulse: case MPGoodbye: return n==8;
         case MPLobby: return n==32;
         case MPObservationPacket: return n==80;
         case MPStockAsk: return n==24;
@@ -52,35 +53,33 @@ static bool MPSize(uint16_t type,size_t n) {
         case MPMapChunk: return n==216;
         case MPCity: return n==40;
         case MPChat: return n && n<=MPTextLimit;
-        case MPRequest: case MPResult: return n==12;
-        /* Los estados de partida de Windows se descartan sin ejecutarlos. */
-        case 12: return n==12;
-        case 13: return n==20;
-        case 15: case 16: return n==8;
+        case MPRequest: case MPResult: case MPApprove: case MPCommitTrade:
+        case MPAbortTrade: case MPAid: return n==12;
         default: return false;
     }
 }
 static bool MPTradeValid(MPTrade t) {
     return t.id && t.kind>=0 && t.kind<6 && t.amount>0 && t.amount<=50;
 }
-static bool MPResultValid(MPTrade sent,MPTrade result) {
-    return sent.id && sent.id==result.id && ((result.kind==1 && result.amount==sent.amount) ||
-        ((result.kind==-1 || result.kind==-2) && result.amount>=0 && result.amount<sent.amount));
-}
-/* Una sola operación de salida y un único crédito pendiente de aprobación.
- * Conservar el último resultado incluso después del cierre del panel. */
+/* Allow one stock operation at a time. Never reuse the same combination
+ * of source session, destination and ID. Keep the final result until
+ * the sender makes a new offer. */
+enum { MPIdleTrade, MPProposed, MPAuthorized, MPDebited, MPCancelling, MPReturning };
 typedef struct {
     uint64_t local, peer, started, remoteStart, challenge;
     uint32_t seq, last, nextID;
-    double deadline, nextHello, nextCity, lastCity, nextPulse, offerUntil, replyUntil;
-    bool connected, hasStock;
+    double deadline, nextHello, nextCity, lastCity, nextPulse;
+    bool connected, hasStock, peerHidden;
     MPStock stock;
-    MPTrade outgoing, offer, cached;
+    MPTrade outgoing, offer, accepted, cached, completed, aid;
+    uint32_t aidID;
+    int stage, pendingCredit, refund;
+    double retryAt, drainAt, nextAid, aidUntil;
     char name[64];
 } MPSession;
 
 static void MPBegin(MPSession *s,uint64_t local,uint64_t peer,double now) {
-    *s=(MPSession){.local=local,.peer=peer,.started=MPWall(),.challenge=MPNonce(),
+    *s=(MPSession){.local=local,.peer=peer,.started=MPNonce(),.challenge=MPNonce(),
                    .deadline=now+45,.nextID=arc4random_uniform(0x7fffffff)};
 }
 static bool MPParse(MPSession *s,const void *bytes,size_t n,MPMessage *m) {
@@ -93,8 +92,8 @@ static bool MPParse(MPSession *s,const void *bytes,size_t n,MPMessage *m) {
     if(h.type==MPHello || h.type==MPAck) {
         MPGreeting g;
         memcpy(&g,m->data,sizeof g);
-        if(!g.name[0] || !memchr(g.name,0,sizeof g.name) || !g.started ||
+        if(h.session!=g.started || !g.name[0] || !memchr(g.name,0,sizeof g.name) || !g.started ||
            (s->remoteStart && s->remoteStart!=g.started)) return false;
-    }
+    } else if(!s->remoteStart || h.session!=s->remoteStart) return false;
     return true;
 }

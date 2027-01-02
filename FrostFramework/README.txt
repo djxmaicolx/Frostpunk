@@ -244,10 +244,9 @@ versions of this bundle. This profile has only been tested offline.
 
 EARLY NATIVE MODS ON MACOS
 Only install native code from authors you trust. It runs with your permissions.
-For a signed early native mod, verify the author's public key independently
-and copy it once to FrostFramework/Runtime/NativeTrust/<mod-id>.pem, using
-the id in mod.json. Create NativeTrust if needed. Never copy a private key.
-Keep one key per mod. Updates signed by the same key need only the mod folder.
-To revoke this permission remove the public key and move the mod out of Mods.
-Unsigned legacy builds remain subject to the original compatibility list.
-Regular native mods and data packs do not require this step.
+Place the mod in FrostFramework/Mods/ and start the game. Installation
+and updates must not require extra files, prompts or manual settings.
+The loader checks signed early native mods against previously authorized
+keys. A package that requires you to install a key separately is not
+ready for distribution. Do not copy keys supplied by a mod into the
+framework. Unsigned legacy builds retain the original compatibility list.

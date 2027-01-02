@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import zlib
 
 import integration as api
 from editor_actions import EditorActions
@@ -18,7 +19,7 @@ from story import SCENES,TITLES
 class Documents:
     def __init__(self, framework, output, source, projects, scratch, models=()):
         api.require(projects == map_store.directory(framework), 'EDITOR_MAPS_ONLY')
-        profile = api.read_json(framework/'Developer/AppEntry/MapProfile.json')
+        profile = api.read_json(Path(frostmaps.__file__).with_name('MapProfile.json'))
         self.counter = 0
         self.hover_seq = 0
         import structures
@@ -30,6 +31,7 @@ class Documents:
         self.framework = framework
         self.box = output/'Editor'
         self.box.mkdir(mode=0o700)
+        self._box_identity = self.box.lstat()
         self.sessions = {}
         self.views = {}
         self.projects = projects
@@ -95,7 +97,14 @@ class Documents:
         self.views[key].publish(reply, refresh=True)
         return reply
 
+    def _verify_box(self):
+        if api.platform_io:
+            path = api.safe_path(self.framework, 'MapSessions/' + self.run + '/Editor')
+            api.require(path == self.box and path.resolve(strict=True) == path and
+                        os.path.samestat(self._box_identity, path.lstat()), 'EDITOR_SESSION_CHANGED')
+
     def cleanup(self):
+        self._verify_box()
 
         for name in ('Height.r16','Preview.r16'):
             (self.box/name).unlink(missing_ok=True)
@@ -124,7 +133,9 @@ class Documents:
                 api.require(not command.get('reuse'),'PLAY_STORY_SLOTS')
                 self.plays[digest]=hot_play.publish(self.box,self.framework,saved,
                                                    session.folder,len(self.plays))
-            return dict(status,op=op,launch=True,testedRevision=session.revision,**self.plays[digest])
+            # La publicación privada no autoriza a arrancar una ciudad.
+            launch = not api.platform_io or bool(getattr(api.platform_io, 'editor_play', False))
+            return dict(status,op=op,launch=launch,testedRevision=session.revision,**self.plays[digest])
         except RuntimeError as err:
             code = str(err).split(' ',1)[0]
             print('Prueba bloqueada',code,flush=True)
@@ -152,7 +163,7 @@ class Documents:
                 answer=view.stroke(cmd,preview=True)
             else:
                 answer=placement.hover(view,cmd)
-        except (OSError,ValueError,TypeError,RuntimeError,KeyError,RecursionError) as err:
+        except (OSError,ValueError,TypeError,RuntimeError,KeyError,RecursionError,zlib.error) as err:
             code=str(err).split(' ',1)[0]
             answer=dict(ok=False,error=code if code.startswith(('EDITOR_','MAP_')) else 'EDITOR_COMMAND')
         source.unlink(missing_ok=True)
@@ -162,6 +173,7 @@ class Documents:
         return True
 
     def process(self):
+        self._verify_box()
         n = self.counter+1
         request = self.box/f'command-{n}.json'
         if not request.exists():
@@ -217,7 +229,7 @@ class Documents:
                 reply['canChoose']=not session.dirty or (session._saved is None and not session._token)
             if reply['ok'] and reply['op']=='save':
                 print('Proyecto guardado',session.project._saved[0],flush=True)
-        except (OSError,ValueError,RuntimeError,KeyError,TypeError,RecursionError):
+        except (OSError,ValueError,RuntimeError,KeyError,TypeError,RecursionError,zlib.error):
             reply = dict(ok=False,error='EDITOR_IO')
         response = self.box/f'reply-{n}.json'
         with tempfile.NamedTemporaryFile(dir=self.box,delete=False) as out:

@@ -1,13 +1,18 @@
 - (BOOL)route:(NSString *)action {
-    NSArray *out=MPMenuLua(screen ?: @"home",action,mapChoice ?: 1);
-    if(!out) { fprintf(stderr,"[FFMP] LUA_MENU_UNAVAILABLE\n"); return NO; }
-    screen=out[0]; mapChoice=[out[1] intValue]; mapKey=out[2];
+    unsigned choice=mapChoice ?: 1;
+    NSArray *out=MPMenuLua(screen ?: @"home",action,choice);
+    NSArray *titles=[out[4] componentsSeparatedByString:@"|"];
+    if(!out || titles.count!=3 || [out[1] unsignedIntValue]!=choice ||
+       ([action isEqual:@"connected"] && ![out[0] isEqual:@"room"]) ||
+       (choice>6 && ![out[2] isEqual:@(MPEndurance[choice-7].key)])) {
+        fprintf(stderr,"[FFMP] LUA_MENU_UNAVAILABLE\n"); return NO;
+    }
+    screen=out[0]; mapChoice=choice; mapKey=out[2]; labels=titles;
     mapTitle=MPMapTitle(out[3],mapChoice,gameOptions);
     selectorHover=0;
     if(useSelector && self.expanded) [self fadeMenu:.32];
-    labels=[out[4] componentsSeparatedByString:@"|"];
     self.needsDisplay=YES;
-    return labels.count==3;
+    return YES;
 }
 - (void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
@@ -35,10 +40,19 @@
 }
 - (void)failRoom:(const char *)code {
     fprintf(stderr,"[FrostMultiplayer] ROOM_STOP reason=%s\n",code);
-    [self stop:!strcmp(code,"PEER_TIMEOUT")?@"Sin respuesta. El anfitrión debe mantener la sala abierta al invitar.":
-        @"Sala cerrada. Revisad el escenario, la conexión y el registro."];
+    NSString *reason=@"Sala cerrada. Revisad el escenario, la conexión y el registro.";
+    if(!strcmp(code,"PEER_TIMEOUT")) reason=@"Sin respuesta. El anfitrión debe mantener la sala abierta al invitar.";
+    else if(!strcmp(code,"DLC_RIFTS")) reason=@"Falta la expansión Fosas en este Mac.";
+    else if(!strcmp(code,"DLC_AUTUMN")) reason=@"Falta la expansión El último otoño en este Mac.";
+    else if(!strcmp(code,"DLC_EDGE")) reason=@"Falta la expansión Al límite en este Mac.";
+    else if(!strcmp(code,"CITY_BAR_TIMEOUT")) reason=@"No se pudo leer la ciudad a tiempo.";
+    [self stop:reason];
     if(menuActive) {
-        useSelector=art.count==8; screen=@"home"; [self route:@"init"]; [self show:Lobby];
+        useSelector=art.count==8;
+        if(![screen isEqual:@"room"] || ![self route:@"back"]) {
+            screen=@"home"; if(![self route:@"init"]) return;
+        }
+        [self show:Lobby];
     }
 }
 - (void)prepareScenario:(double)now {
@@ -57,6 +71,10 @@
         }
         if(!MPEndlessEntry(r->map,r->options&3,&mode,&entry) || strcmp(mapKey.UTF8String,MPEndurance[r->map-7].key)) {
             [self failRoom:"ENDLESS_MAP_OR_DLC"]; return;
+        }
+        bool settlements=false;
+        if(!r->probe && (r->options&MPSettlements) && (!MPParameters(mode,&settlements) || !settlements)) {
+            [self failRoom:"ENDLESS_SETTLEMENTS_UNAVAILABLE"]; return;
         }
         if(launchStep==1) {
             if(!MPChooseEndlessMode(panel,mode)) { [self failRoom:"ENDLESS_MODE_UNAVAILABLE"]; return; }
@@ -132,7 +150,8 @@
         fprintf(stderr,"[FFMP] CITY_HOLD pending=%u incoming=%u\n",local.works.pending,local.works.waiting);
     }
     if(!MPTick(&local,now,NULL) || !MPFlush(&local.link) || local.works.ended) [self stop:@"Sesión finalizada."];
-    else local.observation.pauseRequest=0;
+    else if(local.room.probe) local.observation.pauseRequest=0;
+    else [self receiveMessages];
 }
 /* El motor arbitra foco y pulsación. Un cambio de selección del botón
  * biestable abre el selector al soltar. Una lectura inicial nunca lo abre. */
@@ -200,7 +219,20 @@
     }
     MPRoom *r=&local.room;
     if(!r->phase) return;
+    if(!r->probe && r->phase==Arrived) {
+        // The menu timer stays active when the framework removes the HUD.
+        if(menuActive) [self stop:@"Vuelta al menú."];
+        else if(scene!=3 || self.hidden || self.superview.hidden || !self.window.isKeyWindow ||
+                !services->inCity()) [self holdWorld:CACurrentMediaTime()];
+        return;
+    }
     if(scene==3) {
+        if(!r->probe && r->phase==Loading && (self.hidden || self.superview.hidden || !services->inCity())) {
+            double at=CACurrentMediaTime();
+            if(at>=r->expires) [self failRoom:"ROOM_TIMEOUT"];
+            else if(!MPTick(&local,at,NULL)) [self failRoom:"LINK_FAILED"];
+            return;
+        }
         if(r->probe && (r->phase==Loading || r->phase==Arrived) && !self.hidden &&
            !self.superview.hidden && services->inCity()) [self cityTick];
         else if(r->probe && r->phase==Arrived && [self checkWorld:CACurrentMediaTime()])
@@ -240,12 +272,17 @@
         local.event=NULL;
         peerName=MPName(local.session.name,@"Compañero");
         if([peerName isEqual:player]) peerName=[peerName stringByAppendingString:@" · 2"];
-        screen=@"room"; [self route:@"init"];
+        if(![self route:@"connected"]) { [self failRoom:"MAP_UNAVAILABLE"]; return; }
         fprintf(stderr,"[FrostMultiplayer] LOBBY_CONNECTED\n");
     }
     if(r->map && (r->map!=mapChoice || r->options!=gameOptions)) {
         mapChoice=r->map; gameOptions=r->options;
         if(![self route:@"init"]) { [self failRoom:"MAP_UNAVAILABLE"]; return; }
+    }
+    if(!r->probe && r->map && !r->contentChecked) {
+        const char *missing=MPMissingExpansion(r->map,r->options);
+        if(missing) { [self failRoom:missing]; return; }
+        r->contentChecked=true;
     }
     if(remote!=r->peerPhase || !connected) self.needsDisplay=YES;
     if(r->phase>=Preparing && r->phase<Loading) {
@@ -262,9 +299,28 @@
 - (BOOL)enterCity:(double)now {
     MPRoom *r=&local.room;
     if(r->phase==Loading) {
-        if(MPSnapshot(&anchor,NO) || strcasecmp(anchor.scenarioName,mapKey.UTF8String)) {
+        if(!r->probe && (now>=r->expires || (r->barDeadline && now>=r->barDeadline))) {
+            [self failRoom:"CITY_BAR_TIMEOUT"]; return NO;
+        }
+        FFTrainerSnapshot first={0};
+        const char *error=MPSnapshot(&first,NO);
+        if(!r->probe && error && (!strcmp(error,"RESOURCE_BAR_NOT_READY") ||
+           !strcmp(error,"NO_VISIBLE_RESOURCES") || !strcmp(error,"CITY_UI_NOT_READY") ||
+           !strcmp(error,"SCENARIO_NOT_READY") || !strcmp(error,"CITY_NOT_PLAYABLE") ||
+           !strcmp(error,"ECONOMY_NOT_READY") || !strcmp(error,"CITY_INACTIVE"))) {
+            // A scene may appear before the HUD. Maintain the connection
+            // without enabling writes or announcing balances.
+            if(!r->barDeadline) {
+                r->barDeadline=now+15;
+                fprintf(stderr,"[FFMP] CITY_WAIT reason=%s\n",error);
+            }
+            if(!MPTick(&local,now,NULL) || !MPFlush(&local.link)) [self failRoom:"LINK_FAILED"];
+            return NO;
+        }
+        if(error || !mapKey || strcasecmp(first.scenarioName,mapKey.UTF8String)) {
             [self failRoom:"CITY_MISMATCH"]; return NO;
         }
+        anchor=first;
         roomMove(r,Arrived,now);
         if(r->probe && menuTicker)
             dispatch_source_set_timer(menuTicker,dispatch_time(DISPATCH_TIME_NOW,33*NSEC_PER_MSEC),
@@ -290,7 +346,7 @@
             return YES;
         }
         local.readOnly=!MPResolve(); citiesReady=YES;
-        local.session.deadline=now+15;
+        local.session.deadline=now+60;
         [self notice:local.readOnly?@"Conectado · solo lectura":@"Las dos ciudades están listas." code:"BOTH_CITIES_READY"];
     }
     return YES;

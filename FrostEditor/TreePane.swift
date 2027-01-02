@@ -4,18 +4,29 @@ import WebKit
 struct TreePane: View {
     @ObservedObject var s: Studio
     private var history: History<String?> {
-        s.section == .land ? s.landHistory : s.section == .menu ? s.menuHistory : s.treeHistory
+        s.section == .menu ? s.menuHistory : s.treeHistory
     }
     var body: some View {
+        if s.section == .land {
+            if s.landAtlasVisible {
+                FrostlandAtlas(s:s).id(EditorLanguage.shared.english)
+            } else {
+                ExplorationPane(s:s).id(EditorLanguage.shared.english)
+            }
+        } else {
+            design
+        }
+    }
+    private var design: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Text(s.extra.name.isEmpty ? s.active : s.extra.name).bold().lineLimit(1)
+                Text(s.extra.name.isEmpty ? s.active : s.extra.name).bold().lineLimit(1).truncationMode(.tail)
                 if s.dirty { Circle().fill(amber).frame(width: 7, height: 7) }
                 if s.section == .menu {
                     Toggle(tr("Incluir en ZIP y prueba"), isOn: Binding(get:{ s.extra.exportMenu == true },set:{ s.extra.exportMenu = $0 }))
                         .toggleStyle(.checkbox).help(tr("0.5 · Botones y textos compatibles. Los ajustes y las portadas son locales."))
                 } else {
-                Text(tr(s.section == .land ? "Diseño local" : "\(s.extra.treeCount) entradas editadas")).foregroundStyle(dim)
+                Text(tr("\(s.extra.treeCount) entradas editadas")).foregroundStyle(dim)
                 }
                 Button { s.undo() } label: { Image(systemName: "arrow.uturn.backward") }
                     .buttonStyle(.borderless).disabled(history.past.isEmpty).help(tr("Deshacer"))
@@ -35,8 +46,6 @@ struct TreePane: View {
                     }.fixedSize().disabled(s.extra.menu == nil)
                     Button(tr("Validar")) { s.cook(.check) }.disabled(!s.extra.includesMenu)
                     Button(tr("Exportar ZIP…")) { s.cook(.zip) }.buttonStyle(GameButton(primary:true)).disabled(!s.extra.includesMenu)
-                } else if s.section == .land {
-                    Button(tr("Exportar diseño JSON…")) { s.exportDesign() }.disabled(s.extra.land == nil)
                 } else {
                     Button(tr("Validar con FrostFramework")) { s.cook(.check) }
                     Button(tr("Exportar ZIP…")) { s.cook(.zip) }.buttonStyle(GameButton(primary:true))
@@ -72,20 +81,11 @@ struct TreeWeb: NSViewRepresentable {
                 let selected=String(raw[raw.index(after:split)...])
                 let id=current=="menu" ? OriginalRecord.screens[selected] ?? "":selected
                 let key=OriginalRecord.index[id]==nil ? "":id
-                if current=="land" {if studio.landSelection != key {studio.landSelection=key}}
-                else if studio.treeSelection != key {studio.treeSelection=key}
+                if studio.treeSelection != key {studio.treeSelection=key}
                 return
             }
             let value = raw.isEmpty ? nil : raw
-            if msg.name == "land" {
-                if let value {
-                    do { try LandDesign.validate(value) }
-                    catch { studio.report = error.localizedDescription; return }
-                }
-                if current == "land" { last = value }
-                studio.landHistory.push(value)
-                studio.extra.land = value
-            } else if msg.name == "menu" {
+            if msg.name == "menu" {
                 if let value {
                     do { try MenuDesign.validate(value) }
                     catch { studio.report = error.localizedDescription; return }
@@ -94,7 +94,7 @@ struct TreeWeb: NSViewRepresentable {
                 studio.menuHistory.push(value)
                 studio.extra.menu = value
             } else {
-                if current != "menu" && current != "land" { last = value }
+                if current != "menu" { last = value }
                 studio.treeHistory.push(value)
                 studio.extra.trees = value
             }
@@ -106,7 +106,6 @@ struct TreeWeb: NSViewRepresentable {
         }
         var mode:String {
             switch studio.section {
-            case .land:return "land"
             case .menu:return "menu"
             case .laws:return "law"
             case .research:return "tech"
@@ -117,7 +116,7 @@ struct TreeWeb: NSViewRepresentable {
         func sync(_ view: WKWebView) {
             let mode=self.mode
             guard !mode.isEmpty else {return}
-            let value = mode == "land" ? studio.extra.land : mode == "menu" ? studio.extra.menu : studio.extra.trees
+            let value = mode == "menu" ? studio.extra.menu : studio.extra.trees
             guard ready, mode != current || last != value else { return }
             let firstLoad = current.isEmpty
             current = mode
@@ -141,7 +140,8 @@ struct TreeWeb: NSViewRepresentable {
             // Se conservan el esquema Frostland/1, los nombres técnicos y los textos del autor.
             let load = """
                 if (firstLoad) {
-                    const addButton = button, showHint = hint, showLand = renderLand, showItem = inspect, showMenu = renderMenu;
+                    const showItem=inspect,showMenu=renderMenu,addButton=button;
+                    button = (parent,text,...args) => addButton(parent,parent===nav && text==='Frostland' ? landName:text,...args);
                     // Notificar la última selección de cada pasada, sin escribir en el proyecto.
                     let queued = false;
                     const reportSelection = () => {
@@ -152,21 +152,12 @@ struct TreeWeb: NSViewRepresentable {
                             const screens = {main:'MainMenuPanel', stories:'MainMenuScenarios', story:'MainMenuScenarios',
                                 storyOptions:'MainMenuScenarios', modes:'MainMenuEndlessModeSelection', news:'MainMenuSplashScreen',
                                 settings:'MainMenuSettings', dlc:'MainMenuDLC', maps:'MainMenuEndlessConfiguration', difficulty:'MainMenuEndlessConfiguration'};
-                            const id = mode === 'land' ? [region.id,variant.bit,site].join(':') :
-                                mode === 'menu' ? screens[page] : base(selected)?.id;
+                            const id = mode === 'menu' ? screens[page] : base(selected)?.id;
                             window.webkit.messageHandlers.originalSelection.postMessage(mode+'|'+(id || ''));
                         });
                     };
                     inspect = function(...args) {const result=showItem(...args);reportSelection();return result};
                     renderMenu = function(...args) {const result=showMenu(...args);reportSelection();return result};
-                    renderLand = function() {
-                        showLand();
-                        reportSelection();
-                    };
-                    button = (parent, text, ...args) =>
-                        addButton(parent, parent === nav && text === 'Frostland' ? landName : text, ...args);
-                    hint = (text, ...args) =>
-                        showHint(typeof text === 'string' ? text.replace(/^Frostland supera /, landName + ' supera ') : text, ...args);
                 }
                 treeLoad(section, raw, city, covers);
                 if (requestedID && row(requestedID)) focusRow(requestedID);
@@ -194,7 +185,6 @@ struct TreeWeb: NSViewRepresentable {
     func makeCoordinator() -> Bridge { Bridge(s) }
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.userContentController.add(context.coordinator, name: "land")
         config.userContentController.add(context.coordinator, name: "originalSelection")
         config.websiteDataStore = .nonPersistent()
         let bridge = context.coordinator
@@ -208,7 +198,6 @@ struct TreeWeb: NSViewRepresentable {
     }
     func updateNSView(_ view: WKWebView, context: Context) { context.coordinator.sync(view) }
     static func dismantleNSView(_ view: WKWebView, coordinator: Bridge) {
-        view.configuration.userContentController.removeScriptMessageHandler(forName: "land")
         view.configuration.userContentController.removeScriptMessageHandler(forName: "originalSelection")
         view.configuration.userContentController.removeScriptMessageHandler(forName: "menu")
         view.configuration.userContentController.removeScriptMessageHandler(forName: "trees")

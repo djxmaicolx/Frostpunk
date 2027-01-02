@@ -128,11 +128,12 @@ def slot_limit(name):
     return api.ARCHIVE_BYTES
 
 
-def pack(payload,limit=LIMIT):
+def pack(payload,limit=LIMIT,*,compression=None):
     data = bytearray()
     index = bytearray(HEADER + struct.pack('<Q', len(payload)))
     for ident, body in sorted(payload.items()):
-        codec = zlib.compressobj(6 if limit>LIMIT else 9,zlib.DEFLATED,31)
+        level = (6 if limit>LIMIT else 9) if compression is None else compression
+        codec = zlib.compressobj(level,zlib.DEFLATED,31)
         compressed = codec.compress(body)+codec.flush()
         index.extend(ENTRY.pack(ident,len(compressed),len(body),len(data),1))
         data.extend(compressed)
@@ -368,12 +369,15 @@ def building_spec(plan,packages):
     requested=[row for row in api.parse_json(plan)['mods'] if 'building' in row['behavior']]
     if not requested:
         return None
-    require(len(requested)==1 and not api.platform_io,'BUILDING_PROFILE_LIMIT')
+    require(len(requested)==1,'BUILDING_PROFILE_LIMIT')
     item=requested[0]
     doc=item['behavior']
     cfg=doc['building']
     title=doc.get('panel',{}).get('title') if type(doc.get('panel')) is dict else None
     require(type(cfg) is dict and (set(cfg)=={'description'} or set(cfg)=={'description','sheet'}),'BUILDING_METADATA')
+    if 'sheet' in cfg:
+        import frostbuilding
+        require(frostbuilding.supports_building_sheet(),'BUILDING_SHEET_PROFILE')
     for text,limit in ((title,64),(cfg['description'],160)):
         require(type(text) is str and text.strip() and len(text)<=limit and text.isprintable()
                 and '@' not in text,'BUILDING_TEXT')
@@ -468,6 +472,7 @@ def compile_content(framework, packages, legacy=True, replace_scene=None, *, cit
     cities=[]
     endless_list=[]
     campaigns=[]
+    hosts={}
     trees={}
     tree_owners={}
     configs=[]
@@ -497,7 +502,9 @@ def compile_content(framework, packages, legacy=True, replace_scene=None, *, cit
             pairs={}
         for key,digest in content.items():
             path=folder.packed if isinstance(folder,mods.CityArchive) else api.safe_path(folder,key)
-            if key in (mods.NATIVE,mods.NATIVE_SOURCE,mods.BEHAVIOR,mods.TYPES) or frostmesh.ASSET.fullmatch(key) or mods.CAMPAIGN_ASSET.fullmatch(key):
+            if (key in (mods.NATIVE,mods.NATIVE_SOURCE,mods.BEHAVIOR,mods.TYPES)
+                    or frostmesh.ASSET.fullmatch(key) or mods.CAMPAIGN_ASSET.fullmatch(key)
+                    or mods.SELECTOR_ASSET.fullmatch(key)):
                 continue
             if mods.CITY.fullmatch(key):
                 uses_motion='cityProfile' in spec
@@ -507,6 +514,8 @@ def compile_content(framework, packages, legacy=True, replace_scene=None, *, cit
                 cities.append((name,path,digest,spec['name'],uses_motion))
             elif mods.ENDLESS.fullmatch(key):
                 endless_list.append((name,path,digest))
+            elif mods.SELECTOR.fullmatch(key):
+                hosts[name]=mods.selector_recipe(folder,key,digest)
             elif mods.MENU.fullmatch(key):
                 menus.append((name,path,digest))
             elif mods.TERRAIN.fullmatch(key):
@@ -721,13 +730,17 @@ def compile_content(framework, packages, legacy=True, replace_scene=None, *, cit
                     frostbuilding.add_sheet(framework,members,payload,doc['panel'],doc['sheet'],link['route'],link['tab'],
                                             composer=bus,owner=item['id'])
                     result.setdefault('typeSheets',{})[doc['template']]=link
-    if campaigns:
+    if campaigns or hosts:
         import frostcampaign
-        result['campaigns']=frostcampaign.apply(framework,members,payload,campaigns,composer=bus,packages=packages)
+        if hosts:
+            frostcampaign.register_hosts(bus, hosts, framework=framework, packages=packages)
+            result['campaignHosts'] = list(hosts)
+        if campaigns:
+            result['campaigns']=frostcampaign.apply(framework,members,payload,campaigns,composer=bus,packages=packages)
     if configs:
         import frostconfig
         result['configs']=frostconfig.apply(framework,members,payload,configs,composer=bus)
-    if bus.ui_requests.get('scenario_groups'):
+    if hosts or bus.ui_requests.get('scenario_groups'):
         import frostcampaign
         group_manifest=frostcampaign.finalize_scenario_groups(framework,bus)
         if group_manifest is not None:

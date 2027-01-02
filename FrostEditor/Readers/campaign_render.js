@@ -142,7 +142,7 @@ function renderer(canvas){
     }
     float roughness=.67;
     if(hasNormal){
-      // Decode Liquid A/G/R as normal X/Y and roughness.
+      // La paleta convierte A/G/R de Liquid en normal X/Y y rugosidad.
       vec3 material=texture(normalTex,texcoord).rgb;
       vec2 xy=material.rg*2.-1.;
       roughness=clamp(material.b,.16,.96);
@@ -219,7 +219,7 @@ function renderer(canvas){
     vec3 base=alb*(ambient+sun);
     float power=mix(24.,94.,wet);
     if(hasNormal && (surface==5||surface==0||surface==6)){
-      // Smooth sheet metal concentrates highlights. Wood and stone scatter them.
+      // Las chapas lisas concentran el reflejo. La madera y la piedra lo dispersan.
       float polish=1.-roughness;
       power=mix(8.,128.,polish*polish);
       spec*=mix(.26,1.52,polish);
@@ -342,7 +342,7 @@ function renderer(canvas){
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,plain);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
   gl.uniform1i(uniform('diffuseMap'),1);
-  // Filter oblique views to preserve distant facades and paving.
+  // El filtrado de vistas oblicuas conserva las fachadas y el empedrado al alejarse.
   const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic');
   const samples=anisotropy?min(8,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
   function texture(key,source=atlas.textures[key]){

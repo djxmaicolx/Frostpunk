@@ -303,7 +303,7 @@ local function advance(m,old,input,elapsed,balance,cap,incoming,busy)
                     assert(type(delta)=='number' and delta%1==0 and delta~=0 and math.abs(delta)<=50,'stock delta')
                     if name=='steamCores' and delta~=1 and delta~=5 then return false end
                     local current=input[name]
-                    if busy or output.change or output.spend>0 or not input.canSpend or not current then return false end
+                    if busy or output.change or output.spend>0 or not input.canSpend or input.canChange==false or not current then return false end
                     local target=current+delta
                     local capacity=input[name..'Capacity'] or 0
                     if target<0 or target>1000000 or delta>0 and capacity>0 and target>capacity then return false end
@@ -362,13 +362,46 @@ local function advance(m,old,input,elapsed,balance,cap,incoming,busy)
     return output
 end
 local mods,state,lastPanels,invalid={},nil,{},array()
-local function present(out)
+-- El adaptador recibe el índice original de lastPanels. Una ficha nativa
+-- nunca se duplica como ventana auxiliar ni cambia el destino de un botón.
+local sheetOwner
+local function configurePanels()
     if not presentPanel then return end
-    presentPanel(0,#out.panels,out.errors[1] or out.messages[1] or '')
+    local other,lines,buttons=false,0,0
+    for _,m in ipairs(mods) do
+        local b=m.b
+        if b.building and b.building.sheet then
+            assert(not sheetOwner and b.panel,'sheet owner')
+            sheetOwner=m.id
+            lines,buttons=#(b.panel.lines or {}),#(b.panel.buttons or {})
+            assert(lines>=1 and lines<=4 and buttons<=2,'sheet shape')
+        elseif b.panel then other=true end
+    end
+    presentPanel(-1,other,lines,buttons)
+end
+local function present(out,input)
+    if not presentPanel then return end
+    local regular,active,values={},0,{}
+    local id,model='',''
     for i,p in ipairs(out.panels) do
+        if p.mod~=sheetOwner then
+            regular[#regular+1]=i
+        elseif p.id==input.selectedId then
+            local ent=out.state.mods[p.mod].entities[p.id]
+            if ent and ent.native then
+                active,id,model=i,p.id,ent.template
+                for _,line in ipairs(p.lines) do values[#values+1]=line end
+                for _,button in ipairs(p.buttons) do values[#values+1]=button.label end
+            end
+        end
+    end
+    presentPanel(0,#regular,out.errors[1] or out.messages[1] or '',out.spend,out.change,
+        active,id,model,table.unpack(values))
+    for position,i in ipairs(regular) do
+        local p=out.panels[i]
         local labels={}
         for j,b in ipairs(p.buttons) do labels[j]=b.label end
-        presentPanel(i,p.title,table.concat(p.lines,'\r\n'),p.id,table.unpack(labels))
+        presentPanel(position,p.title,table.concat(p.lines,'\r\n'),p.id,i,table.unpack(labels))
     end
 end
 local function step(input)
@@ -415,7 +448,7 @@ local function step(input)
     end
     out.ms=millis()-start
     local json=encode(out,2097152)
-    present(out)
+    present(out,input)
     state,lastPanels=candidate,out.panels
     return json
 end
@@ -445,6 +478,7 @@ return function(raw,init)
         end
     elseif #mods>0 then
         invalid=result.errors
+        configurePanels()
         return 'OK'
     end
     return encode(result,8388608)

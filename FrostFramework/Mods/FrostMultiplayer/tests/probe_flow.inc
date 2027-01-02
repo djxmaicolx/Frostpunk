@@ -248,7 +248,14 @@ static void testPlan(NSView<FFCityMod> *mp,NSWindow *window,NSString *dir,FFOver
     MPProbe pulse={peer.room.token,peer.room.peerToken,{.25f,.5f},1,1,{0}};
     assert(MPSend(&peer.link,&peer.session,MPObservationPacket,&pulse,sizeof pulse));
     assert(MPTick(&peer,CACurrentMediaTime(),NULL));
-    for(int i=0;i<5;i++) pump(mp);
+    // A heartbeat stays fresh for 1.6 seconds. Wait for the response
+    // without adding 60 test frames after receiving it.
+    double until=CACurrentMediaTime()+1.5;
+    do {
+        [mp cityTick];
+        if([[mp valueForKey:@"showPointer"] boolValue] && [[mp valueForKey:@"showPin"] boolValue]) break;
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.005]];
+    } while(CACurrentMediaTime()<until);
     assert([[mp valueForKey:@"showPointer"] boolValue] && [[mp valueForKey:@"showPin"] boolValue]);
     puts("PASS host waits then enters 3D with remote cursor, no MP click");
     pulse.point.x=6;

@@ -387,7 +387,7 @@ struct CityList:View {
                     s.brush.tool = .raise
                     s.painting=true
                 } label: {Label(tr("Editar terreno"),systemImage:"paintbrush")}.buttonStyle(GameButton()).padding(.bottom,5)
-                Button {s.section = .land} label: {HStack { GameIcon(name:"location.north.circle");Text(tr("Editar Tierrahelada")) }}.buttonStyle(GameButton()).padding(.bottom,12)
+                Button {s.openAtlas(city:s.city.id)} label: {HStack { GameIcon(name:"location.north.circle");Text(tr("Editar Tierrahelada")) }}.buttonStyle(GameButton()).padding(.bottom,12)
                 Text(tr("ORIGINALES")).font(.headline).foregroundStyle(ice).padding(.bottom,5)
                 Text(tr("ESCENARIOS")).captionStyle().padding(.bottom,5)
                 ForEach(campaignOrder,id:\.self){name in

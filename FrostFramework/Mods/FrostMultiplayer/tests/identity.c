@@ -47,11 +47,14 @@ bool SteamAPI_ISteamNetworking_SendP2PPacket(void *p,uint64_t to,const void *dat
         const MPMessage *m=data;
         if(roomToken && m->header.type==MPHello) {
             roomHost=to;
-            replies[0].header=(MPHeader){MPMagic,MPVersion,MPAck,1,sizeof(MPGreeting),to,MPWall()};
+            replies[0].header=(MPHeader){MPMagic,MPVersion,MPAck,1,sizeof(MPGreeting),to,m->header.session};
             memcpy(replies[0].data,m->data,sizeof(MPGreeting));
             strcpy((char *)replies[0].data,"Ciudad del Norte");
-            replies[1].header=(MPHeader){MPMagic,MPVersion,MPLobby,2,sizeof(RoomPacket),to,MPWall()};
-            RoomPacket r={roomToken,0,6,1,2,Waiting};
+            replies[1].header=(MPHeader){MPMagic,MPVersion,MPLobby,2,sizeof(RoomPacket),to,m->header.session};
+            uint32_t fields[4];
+            memcpy(fields,packet,sizeof fields);
+            RoomPacket r={roomToken,0,fields[1]==1?MPOneCityRoom:MPTwoCitiesRoom,1,
+                          fields[2]|((fields[3]>>1)<<8),Waiting};
             memcpy(replies[1].data,&r,sizeof r);
             roomToken=0; replyIndex=0;
         } else if(m->header.type==MPLobby && replyIndex==2 && replies[1].header.sequence==2) {
@@ -86,3 +89,10 @@ void *SteamAPI_SteamFriends_v017(void) { return &token; }
 const char *SteamAPI_ISteamFriends_GetPersonaName(void *p) { return p==&token?"Capitán Norte":0; }
 bool SteamAPI_ISteamUser_BLoggedOn(void *p) { return p==&token; }
 uint64_t SteamAPI_ISteamUser_GetSteamID(void *p) { return p==&token?me:0; }
+static uint32_t missingDLC;
+void FakeMissingDLC(uint32_t value) { missingDLC=value; }
+void *SteamAPI_SteamApps_v008(void) { return &token; }
+bool SteamAPI_ISteamApps_BIsDlcInstalled(void *p,uint32_t id) {
+    assert(p==&token && (id==1125020 || id==1146960 || id==1147010));
+    return id!=missingDLC;
+}

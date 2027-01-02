@@ -1,5 +1,6 @@
 """Descubrimiento, dependencias y carga de mods por carpeta. Detección al inicio con preferencias explícitas opcionales."""
 import os
+from pathlib import Path
 import unicodedata
 import re
 import subprocess
@@ -36,11 +37,26 @@ def manifest(folder, pin=None):
     api.require(pin is None or pin == record['sha256'], 'MOD_MANIFEST_CHANGED')
     spec = api.parse_json(raw)
     api.require(isinstance(spec,dict), 'INVALID_MOD_MANIFEST')
+    if spec.get('type')=='bundle' and 'windows' in spec:
+
+
+        check_windows_target(spec)
+        if api.platform_io:
+            target=spec.pop('windows')
+            content=spec['content']
+            for entry in ('Native/mod.dylib',NATIVE_SOURCE):
+                _,item=api.read_verified(api.safe_path(folder,entry),
+                                         max_bytes=256*1024 if entry==NATIVE_SOURCE else MAX_BINARY)
+                require(item['sha256']==content.pop(entry),'MOD_BINARY_CHANGED '+spec['id'])
+            content[WINDOWS_NATIVE]=target['sha256']
+            spec.update(game_uuid=target['game_uuid'],nativeSignature=target['nativeSignature'])
     return spec,record['sha256']
 
 
 def package(folder, game_uuid, pin=None, checked=None):
     spec, digest = checked if checked is not None else manifest(folder,pin)
+    if api.platform_io:
+        return api.platform_io.native_package(folder,spec,digest)
     validate(spec, game_uuid)
     binary, info = api.read_verified(folder / 'mod.dylib', max_bytes=MAX_BINARY)
     api.require(info['sha256'] == spec.get('sha256'), 'MOD_BINARY_CHANGED')
@@ -58,19 +74,20 @@ def version(text):
 
 NATIVE = 'Native/mod.dylib'
 NATIVE_SOURCE = 'Native/Mod.m'
+WINDOWS_NATIVE = 'Native/mod.dll'
 
 
-
-
-LEGACY_EARLY_NATIVE = {('el_ultimo_otono_whatif','0.3.4'): (
-    '52b71bd7cc2d5b46702618939a034c6301310a1cd2942c13cbc23cb8b87c9497',
-    '74245d0218e4750c4d92b3b0e0a7dfe30150f552e5c15096901471b3fbc092ac',
-    'a3ceb0f203c94d92a9480f164dda9a3e64592dc8b00f2925c72f2b5c5bed51dd',
-    '7f53c6e3051d94bef0c02203329ab7ca8b7b38ef60ed9fbd65ad089927a6def2',
-    'e4cffef93bf22a7c610afd6599d60778221cba45a12b23487976b817eeee6892',
-    '12395d250d3c604225d58d03e5eceeba71026d3d819928257ee5cd5d3d85e56a',
-    '40266f07c52879ecb6440c13adb1e042524853d08f93fe6d304da9dd129847d1',
-)}
+def check_windows_target(spec):
+    target=spec['windows']
+    content=spec.get('content')
+    require(isinstance(content,dict) and {'Native/mod.dylib',NATIVE_SOURCE}<=content.keys()
+            and WINDOWS_NATIVE not in content and spec.get('framework')=='>=0.6'
+            and isinstance(spec.get('nativeSignature'),str)
+            and re.fullmatch('[a-f0-9]{768}',spec['nativeSignature'])
+            and isinstance(target,dict) and set(target)=={'game_uuid','sha256','nativeSignature'}
+            and all(isinstance(v,str) for v in target.values())
+            and HASH.fullmatch(target['game_uuid']) and HASH.fullmatch(target['sha256'])
+            and re.fullmatch('[a-f0-9]{768}',target['nativeSignature']),'MOD_WINDOWS_TARGET')
 GAMEPLAY = 'Gameplay/Gameplay.json'
 BEHAVIOR = 'Behaviors/main.json'
 TYPES = 'Buildings/Types.json'
@@ -82,6 +99,8 @@ CITY = re.compile(r'Maps/[a-z][a-z0-9_]{0,45}\.frostscene')
 ENDLESS = re.compile(r'Maps/[A-Za-z0-9_-]{1,96}\.frostendless\.json')
 TERRAIN = re.compile(r'Maps/[A-Za-z0-9_-]{1,96}\.frostterrain')
 TREE = re.compile(r'(?:Laws|Events|Technologies|Campaigns)/[A-Za-z0-9_-]{1,96}\.frosttree\.json')
+SELECTOR = re.compile(r'Menu/[A-Za-z0-9_-]{1,96}\.frostselector\.json')
+SELECTOR_ASSET = re.compile(r'Menu/Assets/[A-Za-z0-9_-]{1,96}\.(?:bin|dds)')
 CAMPAIGN = re.compile(r'Campaigns/[A-Za-z0-9_-]{1,96}\.frostcampaign\.json')
 CAMPAIGN_ASSET = re.compile(r'Campaigns/Assets/[A-Za-z0-9_-]{1,96}\.(?:bin|dds|texture)')
 CONFIG = re.compile(r'Config/[A-Za-z0-9_-]{1,96}\.frostconfig\.json')
@@ -192,13 +211,18 @@ def contents(folder,spec):
                 spec['cityProfile']==CITY_PROFILE,'CITY_LOCAL_PROFILE')
         extra.add('cityProfile')
     if 'buildingProfile' in spec:
-        require(not api.platform_io and not legacy and spec['buildingProfile'] in ('MacHome/1','MacHome/3')
+        import frostbuilding
+        require(not legacy and spec['buildingProfile'] in ('MacHome/1','MacHome/3')
+                and (spec['buildingProfile']!='MacHome/3' or frostbuilding.supports_building_sheet())
                 and BEHAVIOR in content and any(MAP.fullmatch(k) for k in content),
                 'BUILDING_PROFILE '+name)
         extra.add('buildingProfile')
     if not legacy and NATIVE in content:
         extra.update(('api','game_uuid','mainMenu','cityHUD'))
-        if NATIVE_SOURCE in content and 'nativeSignature' in spec:
+        if 'windows' in spec:
+            check_windows_target(spec)
+            extra.add('windows')
+        if (NATIVE_SOURCE in content or api.platform_io) and 'nativeSignature' in spec:
             extra.add('nativeSignature')
     require(re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,63}',name) and base<=spec.keys()<=base|extra and spec['id']==name and isinstance(spec['name'],str)
             and 0<len(spec['name'])<=96 and isinstance(spec.get('author',''),str)
@@ -207,7 +231,7 @@ def contents(folder,spec):
             and (int(spec['framework'][4:])<=34 or spec['framework'] in ('>=4.40','>=4.41','>=4.42','>=4.43','>=4.44','>=4.45','>=4.46','>=4.47','>=4.48','>=4.49','>=4.50','>=4.51')))),'MOD_MANIFEST '+name)
     version(spec['version'])
     packed=isinstance(folder,CityArchive) or isinstance(folder,getattr(api,'PackedFolder',()))
-    require(packed or (not os.path.lexists(folder/'mod.dylib')
+    require(packed or (not os.path.lexists(folder/'mod.dylib') and not os.path.lexists(folder/'mod.dll')
             and (NATIVE in content or not os.path.lexists(folder/'Native'))),'MOD_UNDECLARED_NATIVE '+name)
     if legacy:
         require(set(content)=={'gameplay','sha256'} and content['gameplay']=='Gameplay.json',
@@ -247,22 +271,42 @@ def contents(folder,spec):
                 expected='>=4.42'
             require((stable or roles or menu or terrain or spec['framework']==expected) and ('ff_static' not in pairs or len(pairs)==1) and
                     (TYPES in content or sum(bool(MAP.fullmatch(k)) for k in content)==1),'MOD_STATIC_PAIR '+name)
+        selectors=[key for key in content if SELECTOR.fullmatch(key)]
+        if selectors:
+
+
+            native = {NATIVE, WINDOWS_NATIVE if api.platform_io else NATIVE_SOURCE}
+            supplied = native.intersection(content)
+            require(not supplied or (supplied == native and 'nativeSignature' in spec),
+                    'MOD_SELECTOR_SIGNATURE_REQUIRED '+name)
+            require((not api.platform_io or getattr(api.platform_io,'scenario_groups',False))
+                    and not packed and not isinstance(folder,NamedBundle)
+                    and spec['framework']=='>=0.6' and len(selectors)==1
+                    and all(key in selectors or CONFIG.fullmatch(key) or key in supplied
+                            or SELECTOR_ASSET.fullmatch(key) for key in content),
+                    'MOD_SELECTOR_LAYOUT '+name)
+            assets = {key for key in content if SELECTOR_ASSET.fullmatch(key)}
+            recipe = selector_recipe(folder, selectors[0], content[selectors[0]])
+            declared = {item['file'] for field in ('templates','textures')
+                        for item in recipe.get(field, ())}
+            require(assets == declared, 'MOD_SELECTOR_ASSETS '+name)
         campaigns_decl=[k for k in content if CAMPAIGN.fullmatch(k)]
         require((not campaigns_decl or spec['framework']=='>=0.6'),'MOD_CAMPAIGN '+name)
         has_campaign_tree=bool(campaigns_decl) or any(k.startswith('Campaigns/') and TREE.fullmatch(k) for k in content)
         for key in content:
-            require((key==BEHAVIOR and spec['framework']=='>=0.6') or (CONFIG.fullmatch(key) and spec['framework']=='>=0.6') or (key in campaigns_decl) or (CAMPAIGN_ASSET.fullmatch(key) and spec['framework']=='>=0.6' and has_campaign_tree) or key in city or key in endless or key in menu or key in terrain or key in assets or key in (NATIVE,NATIVE_SOURCE,GAMEPLAY,TYPES) or MAP.fullmatch(key) or TREE.fullmatch(key),
+            require((key==BEHAVIOR and spec['framework']=='>=0.6') or (CONFIG.fullmatch(key) and spec['framework']=='>=0.6') or key in selectors or (selectors and SELECTOR_ASSET.fullmatch(key)) or (key in campaigns_decl) or (CAMPAIGN_ASSET.fullmatch(key) and spec['framework']=='>=0.6' and has_campaign_tree) or key in city or key in endless or key in menu or key in terrain or key in assets or key in (NATIVE,NATIVE_SOURCE,GAMEPLAY,TYPES) or MAP.fullmatch(key) or TREE.fullmatch(key),
                     'MOD_CONTENT_PATH '+name+' '+key)
     if NATIVE_SOURCE in content:
         require(not packed and not api.platform_io and NATIVE in content and ID.fullmatch(name),
                 'MOD_SOURCE_LAYOUT '+name)
-        if 'nativeSignature' in spec:
-            require(spec['framework']=='>=0.6' and isinstance(spec['nativeSignature'],str)
-                    and re.fullmatch('[a-f0-9]{768}',spec['nativeSignature']),
-                    'MOD_NATIVE_SIGNATURE_FORMAT '+name)
-        else:
-            require(content[NATIVE_SOURCE] in LEGACY_EARLY_NATIVE.get((name,spec['version']),()),
-                    'MOD_SOURCE_NOT_APPROVED '+name)
+        require('nativeSignature' in spec,'MOD_SOURCE_NOT_APPROVED '+name)
+        require(spec['framework']=='>=0.6' and isinstance(spec['nativeSignature'],str)
+                and re.fullmatch('[a-f0-9]{768}',spec['nativeSignature']),
+                'MOD_NATIVE_SIGNATURE_FORMAT '+name)
+    if api.platform_io and WINDOWS_NATIVE in content and 'nativeSignature' in spec:
+        require(not packed and spec['framework']=='>=0.6' and ID.fullmatch(name)
+                and isinstance(spec['nativeSignature'],str) and re.fullmatch('[a-f0-9]{768}',spec['nativeSignature']),
+                'MOD_NATIVE_SIGNATURE_FORMAT '+name)
     for digest in content.values():
         require(isinstance(digest,str) and HASH.fullmatch(digest),'MOD_INVALID_HASH '+name)
     return content
@@ -338,12 +382,36 @@ def build_early_native(folder, content, output, slot):
     return api.read_verified(dest,max_bytes=MAX_BINARY)
 
 
-def native_payload(spec):
+def native_payload(spec, *, windows=False):
     """Contrato firmado de código nativo. Los datos editables se validan por separado."""
     import json
     fields={key:spec[key] for key in ('id','version','api','game_uuid','gameVersion','framework')}
+    if windows:
+        fields['content']={WINDOWS_NATIVE:spec['content'][WINDOWS_NATIVE]}
+        return b'FrostFramework/NativeWindows/1\n'+json.dumps(fields,sort_keys=True,separators=(',',':')).encode('ascii')
     fields['content']={key:spec['content'][key] for key in (NATIVE_SOURCE,NATIVE)}
     return b'FrostFramework/Native/1\n'+json.dumps(fields,sort_keys=True,separators=(',',':')).encode('ascii')
+
+
+AUTHORS = Path(__file__).with_name('NativeAuthors.json')
+
+
+def release_author(name):
+    """Catálogo de distribución, cubierto por el inventario del cargador."""
+    if not AUTHORS.exists():
+        return None
+    catalog = api.parse_json(api.read_verified(AUTHORS, max_bytes=256*1024)[0])
+    require(isinstance(catalog,dict) and set(catalog)=={'format','authors'}
+            and type(catalog['format']) is int and catalog['format']==1
+            and isinstance(catalog['authors'],dict), 'MOD_NATIVE_CATALOG_INVALID')
+    authors = catalog['authors']
+    if name not in authors:
+        return None
+    value = authors[name]
+    require(isinstance(value,str) and len(value)<=8192 and re.fullmatch(
+            r'-----BEGIN PUBLIC KEY-----\n[A-Za-z0-9+/=\n]+-----END PUBLIC KEY-----\n?',value),
+            'MOD_NATIVE_KEY_INVALID '+name)
+    return value.encode('ascii')
 
 
 def verify_native_author(framework,output,spec):
@@ -352,9 +420,18 @@ def verify_native_author(framework,output,spec):
     import tempfile
     name=spec['id']
     key=api.safe_path(framework,'Runtime/NativeTrust/'+name+'.pem')
-    require(key.is_file(),'MOD_NATIVE_KEY_REQUIRED '+name+' · Runtime/NativeTrust/'+name+'.pem')
-    public=api.read_verified(key,max_bytes=8192)[0]
+
+    if key.exists():
+        public=api.read_verified(key,max_bytes=8192)[0]
+    else:
+        public=release_author(name)
+        require(public is not None,'MOD_NATIVE_KEY_REQUIRED '+name)
     require(public.startswith(b'-----BEGIN PUBLIC KEY-----'),'MOD_NATIVE_KEY_INVALID '+name)
+    if api.platform_io:
+        require(api.platform_io.verify_signature(public,bytes.fromhex(spec['nativeSignature']),
+                                                 native_payload(spec,windows=True)),
+                'MOD_NATIVE_SIGNATURE_INVALID '+name)
+        return
     with tempfile.TemporaryDirectory(dir=output) as temp:
         signer=Path(temp)/'public.pem'
         signature=Path(temp)/'signature'
@@ -364,6 +441,82 @@ def verify_native_author(framework,output,spec):
                                '-signature',str(signature)],input=native_payload(spec),
                               capture_output=True,timeout=5)
         require(result.returncode==0,'MOD_NATIVE_SIGNATURE_INVALID '+name)
+
+
+def selector_recipe(folder, key, digest):
+    """Leer las instrucciones declarativas del mod antes del plan de carga."""
+    import frostcampaign
+    raw,info=api.read_verified(api.safe_path(folder,key),max_bytes=api.MANIFEST_BYTES)
+    require(info['sha256']==digest,'MOD_SELECTOR_CHANGED '+folder.name)
+    recipe=api.parse_json(raw)
+    frostcampaign.validate_selector(recipe)
+    return recipe
+
+
+def _hosted_campaign(folder, spec, parent, game_uuid, match):
+    """Comprobar el contrato antes de incorporar la campaña al grafo normal."""
+    import frostcampaign
+    require(spec.get('type')=='bundle','MOD_CAMPAIGN_BUNDLE')
+    content=contents(folder,spec)
+    deps=spec['dependencies']
+    require(isinstance(deps,list) and len(deps)==1 and isinstance(deps[0],dict)
+            and set(deps[0])=={'id','version'} and deps[0]['id']==parent['id']
+            and isinstance(deps[0]['version'],str) and deps[0]['version'].startswith('>='),
+            'MOD_CAMPAIGN_DEPENDENCY')
+    require(version(deps[0]['version'][2:])<=version(parent['version']),'MOD_DEPENDENCY_VERSION')
+    if NATIVE in content:
+
+        require('nativeSignature' in spec and (NATIVE_SOURCE in content or
+                (api.platform_io and WINDOWS_NATIVE in content)),'MOD_CAMPAIGN_SIGNATURE_REQUIRED')
+        validate(dict(spec,type='native'),game_uuid)
+    recipes=[key for key in content if CAMPAIGN.fullmatch(key)]
+    require(len(recipes)==1 and BEHAVIOR not in content and
+            not any(key.startswith('Campaigns/') and TREE.fullmatch(key) for key in content),
+            'MOD_CAMPAIGN_CONTENT')
+    key=recipes[0]
+    raw,info=api.read_verified(api.safe_path(folder,key),max_bytes=api.DOCUMENT_BYTES)
+    require(info['sha256']==content[key],'CAMPAIGN_CHANGED')
+    frostcampaign.validate_hosted_campaign(api.parse_json(raw),folder.name,match)
+
+
+def _campaign_children(host, parent, query, preferences, occupied, missing, skipped, game_uuid):
+    """Un único nivel, sin registrar carpetas ajenas ni reactivar exclusiones."""
+    errors=(OSError,ValueError,RuntimeError,RecursionError,TypeError,KeyError)
+    try:
+        root=api.safe_path(host,query['source'])
+        if not root.exists():
+            return
+        children=sorted(root.iterdir(),key=lambda item:item.name)
+    except errors as error:
+        skipped.append(dict(id=host.name,reason='MOD_CAMPAIGN_DIRECTORY '+str(error)[:160]))
+        return
+    for path in children:
+        name=path.name
+        if name.startswith('.') or name.casefold().endswith('.disabled'):
+            continue
+        try:
+            require(not path.is_symlink(),'INDIRECT_MOD_PATH')
+            if not path.is_dir():
+                continue
+            spec,digest=manifest(api.safe_path(root,name))
+            folder=path if ID.fullmatch(name) else NamedBundle(path,spec)
+            name=folder.name
+            key=name.casefold()
+            if key in preferences:
+
+                if preferences[key] is None:
+                    continue
+                configured,pin=preferences[key]
+                missing.pop(configured,None)
+                require(configured==name,'MOD_ID_MISMATCH')
+                require(pin==digest,'MOD_MANIFEST_CHANGED')
+            _hosted_campaign(folder,spec,parent,game_uuid,query['match'])
+        except errors as error:
+            skipped.append(dict(id=name[:48],reason=str(error)[:200]))
+            continue
+        require(key not in occupied,'DUPLICATE_MOD_ID '+name)
+        occupied.add(key)
+        yield folder,spec
 
 
 def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, staged=(), isolated=False):
@@ -387,7 +540,7 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
                 if path.is_symlink():
                     skipped.append(dict(id=name[:48],reason='INDIRECT_MOD_PATH'))
                 elif path.is_dir():
-                    if not ID.fullmatch(name) and not api.platform_io and (path/'mod.json').is_file():
+                    if not ID.fullmatch(name) and (path/'mod.json').is_file():
                         try:
                             bundle = NamedBundle(api.safe_path(root, name), manifest(path)[0])
                         except errors as error:
@@ -409,8 +562,11 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
                         continue
                     import zipfile, zlib
                     try:
-                        city=read_archive(api.read_verified(path,max_bytes=api.ARCHIVE_BYTES)[0])
+                        cap=api.platform_io.ARCHIVE_LIMIT if api.platform_io else api.ARCHIVE_BYTES
+                        city=read_archive(api.read_verified(api.safe_path(root,name),max_bytes=cap)[0])
                     except (zipfile.BadZipFile,KeyError,zlib.error,EOFError,ValueError,RuntimeError,RecursionError,TypeError) as error:
+                        if api.platform_io:
+                            raise ValueError('MOD_INVALID_ZIP '+name[:48]) from error
                         skipped.append(dict(id=name[:48],reason='Extract the ZIP into Mods'+' · '+str(error)[:100]))
                         continue
                     if city.name in config:
@@ -424,14 +580,15 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
                     require(city.name.casefold() not in discovered,'DUPLICATE_MOD_ID')
                     discovered.add(city.name.casefold())
                     packed_bytes+=archive_size(city)
-                    require(packed_bytes<=api.ARCHIVE_BYTES,'ZIP_SESSION_SIZE')
+                    require(packed_bytes<=(api.platform_io.SESSION_LIMIT if api.platform_io else api.ARCHIVE_BYTES),'ZIP_SESSION_SIZE')
                     require(not os.path.lexists(root/city.name),'DUPLICATE_MOD_ID')
                     archives[city.name]=city
     except errors as error:
-        if staged or str(error) in ('CITY_SESSION_CONFLICT','DUPLICATE_MOD_ID','ZIP_SESSION_SIZE'):
+        if staged or api.platform_io or str(error) in ('CITY_SESSION_CONFLICT','DUPLICATE_MOD_ID','ZIP_SESSION_SIZE'):
             raise
         return dict(run=output.name, load=[], skipped=[dict(id='Enabled.json',reason=str(error)[:200])])
-    def activate(name,spec,binary,digest):
+    def activate(folder,spec,binary,digest):
+        name=folder.name
         slot = len(plan)
         api.require(spec['id'] == name, 'MOD_ID_MISMATCH')
         contributions=[]
@@ -445,21 +602,26 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
                 menu_templates.frost_ui.validate_hud(hud)
                 contributions.append(dict(prefix=hud['prefix'],cityHUD=hud))
             check_menus(menus+contributions)
-        dest = output / ('Mod-%d.dylib' % slot)
+        if api.platform_io:
+            api.platform_io.stage_native(output,slot,folder,spec,binary)
+        else:
+            dest = output / ('Mod-%d.dylib' % slot)
 
-        reader.write_bytes(dest, binary)
-        try:
-            subprocess.run(['/usr/bin/codesign', '--verify', '--strict', str(dest)],
-                           check=True, capture_output=True, timeout=5)
-        except errors:
-            dest.unlink(missing_ok=True)
-            raise
+            reader.write_bytes(dest, binary)
+            try:
+                subprocess.run(['/usr/bin/codesign', '--verify', '--strict', str(dest)],
+                               check=True, capture_output=True, timeout=5)
+            except errors:
+                dest.unlink(missing_ok=True)
+                raise
         if menus is not None:
             menus.extend(contributions)
         plan.append(dict(id=name, version=spec['version'], sha256=digest, slot=slot))
 
     packages = list(staged)
     candidates = [*config,*found]
+    preferences = dict.fromkeys(name.casefold() for name in config)
+    missing = {}
     if staged:
         names={folder.name for folder,_ in staged}
         if isolated:
@@ -492,6 +654,7 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
                     continue
                 pin = entry.get('sha256')
                 api.require(isinstance(pin, str) and HASH.fullmatch(pin), 'INVALID_MOD_PIN')
+                preferences[name.casefold()] = (name,pin)
             if name in archives:
                 is_gameplay=True
                 city=archives[name]
@@ -500,6 +663,10 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
                 packages.append((city,city.spec))
                 continue
             folder = named.get(name) or api.safe_path(root, name)
+            if not staged and name in config and not os.path.lexists(folder):
+
+                missing[name]=dict(id=name[:48],reason='MOD_NOT_FOUND')
+                continue
             is_gameplay = os.path.lexists(folder/'Gameplay.json')
             spec, digest = manifest(folder,pin)
             if name in named:
@@ -510,11 +677,29 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
                 packages.append((folder,spec))
                 continue
             spec, binary, _ = package(folder, game_uuid, checked=(spec,digest))
-            activate(name,spec,binary,spec['sha256'])
+            activate(folder,spec,binary,spec['sha256'])
         except errors as error:
+            if api.platform_io:
+                raise
             if is_gameplay:
                 raise ValueError('GAMEPLAY_PACKAGE '+name+' '+str(error)) from error
             skipped.append({'id': name[:48], 'reason': str(error)[:200]})
+    if not staged:
+        occupied=discovered | {name.casefold() for name in config if name not in missing}
+        roots=tuple(packages)
+        providers=set()
+        for folder,spec in roots:
+            for key,digest in contents(folder,spec).items():
+                if SELECTOR.fullmatch(key):
+                    query=selector_recipe(folder,key,digest)['registerCampaigns']
+                    providers.add(folder.name)
+                    packages.extend(_campaign_children(folder,spec,query,preferences,occupied,missing,skipped,game_uuid))
+
+        for folder,spec in roots:
+            if providers and any(CAMPAIGN.fullmatch(k) for k in spec['content']):
+                require(not any(isinstance(d,dict) and d.get('id') in providers
+                                for d in spec['dependencies']), 'MOD_CAMPAIGN_OUTSIDE_PROVIDER '+folder.name)
+        skipped.extend(missing.values())
 
 
     for folder,spec,content in resolve(packages,plan):
@@ -537,7 +722,7 @@ def prepare(framework, output, reader, game_uuid, menus=None, gameplay=None, *, 
                     detail=(getattr(error,'stderr',None) or b'')[:250].decode('utf-8','replace')
                     print('Native selector fallback',folder.name,type(error).__name__,detail,flush=True)
                     early=False
-            activate(folder.name,spec,binary,info['sha256'])
+            activate(folder,spec,binary,info['sha256'])
             if early:
                 plan[-1].update(early=True,reserve=content[NATIVE])
         gameplay.append((folder,spec,content))

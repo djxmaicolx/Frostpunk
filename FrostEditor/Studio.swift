@@ -24,6 +24,9 @@ final class Studio:ObservableObject {
     @Published var creationChoice = CreationTask.buildings
     @Published var creationSearch = ""
     @Published var newProjectSheet = false
+    @Published var templateSheet = false
+    @Published var templateCanvas = UUID()
+    func finishTemplate() { templateSheet = false }
     @Published var systemGroup = 0
     @Published var systemID = ""
     var treeRequest:String?
@@ -199,6 +202,10 @@ final class Studio:ObservableObject {
     }
     @Published var active = "mi_mod" { didSet { if oldValue != active { invalidate() } } }
     @Published var landSelection=""
+    @Published var landAtlasVisible=true
+    @Published var atlasPlace="all"
+    var landBookmarks=[String:(variant:String,site:String)]()
+    @Published var landRoute=(city:"",variant:"",site:"")
     @Published var treeSelection=""
     @Published var originalSheet:OriginalRequest?
     @Published var originalScenario = ""

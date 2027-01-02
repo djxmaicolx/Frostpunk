@@ -9,10 +9,12 @@ import sys
 import tempfile
 
 import uuid
+import universal_log
+import bridge_windows
 from release import RELEASE
 from platform_windows import prepare
 from city_windows import OUTPUT, clean_slots, direct, read
-from integration import parse_json, require, sha
+from integration import ARCHIVE_BYTES, parse_json, require, sha
 
 HOME=Path(__file__).resolve().parents[1]
 GAME=HOME.parent
@@ -85,6 +87,9 @@ def recover(root,home,token=None):
     names=set(receipt['files'])
     plugins=receipt.get('plugins',{})
     extra=set()
+    if 'scenario_sha256' in receipt:
+        extra.add('ScenarioGroups.bin')
+        require(sha(read(active/'ScenarioGroups.bin',1024*1024))==receipt['scenario_sha256'],'SCENARIO_CHANGED')
     if 'behavior_sha256' in receipt:
         extra.add('Behaviors.json')
         require(sha(read(active/'Behaviors.json',1024*1024))==receipt['behavior_sha256'],'BEHAVIOR_CHANGED')
@@ -97,7 +102,7 @@ def recover(root,home,token=None):
     links=[]
     for name in sorted(names):
         src,dest=active/name,root/name
-        require(sha(read(src,144*1024**2))==receipt['files'][name],'Recurso modificado · '+name)
+        require(sha(read(src,max(144*1024**2,ARCHIVE_BYTES)))==receipt['files'][name],'Recurso modificado · '+name)
         if os.path.lexists(dest):
             require(direct(dest).samefile(src),'Se ha sustituido '+name)
             links.append(dest)
@@ -124,6 +129,11 @@ def publish(root,home,files,info,plugins=()):
         stage=Path(tmp)/'verified'
         stage.mkdir()
         record=dict(schema='FrostSession/2',report=info,token=uuid.uuid4().hex,files={},plugins={})
+        if getattr(plugins,'scenarios',None):
+            data=plugins.scenarios
+            record['scenario_sha256']=sha(data)
+            (stage/'ScenarioGroups.bin').write_bytes(data)
+            require(read(stage/'ScenarioGroups.bin',1024*1024)==data,'SCENARIO_WRITE')
         if getattr(plugins,'behaviors',None):
             record['behavior_sha256']=sha(plugins.behaviors)
             require(record['behavior_sha256']==info['behaviors'],'BEHAVIOR_CHANGED')
@@ -164,6 +174,35 @@ _session=None
 
 
 _panels={}
+_documents=None
+
+
+def start_documents(token):
+    """Un buzón por sesión de un complemento autorizado. Los mapas se conservan aparte."""
+    global _documents
+    import editor_resources
+    require(_documents is None and uuid.UUID(token).hex==token,'MAP_SESSION')
+    sessions=HOME/'MapSessions'
+    sessions.mkdir(exist_ok=True)
+    output=direct(sessions,True)/token
+    output.mkdir()
+    _documents=editor_resources.Controller(HOME,output,())
+    log('MAP DOCUMENTS OK · '+token)
+
+
+def stop_documents():
+    global _documents
+    worker,_documents=_documents,None
+    if worker is not None:
+        try:
+            worker.close()
+            # No borrar proyectos ni solicitudes no recogidas en un cierre abrupto.
+            box=worker.documents.box
+            for path in (box,box.parent):
+                if path.exists() and not any(direct(path,True).iterdir()):
+                    path.rmdir()
+        except Exception as error:
+            log('MAP DOCUMENTS STOP · '+str(error)[:160])
 
 
 def open_panel(slot):
@@ -179,6 +218,8 @@ def on_exit():
     if not token:return
     try:
         with lock():
+            stop_documents()
+            bridge_windows.detach(token)
             if not recover(GAME,HOME,token):
                 raise RuntimeError('Sesión ausente o sustituida.')
         _session=None
@@ -205,12 +246,22 @@ def auto(pid):
         closed(pid)
         token=publish(GAME,HOME,files,info,plugins)
         try:
+            bridge_windows.attach(HOME,token,pid)
+            if getattr(plugins,'documents',None) is not None:
+                try:
+                    start_documents(token)
+                except Exception as error:
+                    stop_documents()
+                    log('MAP DOCUMENTS UNAVAILABLE · '+str(error)[:160])
+            universal_log.event(HOME,'Gameplay','PREPARED '+json.dumps(info,ensure_ascii=False))
             label='Sin mods' if not any(info.get(k) for k in ('packages','native','mods','maps','trees','configs')) else 'Mods'
             log(f'AUTO OK · Steam 1.6.2 · {label} · {len(files)//2} pares DAT/IDX · {token} · '+json.dumps(info))
             _panels.clear()
             _panels.update(getattr(plugins,"panels",{}))
             _session=token
         except BaseException:
+            stop_documents()
+            bridge_windows.detach(token)
             recover(GAME,HOME,token)
             raise
         return len(plugins)

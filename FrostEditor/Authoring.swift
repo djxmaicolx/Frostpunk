@@ -98,9 +98,11 @@ struct NavBar:View {
                 .border(active ? treeGold : treeSilver.opacity(0.3))
                 .overlay(alignment:.top) {
                     Rectangle().fill(active ? treeGold:treeBlack).frame(width:7,height:7).border(active ? treeGold:treeSilver)
-                        .rotationEffect(.degrees(45)).offset(y:-4)
+                        .rotationEffect(.degrees(45)).offset(y:-4).allowsHitTesting(false)
                 }.contentShape(Rectangle())
-        }.buttonStyle(.plain).onHover { hover=$0 ? item : nil }
+        }.buttonStyle(.plain).onHover { inside in
+            if inside { hover=item } else if hover==item { hover=nil }
+        }
             .accessibilityAddTraits(active ? .isSelected:[])
     }
     var body:some View {
@@ -124,6 +126,9 @@ struct NavBar:View {
             Spacer(minLength:0)
             HStack(spacing:10) {
                 Menu {
+                    Button(authorText("Plantillas universales…","Universal templates…")) {s.templateSheet=true}
+                        .keyboardShortcut("t",modifiers:[.command,.shift])
+                    Divider()
                     if let back=s.lastTool,back != s.section {
                         Button(authorText("Volver a ","Back to ")+back.toolLabel) {s.section=back}
                         Divider()

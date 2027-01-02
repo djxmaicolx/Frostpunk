@@ -89,11 +89,13 @@ struct StoryEdits: Codable, Equatable {
                 hooks[i]["choice"] = choice
             }
         }
+        let english=localization["781880b4"]
         for (language,entries) in localization {
             for key in entries.keys {
                 if let value = try text(language + "/" + key) { localization[language]?[key] = value }
             }
         }
+        if let english { SiteKit.refreshFallbacks(&localization,from:english) }
         guard pending.count == 0 else { throw Problem("La campaña ya no contiene una de las respuestas editadas.") }
         document["trees"] = trees
         document["scenarioHooks"] = hooks
@@ -121,7 +123,7 @@ struct CampaignDecision {
     func outcome(_ done:Set<String>) -> String { done.isSuperset(of:phases) ? success : failure }
 }
 
-private struct StoryIndex {
+struct StoryIndex {
     typealias Row = StoryEdits.Row
     struct Entry: Identifiable {
         let id, title, group:String
@@ -132,7 +134,7 @@ private struct StoryIndex {
     var localized = [String:[String:String]]()
     var decision:CampaignDecision?
     static let places = ["Rails":"Raíles","Crossing":"Cruce","Terminal":"Terminal","Store":"Almacén",
-                         "Train":"Tren","Station":"Estación","Plateau":"Meseta"]
+                         "Train":"Tren","Station":"Estación","Plateau":"Meseta","Spring":"Manantial"]
     static let originals: ([String:Row],[String:String]) = {
         guard let text = try? String(contentsOf:EditorRuntime.cache.appendingPathComponent("Trees/Base.js"),encoding:.utf8),
               text.hasPrefix("const DATA="), text.hasSuffix(";"),
@@ -150,44 +152,68 @@ private struct StoryIndex {
         guard let key = value as? String else { return "" }
         return originals.1[key] ?? (key.hasPrefix("@") ? "" : key)
     }
-    init(_ bytes:Data) throws {
+    init(_ bytes:Data, english:Bool = EditorLanguage.shared.english) throws {
         guard let doc = try JSONSerialization.jsonObject(with:bytes) as? Row,
               let trees = doc["trees"] as? [Row], let hooks = doc["scenarioHooks"] as? [Row] else {
             throw Problem("No se pudieron leer los eventos de la campaña.")
         }
         decision = CampaignDecision(hooks)
         localized = doc["localization"] as? [String:[String:String]] ?? [:]
+        let fallback=localized["781880b4"] ?? [:]
+        let primary=english ? fallback : localized["93d6426a"] ?? [:]
+        func translated(_ source:Row,_ fields:[String]) -> Row {
+            var result=source
+            for field in fields {
+                guard let ref=source[field] as? String, ref.hasPrefix("@") else { continue }
+                let key=String(ref.dropFirst())
+                if let text=primary[key] ?? fallback[key] { result[field]=["$text":text] }
+            }
+            return result
+        }
         for tree in trees {
             guard let id = tree["id"] as? String, var row = tree["set"] as? Row else { continue }
             let name = row["name"] as? String ?? ""
             let town = Self.places.first(where:{ name.hasSuffix($0.key) })?.value
             if tree["type"] as? String == "dilemma" {
                 let base = Self.originals.0[tree["copy"] as? String ?? ""]
-                for field in StoryEdits.headings where row[field] == nil { row[field] = base?[field] }
+                for field in StoryEdits.headings + ["foreground","background","dilemma_type"] where row[field] == nil { row[field] = base?[field] }
                 let fallback = id == decision?.failure ? "Obra inacabada" : town ?? "Dilema"
+                row=translated(row,StoryEdits.headings)
                 let title = Self.string(row["display"])
-                entries.append(Entry(id:id,title:title.isEmpty ? fallback:title,group:"Dilemas",row:row,choices:row["choices"] as? [Row] ?? []))
+                let choices=(row["choices"] as? [Row] ?? []).map { translated($0,StoryEdits.captions) }
+                entries.append(Entry(id:id,title:title.isEmpty ? fallback:title,group:"Dilemas",row:row,choices:choices))
             } else if tree["type"] as? String == "event" {
-                entries.append(Entry(id:id,title:town.map { "Llegada · " + $0 } ?? "Regreso al campamento",
-                                     group:"Eventos",row:row,choices:[]))
+                let title:String
+                switch name {
+                case "Site113_FrenchComplete": title = "Fin de la ruta francesa"
+                case "Site113_ReadJournal": title = "Leer diario"
+                case "Site113_ReturnToCamp": title = "Regreso al campamento"
+                case "Site113_RestoreResearch": title = "Recuperar investigaciones"
+                case "Site113_LastSignal": title = "La última transmisión"
+                case "Site113_FrenchArrival": title = "Los franceses han llegado"
+                case "Site113_BearArrival": title = "Llegada a la cueva de los osos polares"
+                default: title = town.map { "Llegada · " + $0 } ?? name
+                }
+                entries.append(Entry(id:id,title:title,group:"Eventos",row:row,choices:[]))
             }
         }
         for hook in hooks where hook["mode"] as? String == "replace_choice" {
             guard let id = hook["id"] as? String, let choice = hook["choice"] as? Row else { continue }
             let title = Self.string(Self.originals.0[id]?["display"])
             entries.append(Entry(id:id,title:(title.isEmpty ? "Informe" : title) + " · " + id.prefix(5),
-                                 group:"Informes",row:[:],choices:[choice]))
+                                 group:"Informes",row:[:],choices:[translated(choice,StoryEdits.captions)]))
         }
     }
 
     static func variable(_ key:String) -> String {
         let name = key.replacingOccurrences(of:"Site113",with:"")
         let labels = ["Verified":"Envío verificado","ReturnRequested":"Regreso solicitado","Winter":"Invierno",
+                      "ShipmentNoticeClosed":"Número de envío comprobado","MentionClosed":"Aviso sobre los núcleos entregado",
                       "Report":"Informe","Notified":"Aviso enviado","Cooperation":"Cooperación","GameEndingStarted":"Fin de la partida"]
         if let label = labels[name] { return label }
         for (base,place) in places where name.hasPrefix(base) {
             let status = String(name.dropFirst(base.count))
-            return place + " · " + (["Point":"punto obtenido","Seen":"visitado","Closed":"cerrado","Opened":"abierto"][status] ?? status)
+            return place + " · " + (["Point":"punto obtenido","Seen":"visitado","Closed":"cerrado","Opened":"abierto","Read":"leído"][status] ?? status)
         }
         return name
     }
@@ -197,6 +223,9 @@ private struct StoryIndex {
         var result = [String]()
         let terms = ["FrostpunkPriorityGroupEventTrigger":"Al recibir la orden de regreso",
             "FrostpunkExpeditionDestinationReachedEventTrigger":"Al llegar la expedición",
+            "FrostpunkExpeditionSiteStateChangedEventTrigger":"Al cambiar el estado del lugar",
+            "FrostpunkExploreSiteEffect":"Explorar el lugar",
+            "FrostpunkPeriodicEventTrigger":"A intervalos",
             "FrostpunkCurrentScenarioCheckExpression":"En esta campaña",
             "FrostpunkAddUnlockEffect":"Activar permiso","FrostpunkEndGameEffect":"Finalizar partida",
             "FrostpunkRevealWorldMapEntityEffect":"Revelar destino en Tierrahelada",
@@ -222,7 +251,16 @@ private struct StoryIndex {
                 let left = compare ? row["left"] as? Row : row
                 let rhs = row[compare ? "right":"value"] as? Row
                 let op = compare ? " = " : (row["operator"] as? Int == 1 ? " + " : " ← ")
-                title = Self.variable(left?["variable"] as? String ?? "") + op + String(rhs?["value"] as? Int ?? 0)
+                let target = left?["kind"] as? String == "FrostpunkEventExecutionCountExpression"
+                    ? "Ejecuciones del evento" : Self.variable(left?["variable"] as? String ?? "")
+                title = target + op + String(rhs?["value"] as? Int ?? 0)
+            case "FrostpunkExpeditionSitesOfTypeStateCheckExpression":
+                let type = row["site_type"] as? String ?? ""
+                let visit = entries.first { item in
+                    (item.row["triggers"] as? [Row])?.first?["template"] as? String == type
+                }
+                let place = (visit?.row["name"] as? String)?.replacingOccurrences(of:"Site113_Visit",with:"") ?? ""
+                title = (Self.places[place] ?? String(type.prefix(8))) + " · " + (row["state"] as? Int == 2 ? "agotado" : "visitado")
             case "BooleanOperationExpression":
                 title = lines(row["children"] as? [Row] ?? []).joined(separator:row["operator"] as? Int == 1 ? " o " : " y ")
             case "FrostpunkCreateDilemmaEffect","FrostpunkInvokeEventPriorityGroupEffect":
@@ -243,6 +281,7 @@ private struct StoryIndex {
 struct CampaignStories: View {
     @ObservedObject var s:Studio
     let source:Data
+    var compactOnly=false
     @State private var book:StoryIndex?
     @State private var error = ""
     @State private var query = ""
@@ -320,9 +359,25 @@ struct CampaignStories: View {
         edits.texts[item.id + "/display"] ?? item.title
     }
 
+    func stage(_ item:StoryIndex.Entry)->some View {
+        func text(_ row:Row,_ key:String)->Binding<String> {
+            let path=(row["id"] as? String ?? item.id)+"/"+key
+            let raw=StoryIndex.string(row[key])
+            return binding({$0.texts[path] ?? raw},{$0.texts[path]=$1==raw ? nil:$1})
+        }
+        let kind=item.row["dilemma_type"] as? Int
+        let sub=StoryIndex.string(item.row["subtitle"])
+        return DilemmaStage(title:text(item.row,"display"),story:text(item.row,"description"),
+            subtitle:sub.isEmpty ? nil:text(item.row,"subtitle"),answers:item.choices.map{text($0,"text")},
+            illustration:TemplateArt.layer(item.row["foreground"]),city:s.extra.campaign?.scene ?? "city",
+            full:kind==0,expedition:kind==3,backdrop:kind==0 ? TemplateArt.layer(item.row["background"]):nil)
+    }
+
     @ViewBuilder private func entry(_ book:StoryIndex,_ item:StoryIndex.Entry) -> some View {
         VStack(alignment:.leading,spacing:10) {
             if item.group == "Dilemas" {
+                stage(item)
+                DisclosureGroup(tr("Textos y restauración")) {
                 ForEach(StoryEdits.headings,id:\.self) { key in
                     let raw = StoryIndex.string(item.row[key])
                     if !raw.isEmpty || ["description","display"].contains(key) {
@@ -330,6 +385,7 @@ struct CampaignStories: View {
                         field(label[key] ?? key,item.id + "/" + key,raw,limit:key == "description" ? 14:3)
                     }
                 }
+            }
             }
             if item.group == "Informes" {
                 Text(tr("Esta respuesta sustituye a la opción original solo en esta campaña.")).foregroundStyle(dim)
@@ -380,7 +436,8 @@ struct CampaignStories: View {
             let parts = key.split(separator:"/").map(String.init)
             let place = parts.count > 1 ? StoryIndex.places[parts[1]] ?? parts[1] : ""
             let label = ["UnvisitedDescription":"Antes de llegar","Description":"Descripción","Outcome":"Resultado",
-                         "DepletedDescription":"Tras explorar"][parts.last ?? ""] ?? key
+                         "DepletedDescription":"Tras explorar","Name":"Nombre","Distant":"Antes de llegar",
+                         "Fishing":"Pesca","Camp":"Campamento de pesca","Empty":"Tras agotar las reservas"][parts.last ?? ""] ?? key
             let path = language + "/" + key
             if query.isEmpty || (place + label + (edits.texts[path] ?? rows[key] ?? "")).localizedStandardContains(query) {
                 field(place + " · " + label,path,rows[key] ?? "")
@@ -389,7 +446,7 @@ struct CampaignStories: View {
     }
 
     private func matches(_ item:StoryIndex.Entry) -> Bool {
-        guard item.group == group else { return false }
+        guard item.group == group, !compactOnly || item.row["dilemma_type"] as? Int == 1 else { return false }
         if query.isEmpty || caption(item).localizedStandardContains(query) { return true }
         for row in [item.row] + item.choices {
             let id = row["id"] as? String ?? item.id
@@ -407,9 +464,9 @@ struct CampaignStories: View {
                 Spacer()
                 Text(tr("\(edits.count) cambios")).foregroundStyle(dim)
             }
-            Picker(tr("Contenido"),selection:$group) {
+            if !compactOnly {Picker(tr("Contenido"),selection:$group) {
                 ForEach(["Dilemas","Eventos","Informes","Tierrahelada","Día 45"],id:\.self) { Text(tr($0)) }
-            }.labelsHidden().pickerStyle(.segmented).onChange(of:group) { _,_ in query = "" }
+            }.labelsHidden().pickerStyle(.segmented).onChange(of:group) { _,_ in query = "" }}
             if let book {
                 if group == "Día 45" { simulation(book) }
                 else {

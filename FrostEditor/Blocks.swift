@@ -507,4 +507,3 @@ final class BlockSession: ObservableObject {
         try Data(value.utf8).write(to: url, options: .atomic)
     }
 }
-

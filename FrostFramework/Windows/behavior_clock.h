@@ -10,7 +10,7 @@
 
 enum { FFWinLimit=1024, FFWinGame=0x2b8cfa0, FFWinTime=0x2b8f800,
        FFWinScenario=0x3fbf720, FFWinBuildings=0x2b992b8, FFWinHour=0x2b95b80,
-       FFWinEconomy=0x3fee5b8 };
+       FFWinEconomy=0x3fee5b8, FFWinSelectionSystem=0x3fef3a0 };
 
 typedef struct {
     uintptr_t state, timer, scenario, buildings, list;
@@ -81,6 +81,34 @@ static void ffWinHex(char out[33],const unsigned char bytes[16]) {
     }
     out[32]=0;
 }
+/* El PE registra SelectionSystem en 0x11694a8. Su controlador envía el Set
+   +2250 al panel 58 en 0x18096cd–0x1809724. La copia +2268 es la anterior
+   (0x160eb84). Un propietario único se comprueba en 0x19fb624. La lectura
+   no ejecuta UI ni comparte punteros con Lua o con la siguiente muestra. */
+typedef struct {
+    uintptr_t owner,list,target,controller,panel,panelList;
+    int32_t count;
+} FFWinSelection;
+static BOOL ffWinSelection(uintptr_t base,const FFWinScene *scene,FFWinSelection *s) {
+    memset(s,0,sizeof *s);
+    if(!ffWinRead(base+FFWinSelectionSystem,&s->owner,8) ||
+       !ffWinType(s->owner,base+0x1fc14c0) ||
+       !ffWinRead(s->owner+0x2258,&s->count,4) || s->count<0) return FALSE;
+    if(s->count!=1) return TRUE;
+    int32_t id,n;
+    uintptr_t owner,selected;
+    unsigned char opened;
+    return ffWinRead(s->owner+0x2250,&s->list,8) && ffWinAddress(s->list) &&
+        ffWinRead(s->list,&s->target,8) && ffWinAddress(s->target) &&
+        ffWinRead(scene->state+0x18,&s->controller,8) && ffWinType(s->controller,base+0x205dd38) &&
+        ffWinRead(s->controller+0x240,&s->panel,8) && ffWinType(s->panel,base+0x21308e8) &&
+        ffWinRead(s->panel+0x50,&owner,8) && owner==s->controller &&
+        ffWinRead(s->panel+0xc8,&id,4) && id==58 &&
+        ffWinRead(s->panel+0x30,&opened,1) && opened==1 &&
+        ffWinRead(s->panel+0xf0,&n,4) && n==1 &&
+        ffWinRead(s->panel+0xe8,&s->panelList,8) && ffWinAddress(s->panelList) &&
+        ffWinRead(s->panelList,&selected,8) && selected==s->target;
+}
 /* La economía es opcional. Se omite si cambian los importes o la tabla.
    Solo interesan las entradas visibles con nombre y GUID de catálogo. */
 static const char *const ffWinResources[][3]={
@@ -125,6 +153,8 @@ static BOOL ffWinSample(uintptr_t base,char *json,size_t capacity) {
     if(!json || !capacity || !ffWinProfile(base) || !ffWinScene(base,&s)) return FALSE;
     size_t count=(size_t)(s.cut<0?s.length:s.cut);
     FFWinStocks stock,confirm;
+    FFWinSelection selection,repeat;
+    BOOL selected=ffWinSelection(base,&s,&selection);
     BOOL economy=ffWinStocks(base,&stock);
     uintptr_t slots[FFWinLimit],again[FFWinLimit];
     FFWinIdentity rows[FFWinLimit], item;
@@ -137,6 +167,7 @@ static BOOL ffWinSample(uintptr_t base,char *json,size_t capacity) {
     for(size_t i=0;i<count;++i)
         if(!ffWinBuilding(base,slots[i],&item) || memcmp(&rows[i],&item,sizeof item)) return FALSE;
     economy=economy && ffWinStocks(base,&confirm) && !memcmp(&stock,&confirm,sizeof stock);
+    selected=selected && ffWinSelection(base,&s,&repeat) && !memcmp(&selection,&repeat,sizeof selection);
     if(!ffWinScene(base,&check) || memcmp(&s,&check,sizeof s)) return FALSE;
     int64_t hour=(int64_t)s.duration<<31;
     int64_t minutes=s.raw/hour*60+(s.raw%hour)*60/hour;
@@ -154,6 +185,18 @@ static BOOL ffWinSample(uintptr_t base,char *json,size_t capacity) {
     }
     if(capacity-used<3) return FALSE;
     json[used++]=']';
+    if(selected) {
+        /* Una selección múltiple o ajena al inventario devuelve una cadena
+           vacía. Si falla la doble lectura se omite selectedId por completo. */
+        char target[33]="";
+        for(size_t i=0;i<count;i++) if(slots[i]==selection.target) {
+            ffWinHex(target,rows[i].id);
+            break;
+        }
+        len=snprintf(json+used,capacity-used,",\"selectedId\":\"%s\"",target);
+        if(len<0 || (size_t)len>=capacity-used) return FALSE;
+        used+=(size_t)len;
+    }
     if(economy) for(unsigned j=0;j<6;++j) if(stock.amount[j]>=0) {
         len=snprintf(json+used,capacity-used,",\"%s\":%d",ffWinResources[j][0],stock.amount[j]);
         if(len<0 || (size_t)len>=capacity-used) return FALSE;

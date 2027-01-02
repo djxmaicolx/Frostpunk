@@ -26,12 +26,14 @@ OUTPUT=re.compile(rf'Mods/{ID}/(?:Config/(?:common|templates)_[0-9a-f]{{8}}\.fro
 CAMPAIGN_OUTPUT=re.compile(rf'Mods/{ID}/Campaigns/(?:[a-zA-Z0-9_]+\.frostcampaign\.json|Assets/[a-zA-Z0-9_]+\.(?:bin|dds))')
 SITE='el_ultimo_otono_whatif'
 SITE_NATIVE={
-    'Native/Mod.m':'52b71bd7cc2d5b46702618939a034c6301310a1cd2942c13cbc23cb8b87c9497',
+    'Native/Mod.m':'40266f07c52879ecb6440c13adb1e042524853d08f93fe6d304da9dd129847d1',
     'Native/mod.dylib':'0f799ce41844c02434153f371e47dd1b232d7667d733d8f714ba2f5b9118b73d',
 }
+# Las dos fuentes revisadas de Site113 comparten la misma biblioteca de reserva.
+SITE_SOURCES=(SITE_NATIVE['Native/Mod.m'],'12395d250d3c604225d58d03e5eceeba71026d3d819928257ee5cd5d3d85e56a')
 OLD_OUTPUT=re.compile(rf'Mods/{ID}/(?:Gameplay|mod)\.json|Maps/{ID}\.frost(?:design|map|tree)\.json')
 TOOLS = {
-    'Developer/AppEntry/mods.py':'513e8a9284cddc8c4d14e597d93c72d0e3e7f19e56e209a934a6aad7ab4e98f7',
+    'Developer/AppEntry/mods.py':'661a15a052f59576338896c0af68d2f62f4b092216b652b71fff7c443c2699a2',
     'Developer/AppEntry/menu_templates.py':'4373fc2eb1fa2c5ba1cd861f959d68c62489b191a6987c5b1bb02b6bc56d5e1c',
     'Developer/AppEntry/frost_ui.py':'05675f33a41c225bba5e6c3e64d9b138a31682216e31e0b8ab99f3414ef43201',
     'Developer/AppEntry/DeveloperR2.json':'55c366b609d6c3218f3f91224b777e501998e9d805b4dc6b80b0f0d2c2938747',
@@ -345,7 +347,12 @@ def use_development_profile():
     frostbuilding.use_editor_types(types,hashlib.sha256(types).hexdigest())
 
 
-def validate(stage, live=False):
+def validate(stage, live=False, *, native_zip=None):
+    with tempfile.TemporaryDirectory() as work:
+        return validate_files(stage,live,Path(work).resolve(),native_zip)
+
+
+def validate_files(stage, live, work, native_zip):
     construction=verify('Developer/')
     building=False
     sys.path.append(str(CODE))
@@ -418,12 +425,17 @@ def validate(stage, live=False):
     files={}
     declared={}
     scene=None
+    expansion=False
+    windows='Native/mod.dll'
     for f in sorted(stage.rglob('*')):
         checked(f)
         if f.is_dir():
             continue
         rel=f.relative_to(stage).as_posix()
-        site_native=rel in ('Mods/'+SITE+'/'+key for key in SITE_NATIVE)
+        if rel in ('Expansion/cover.png','Expansion/card.json'):
+            expansion=True
+            continue
+        site_native=rel in ('Mods/'+SITE+'/'+key for key in (*SITE_NATIVE,windows))
         campaign=CAMPAIGN_OUTPUT.fullmatch(rel)
         if campaign or site_native:
             require(not live and (CODE/'frostcampaign.py').is_file(),'Las campañas necesitan el lector de FrostFramework 0.6 y una validación aislada.')
@@ -458,11 +470,19 @@ def validate(stage, live=False):
             declared[rel]=digest
             for key,sha in mods.contents(f.parent,spec).items():
                 if key in SITE_NATIVE:
-                    require(not live and spec.get('id')==SITE and spec.get('version')=='0.3.4'
-                            and 'Campaigns/site113.frostcampaign.json' in spec['content']
-                            and all(spec['content'].get(k)==v for k,v in SITE_NATIVE.items()),
-                            'Solo se acepta el controlador revisado de Site113 0.3.4.')
+                    # mods.prepare verifica la firma local antes de invocar el compilador.
+                    signed='nativeSignature' in spec and hasattr(mods,'verify_native_author')
+                    legacy=(spec.get('version')=='0.3.4' and spec['content'].get('Native/Mod.m') in SITE_SOURCES
+                            and spec['content'].get('Native/mod.dylib')==SITE_NATIVE['Native/mod.dylib'])
+                    require(not live and spec.get('id')==SITE and (signed or legacy)
+                            and 'Campaigns/site113.frostcampaign.json' in spec['content'],
+                            'Se necesita un controlador firmado de Site113 o una versión antigua compatible.')
                 declared[str(Path(rel).parent/key)]=sha
+            if 'windows' in spec:
+                require(not live and spec.get('id')==SITE and hasattr(mods,'check_windows_target'),
+                        'El paquete de campaña necesita FrostFramework 0.6 con adaptadores de ambos sistemas.')
+                mods.check_windows_target(spec)
+                declared[str(f.parent.relative_to(stage)/windows)]=spec['windows']['sha256']
         elif f.name.endswith(SUFFIXES):
             require(scene is None,'El proyecto solo admite una escena.')
             plan=api.read_json(f)
@@ -476,18 +496,31 @@ def validate(stage, live=False):
     if campaigns:
         require(not live and len(staged)==len(campaigns)==1 and (staged[0][1]['id']==SITE)==native_site,
                 'Exporta una campaña por proyecto y conserva el controlador de Site113.')
+        world=api.read_json(stage/campaigns[0]).get('worldmap')
+        if isinstance(world,dict) and isinstance(world.get('variations'),dict):
+            import frostcampaign
+            require(hasattr(frostcampaign,'_world_variations'),
+                    'Actualiza FrostFramework 0.6 a una revisión que admita variantes de Tierrahelada por nombre.')
+    hosted=native_site and bool(campaigns) and 'windows' in staged[0][1]
+    require(not expansion or hosted,'La portada de Expansiones requiere la variante actual de What If.')
+    require(not native_site or hosted or native_zip is None,'La referencia anterior de Site113 requiere una carpeta local.')
+    game_uuid=api.r2_reference()['baseline']['game_uuid']
+    if hosted:
+        require(hasattr(mods,'_hosted_campaign') and hasattr(mods,'SELECTOR_ASSET'),
+                'Actualiza FrostFramework 0.6 para validar la ficha de Expansiones.')
+        import campaign_export
+        staged.append(campaign_export.provider(ROOT,stage,work,staged[0],game_uuid))
     packages=[]
     # Validar también las dependencias nativas sin cargar código ni publicar archivos.
     menus=[]
-    with tempfile.TemporaryDirectory() as work:
-        result=mods.prepare(ROOT,Path(work).resolve(),PrivateCopy,api.r2_reference()['baseline']['game_uuid'],
-                            menus,packages,staged=staged,isolated=not live)
-        if native_site:
-            require(any(row['id']==SITE and row.get('early') and row.get('reserve')==SITE_NATIVE['Native/mod.dylib']
-                        for row in result['load']),'Falta el controlador temprano de Site113. Comprueba Xcode.')
-            print('Site113 · controlador compilado en privado y reserva verificada')
-        if live:
-            require(not result['skipped'],'Revisa los mods instalados · '+str(result['skipped'][:1]))
+    result=mods.prepare(ROOT,work,PrivateCopy,game_uuid,menus,packages,staged=staged,isolated=not live)
+    if native_site:
+        for folder,spec in staged:
+            require(any(row['id']==spec['id'] and row.get('early') and row.get('reserve')==spec['content']['Native/mod.dylib']
+                        for row in result['load']),'Falta el controlador temprano de '+folder.name+'. Comprueba Xcode.')
+        print('Site113 · controladores compilados en privado y reservas verificadas')
+    if live:
+        require(not result['skipped'],'Revisa los mods instalados · '+str(result['skipped'][:1]))
     if old and mixed:
         require(mods.behavior_plan(packages),"No se ha podido compilar el plan.")
         # El contrato 0.6 ya ha comprobado el paquete. El compilador de datos
@@ -518,6 +551,8 @@ def validate(stage, live=False):
         raise
     if campaigns:
         require(len(report.get('campaigns',[]))==1,'No se compiló la campaña.')
+        if hosted:
+            require(report.get('campaignHosts')==[campaign_export.HOST],'No se compiló el selector de Expansiones.')
         print('FrostCampaign/1 · ciudad y Tierrahelada compiladas · '+('Site113' if native_site else 'selector general'))
     if building:
         require(report.get('building'),'No se pudo registrar el edificio. Revisa las plantillas de Taller en Un nuevo hogar.')
@@ -593,6 +628,8 @@ def validate(stage, live=False):
             print('Aviso ·',key,'·',model['degenerateUV'],'triángulos sin base UV. Se usó una tangente auxiliar.')
     markers=report.get('maps',{}).get(scene,{}).get('markers',{})
     require(not sum(markers.values()),'Hay marcadores sin representación en FrostMaps. Desactívalos antes de exportar.')
+    if hosted and native_zip is not None:
+        campaign_export.write_archive(native_zip,staged[0],staged[1],files)
     return files,None if independent else scene
 
 
@@ -923,10 +960,9 @@ def main(action,*args):
                 print('Prueba preparada. Abre una partida nueva. Al cerrar el juego usa Retirar prueba.')
         else:
             require(action in ('check','zip'),'Operación desconocida')
-            files,scene=validate(stage)
-            if action=='zip':
-                require(not any('/Native/' in key for key in files),'Site113 requiere una carpeta local.')
-                out=stage.parent/'export.zip'
+            out=stage.parent/'export.zip'
+            files,scene=validate(stage,native_zip=out if action=='zip' else None)
+            if action=='zip' and not any('/Native/' in key for key in files):
                 with zipfile.ZipFile(out,'x',zipfile.ZIP_DEFLATED) as z:
                     city=any(k.endswith('.frostscene') for k in files)
                     behavior=any(key.endswith('/'+BEHAVIOR) for key in files)

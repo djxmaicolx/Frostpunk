@@ -1,6 +1,41 @@
 import SwiftUI
 import ImageIO
 
+actor LibraryIndexReader {
+    static let shared=LibraryIndexReader()
+    private struct FileStamp:Equatable {
+        let url:URL, number:UInt64, size:UInt64, modified:Date
+        init?(_ file:URL) {
+            url=file.resolvingSymlinksInPath()
+            guard let attrs=try? FileManager.default.attributesOfItem(atPath:url.path),
+                  let id=attrs[.systemFileNumber] as? NSNumber, let bytes=attrs[.size] as? NSNumber,
+                  let date=attrs[.modificationDate] as? Date else {return nil}
+            number=id.uint64Value
+            size=bytes.uint64Value
+            modified=date
+        }
+    }
+    private var current:(folder:URL,index:FileStamp,receipt:FileStamp,task:Task<ResourceIndex,Error>)?
+
+    func read(_ folder:URL,refresh:Bool=false) async throws -> ResourceIndex {
+        guard let index=FileStamp(folder.deletingLastPathComponent().appendingPathComponent("index.js")),
+              let receipt=FileStamp(folder.appendingPathComponent("Ready.json")) else {
+            current=nil
+            return try ResourceIndex(folder:folder)
+        }
+        if !refresh,let current,current.folder==folder,current.index==index,current.receipt==receipt {
+            return try await current.task.value
+        }
+        let task=Task.detached(priority:.userInitiated){try ResourceIndex(folder:folder)}
+        current=(folder,index,receipt,task)
+        do {return try await task.value}
+        catch {
+            if current?.task==task {current=nil}
+            throw error
+        }
+    }
+}
+
 // Parse the container as data without executing cached scripts.
 struct ResourceIndex {
     struct Item: Decodable {
@@ -39,6 +74,7 @@ struct ResourceIndex {
         struct Source:Decodable {let reader:String}
         let inventory:String, source:Source
     }
+    let art:LibraryCompositions
     let root:URL, rows:[Item], types:[String], terms:[String], counts:[String:Int]
     static func fold(_ text:String)->String {
         text.folding(options:[.caseInsensitive,.diacriticInsensitive],locale:Locale(identifier:"es"))
@@ -70,10 +106,17 @@ struct ResourceIndex {
         else {throw Problem("El catálogo y su inventario de recursos no coinciden.")}
         self.root=root
         rows=doc.items
+        var artwork=LibraryCompositions()
+        if index==nil,!doc.items.isEmpty {
+            do {artwork=try LibraryCompositions(root:root,fingerprint:digest(data),items:doc.items)}
+            catch {artwork.unavailable=true}
+        }
+        art=artwork
         var totals=[String:Int]()
         for row in rows {
             totals[row.type,default:0]+=1
-            if row.ending {totals["@end",default:0]+=1}
+            if row.ending || artwork.endings.contains(row.path) {totals["@end",default:0]+=1}
+            if artwork.own(row)?.composite==true {totals["@layers",default:0]+=1}
         }
         counts=totals
         types=Set(doc.items.map(\.type)).sorted()
@@ -81,6 +124,8 @@ struct ResourceIndex {
         terms=doc.items.map { i in
             var fields=[i.id,i.title,i.type,i.group,i.name,i.origin,i.pack,i.info ?? "",i.path,i.editor ?? "",i.sha ?? ""]+i.tags
             fields.append(LibraryText.label(i.title,true))
+            fields += artwork.terms(i)
+            if let tags=artwork.tags[i.path] {fields += tags + tags.compactMap{labels[$0]}}
             fields += ([i.type,i.group,i.origin]+i.tags).compactMap{labels[$0]}
             return Self.fold(fields.joined(separator:" "))
         }
@@ -160,27 +205,30 @@ extension ResourceIndex {
         for (i,r) in rows.enumerated() {
             if i%256==0 {try Task.checkCancellation()}
             switch filter.type {
-            case "@end": if !r.ending {continue}
+            case "@end": if !r.ending && !art.endings.contains(r.path) {continue}
+            case "@layers": if art.own(r)?.composite != true {continue}
             case "@fav": if !favorites.contains(r.path) {continue}
             case "":break
             default:if filter.type != r.type {continue}
             }
-            if filter.preview && !r.hasPreview {continue}
+            if filter.preview && !r.hasPreview && art.links[r.path]?.isEmpty != false {continue}
             if !words.allSatisfy({terms[i].contains($0)}) {continue}
+            let tags=art.tags[r.path] ?? r.tags
             var mask=0
             if !filter.group.isEmpty && r.group != filter.group {mask |= 1}
             if !filter.origin.isEmpty && r.origin != filter.origin {mask |= 2}
             if !filter.pack.isEmpty && r.pack != filter.pack {mask |= 4}
-            if !filter.tag.isEmpty && !r.tags.contains(filter.tag) {mask |= 8}
+            if !filter.tag.isEmpty && !tags.contains(filter.tag) {mask |= 8}
             if mask & 14 == 0 {result.facets[0][r.group,default:0]+=1}
             if mask & 13 == 0 {result.facets[1][r.origin,default:0]+=1}
             if mask & 11 == 0 {result.facets[2][r.pack,default:0]+=1}
-            if mask & 7 == 0 {for t in r.tags {result.facets[3][t,default:0]+=1}}
+            if mask & 7 == 0 {for t in tags {result.facets[3][t,default:0]+=1}}
             guard mask==0 else {continue}
             result.indices.append(i)
-            let title=LibraryText.label(r.title,english)
+            let scene=art.own(r)
+            let title=scene?.label(english) ?? LibraryText.label(r.title,english)
             names[i]=title.lowercased()
-            let format=r.image != nil ? 0 : r.audio ? 4 : 8
+            let format=scene?.composite==true ? (scene?.ship==true ? -2:-1) : r.image != nil || scene != nil ? 0 : r.audio ? 4 : 8
             let source=r.origin=="Histórico" ? 3 : r.origin=="FrostEditor" ? 2 : 0
             if words.isEmpty && r.origin=="Steam" && r.image != nil && (r.type=="Imágenes" || r.type=="Modelos"),let rank=Self.featured[r.id] {ranks[i]=rank}
             else {

@@ -34,6 +34,10 @@ def update_origin(folder,raw):
             and isinstance(sig['signature'],str) and re.fullmatch('[0-9a-f]{2,2048}',sig['signature']),
             'UPDATE_SIGNATURE_FORMAT')
     public = sig['publicKey'].encode('ascii')
+    if api.platform_io:
+        require(api.platform_io.verify_signature(public,bytes.fromhex(sig['signature']),b'FrostUpdate/2\n'+raw),
+                'UPDATE_SIGNATURE_INVALID')
+        return 'team' if api.sha(public)==TEAM_KEY_SHA else 'third-party'
     with tempfile.TemporaryDirectory() as work:
         key,signature = Path(work)/'public.pem',Path(work)/'signature'
         key.write_bytes(public)
@@ -311,15 +315,14 @@ def compose(layer, compiled, *, composer=None):
     protected,texts,report = layer
     payload,info = compiled
     building=info.get('building')
-    if api.platform_io and info.get('types'):
-        require(not building and not info.get('buildingApplied') and not report,'TYPES_UPDATE_CONFLICT')
-        payload=api.platform_io.register_types(payload,info['types'])
-        info['buildingApplied']=True
-        return payload,info
-    if building or info.get("types"):
+    windows_buildings=bool(api.platform_io and (building or info.get('types')))
+    if windows_buildings:
+        require(not info.get('buildingApplied') and not (building and info.get('types')),'TYPES_UPDATE_CONFLICT')
+        require(not (building and report),'BUILDING_UPDATE_CONFLICT')
+    elif building or info.get("types"):
         require(not info.get('buildingApplied') and not api.platform_io and
                 session_composer.is_frost162_report(report),'BUILDING_REQUIRES_FROST162')
-    if not report:
+    if not report and not windows_buildings:
         return compiled
     bus = composer if composer is not None else getattr(info, 'composer', None)
     if bus is not None:
@@ -408,6 +411,9 @@ def compose(layer, compiled, *, composer=None):
                 conflicts.append(f'{family}/{key:08x}')
             bus.put_member(family, key, output, allow_replace=True, owner='frost162', mode='FULL_REPLACE', based_on_update=True)
     payload = bus.payload
+    if windows_buildings:
+        require(not conflicts,'TYPES_UPDATE_CONFLICT')
+        api.platform_io.seed_buildings(payload,info.get('types',()),composer=bus)
     if building:
         import frostbuilding
         require(not conflicts,'BUILDING_UPDATE_CONFLICT')
@@ -418,6 +424,7 @@ def compose(layer, compiled, *, composer=None):
         require(not conflicts,'TYPES_UPDATE_CONFLICT')
         payload=frostbuilding.register_types(payload,info['types'],composer=bus)
         info['buildingApplied']=True
-    info['updates'] = report
-    info['updatePriority'] = conflicts
+    if report:
+        info['updates'] = report
+        info['updatePriority'] = conflicts
     return payload,info

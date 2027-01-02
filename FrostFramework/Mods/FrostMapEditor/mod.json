@@ -1,0 +1,56 @@
+{
+  "id": "FrostMapEditor",
+  "version": "0.4.0",
+  "api": 1,
+  "game_uuid": "381A9DB7-5849-39B1-85BC-208861544E41",
+  "mainMenu": {
+    "schema": 4,
+    "prefix": "FFME",
+    "title": "Editor de mapas",
+    "pages": {
+      "CHOICE": {
+        "title": "Editor de mapas",
+        "choices": [
+          [
+            "Nuevo",
+            "desde un mapa del juego",
+            "6 mapas de historia · Lienzo vacío"
+          ],
+          [
+            "Abrir mapa",
+            "personalizado",
+            "Mis mapas"
+          ]
+        ]
+      },
+      "BLOCKED": {
+        "title": "No se pudo abrir el mapa",
+        "choices": [
+          [
+            "Nuevo",
+            "desde un mapa del juego",
+            "6 mapas de historia · Lienzo vacío"
+          ],
+          [
+            "Abrir mapa",
+            "personalizado",
+            "Mis mapas"
+          ]
+        ]
+      }
+    }
+  },
+  "sha256": "281d4a34a7d21679450aef5989318d3d5f22a5c676f00ceac44f7779c814e3fe",
+  "mapEditor": "4a271563385a18f62a1e98eee04c9c6982b8329fbc4b6eb0ca727bd35e9a2282",
+  "name": "Editor de mapas",
+  "description": "Editor de mapas integrado en FrostFramework 0.6",
+  "localFiles": {
+    "Story/textures-s3.dat": "03a8589fa4e3f6ccf44c15f71a6393ec275c2b3c445461e78c2ceeca110e21c4",
+    "Story/textures-s3.idx": "efb38aaa6da18be2a2fc9f5b262800d01000e55a07295be3bcb4f8492f7f6954"
+  },
+  "sceneFiles": {
+    "scenes_001.dat": "2a8da4f98fc83bb209e97a19df4345c2169c93856a1a661148ea3ef203ec09b5",
+    "scenes_001.idx": "e2b02cc70007c23ad320045e399e1292fd102d98abab136fdacf193bb6a50135"
+  },
+  "mapRecipe": "3f3887fc5e6d670129f9aa976b94a36d082bab7310941d08bfdf9093dd6de43c"
+}

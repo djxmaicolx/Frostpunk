@@ -61,14 +61,14 @@ The five projects passed offline composition, mounting and restoration on the ma
 
 ## Export a gameplay script
 
-Use a local LuaJIT 2.1 library that matches your Python process. Set `LUAJIT_LIB` to its path. The exporter reads the original macOS framework ZIP to validate the common source profile. You can use the resulting data plan on either tested platform.
+Use a local LuaJIT 2.1 library that matches your Python process. Set `LUAJIT_LIB` to its path. The exporter verifies the [current macOS framework ZIP](../downloads/FrostFramework-0.6-macOS.zip) and reads its gameplay profile. The Windows package uses the same profile. Test your finished plan in each game you intend to support.
 
 ```sh
 python3 -B sdk/export.py --framework downloads/FrostFramework-0.6-macOS.zip \
   --luajit "$LUAJIT_LIB" --output Gameplay.json examples/gameplay/MedicalPost.lua
 ```
 
-The exported plan starts disabled. Review the changes, set the intended owner's `enabled` flag to `true` and place the plan at `FrostFramework/Mods/Gameplay.json`. To combine compatible changes or remove the plan, follow the [gameplay guide](../docs/gameplay.md). Two examples that edit the same field conflict even if their values agree.
+The authoring tool exports a draft with all changes disabled. Before distribution, review the values and set the intended owner's `enabled` flag to `true`. Players copy the finished `Gameplay.json` into `FrostFramework/Mods` and start the game. To combine compatible changes or remove the plan, follow the [gameplay guide](../docs/gameplay.md). Two examples that edit the same field conflict even if their values agree.
 
 | Example | What it does |
 | --- | --- |
@@ -107,7 +107,7 @@ The exported plan starts disabled. Review the changes, set the intended owner's 
 
 ### Test a change
 
-Close the game before adding or removing files. Use the [installation guide](../docs/install.md) for your platform. For a packaged data mod, place only its ZIP in `FrostFramework/Mods`. Start in AUTO mode, check the intended setting in the relevant scenario, then quit and remove the test file. Compare the original in a new city.
+Close the game before adding or removing files. Use the [installation guide](../docs/install.md) for your platform. For a packaged data mod, place only its ZIP in `FrostFramework/Mods`. Start the game, check the intended setting in the relevant scenario, then quit and remove the test file. Compare the original in a new city.
 
 The 22 individual data files and 32 gameplay scripts passed offline preparation with FrostFramework 0.6 on Steam macOS 1.6.1 with Frost162 1.0.1 and the Windows x64 1.6.2 reader for build 20303936. The scripts also passed LuaJIT export and a check of the resulting fields on macOS. These checks cover composition and data, with individual play tests still pending. Some examples require the relevant scenario, expansion or building.
 

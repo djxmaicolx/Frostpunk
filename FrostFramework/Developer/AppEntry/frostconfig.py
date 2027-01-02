@@ -64,6 +64,9 @@ def get_f4_codec(family, ident):
         except ImportError:
             continue
 
+    if api.platform_io or Path(__file__).with_name('Manifest.json').exists():
+        return None
+
     for anc in Path(__file__).resolve().parents:
         configs_dir = anc / 'FrostLibrary' / 'Tools' / 'configs'
         if configs_dir.is_dir():

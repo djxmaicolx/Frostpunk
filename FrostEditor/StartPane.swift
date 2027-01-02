@@ -177,9 +177,11 @@ struct InitialList: View {
       })
   }
   var body: some View {
+    let campaign = tech ? s.extra.campaign : nil
     let table = names
+    let hidden=campaign?.progression?.omitted ?? []
     let ids = table.keys.filter {
-      query.isEmpty || table[$0]!.localizedStandardContains(query) || $0.contains(query)
+      (query.isEmpty || tr(table[$0]!).localizedStandardContains(query) || table[$0]!.localizedStandardContains(query) || $0.contains(query))
     }.sorted {
       table[$0] == table[$1]
         ? $0 < $1 : table[$0]!.localizedStandardCompare(table[$1]!) == .orderedAscending
@@ -187,11 +189,16 @@ struct InitialList: View {
     VStack(alignment: .leading, spacing: 14) {
       Text(tr(tech ? "Tecnologías" : "Edificios iniciales")).font(.title2.bold())
       Search(text: $query, prompt: "Nombre o identificador")
+      if campaign != nil {
+        Text(authorText("Marca solo avances ya completados al empezar. Las ramas ocultas se recuperan en el Taller.",
+                        "Select only research already completed at the start. Restore hidden branches in the Workshop.")).foregroundStyle(dim)
+      } else {
       Text(
         tr(tech
           ? "Disponibilidad e investigación inicial se guardan por separado."
           : "Introduce la cantidad adicional de cada edificio."
       )).foregroundStyle(dim)
+      }
       List(ids, id: \.self) { key in
         HStack {
           VStack(alignment: .leading) {
@@ -200,8 +207,10 @@ struct InitialList: View {
           }
           Spacer()
           if tech {
-            Toggle(tr("Disponible"), isOn: toggle(key, \.available))
+            if campaign==nil {Toggle(tr("Disponible"), isOn: toggle(key, \.available))}
+            if hidden.contains(key) {Text(authorText("Oculta","Hidden")).foregroundStyle(dim)}
             Toggle(tr("Investigada"), isOn: toggle(key, \.researched))
+                .disabled(hidden.contains(key) && !s.rules.researched.contains(key))
           } else {
             Stepper(
               tr("\(s.rules.buildings[key] ?? 0)"),

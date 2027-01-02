@@ -147,18 +147,24 @@ def live_scene(files, base, profile, catalog):
     return dict(files, binaryscene=scene.encode(),reslist=deps)
 
 
-def compile_pair(framework, path, scratch):
+def compile_pair(framework, path, scratch, *, recipe=None):
     """El diseño se compila por FrostMaps sin activar reglas ni registrar una campaña."""
-    import visual_catalog
     profile = api.read_json(Path(frostmaps.__file__).with_name('MapProfile.json'))
-    visual_catalog.bind(profile)
+    if recipe is None:
+        import visual_catalog
+        visual_catalog.bind(profile)
+    else:
+        import map_recipe
+        map_recipe.bind(profile,recipe)
     city = profile['cities'][canvas.SOURCE]
     index = scene_index(framework, profile)
     base = originals(framework, profile, index)
     payload = {}
     raw, removed = canvas.blank(base['binaryscene'], profile)
     import user_models, model_instances
-    models, imported = user_models.load(framework,profile)
+    # La receta de un binario precompilado tiene catálogo fijo. Los modelos
+    # de usuario siguen disponibles en el flujo de proyectos personalizados.
+    models, imported = user_models.load(framework,profile) if recipe is None else ([],{})
     model_instances.bind(profile,models)
     project = Project.open(path, profile) if path is not None else Project.new(canvas.SOURCE, profile)
     catalog = live_catalog(profile,project)
@@ -197,18 +203,21 @@ def compile_pair(framework, path, scratch):
     import live_objects
     rows = [dict(row,parts=live_objects.parts(profile,row['asset']))
             for row in structures.catalog(profile)] + models
-    bar = native_build.compile_bar(profile,bundle,rows)
+    if recipe is None:
+        bar = native_build.compile_bar(profile,bundle,rows)
+    else:
+        bar = native_build.compile_bar(framework,profile,bundle,rows,recipe)
     return bundle, dict(plays=plays, models=models, buildings=rows, bar=bar,
         new=new, custom=existing, filter=removed,
         placed=placed, markers=markers, design=stats['design'], ground=ground, title=project.name,
         primary=primary, catalog=catalog, initial=initial, blank=project.blank, visual=visual, rules_skipped=stats['rules_skipped'])
 
 
-def compile_editor(fw, path, scratch):
+def compile_editor(fw, path, scratch, *, recipe=None):
     import story
-    profile=api.read_json(fw/'Developer/AppEntry/MapProfile.json')
+    profile=api.read_json(Path(frostmaps.__file__).with_name('MapProfile.json'))
     if path is not None and path.suffix.lower()=='.frostproject':
-        original=api.read_json(fw/'Developer/AppEntry/MapProfile.json')
+        original=api.read_json(Path(frostmaps.__file__).with_name('MapProfile.json'))
         import model_instances, user_models
         model_instances.bind(original,user_models.load(fw,original)[0])
         current=Project.open(path,original)
@@ -218,9 +227,9 @@ def compile_editor(fw, path, scratch):
     else:
         key=canvas.SOURCE
 
-    bundle, report = compile_pair(fw, path if key==canvas.SOURCE else None, scratch)
+    bundle, report = compile_pair(fw, path if key==canvas.SOURCE else None, scratch, recipe=recipe)
     report['customSource']=story.SCENES.index(key)
     if key!=canvas.SOURCE:
         report['title']=current.name
-    story.append(fw, scratch, bundle, report)
+    story.append(fw, scratch, bundle, report, specs=recipe["story"] if recipe is not None else None)
     return bundle, report

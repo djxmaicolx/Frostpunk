@@ -461,12 +461,12 @@ struct Workspace:View {
     let art:GameInterface
     var body:some View {
         VStack(spacing:0){
-            NavBar(s:s).disabled(s.busy)
+            NavBar(s:s).disabled(s.busy).zIndex(1)
             Divider()
             switch s.section {
             case .create:CreationTree(s:s).disabled(s.busy)
             case .review:ReviewMod(s:s)
-            case .blocks:BlocksPane(studio:s).id(s.blockRoute).disabled(s.busy)
+            case .blocks:BlocksPane(studio:s).id(s.blockRoute).id(s.templateCanvas).disabled(s.busy)
             case .systems:SystemsPane(s:s).disabled(s.busy)
             case .workshop:Workshop(s:s).disabled(s.busy)
             case .guide:CampaignGuide(s:s).disabled(s.busy)
@@ -479,6 +479,9 @@ struct Workspace:View {
             }
         }.frame(minWidth:1030,minHeight:625).background(GameSurface(texture:"ice",strength:0.34)).environment(\.gameArt,art).preferredColorScheme(.dark).tint(ice)
             .sheet(isPresented:$s.newProjectSheet) { NewModForm(s:s).preferredColorScheme(.dark) }
+            .sheet(isPresented:$s.templateSheet) {
+                UniversalPicker(s:s).environment(\.gameArt,art).preferredColorScheme(.dark).tint(ice)
+            }
             .sheet(item:$s.originalSheet) { request in
                 OriginalBrowser(s:s,parts:request.parts,recipient:request.recipient,selected:request.id).environment(\.gameArt,art).preferredColorScheme(.dark)
             }

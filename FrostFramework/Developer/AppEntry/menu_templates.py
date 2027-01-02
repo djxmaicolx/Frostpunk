@@ -475,7 +475,7 @@ class Builder:
         reset=self.clone(t,'DEFAULTS_BUTTON',settings,'FF_RESET',True)
         self.set(reset,Position=(175,266),**{'Bi-state':True})
 
-    def scenario_group_selector(self):
+    def scenario_group_selector(self, *, empty=False):
 
 
 
@@ -520,6 +520,13 @@ class Builder:
                  **{'Anchor by':0,'Bi-state':False,'Focusable with mouse':True})
         if not right.get('sounds'):
             right['sounds']=deepcopy(back_sounds)
+        if empty:
+
+            notice=self.clone(t,'SCENARIO_DETAILS/DESCRIPTION_TEXT',content,'FF_GROUP_EMPTY')
+            self.set(notice,Position=tuple(sel_pos),Size=(320.0,120.0),Text='',Localized=False,
+                     Transparent=False,**{'Wrap text':True,'Vertical alignment':2,'Horizontal alignment':2,
+                                          'Focusable with mouse':False,'Focusable with gamepad':False})
+            self.runtime_visibility(notice)
         return group
 
     def board(self,root,fields=False,city=False):
@@ -761,15 +768,18 @@ def compile_menu(repo,menus,*,digests=None,composer=None):
     return data,index
 
 
-def add_scenario_group_selector(raw, *, allow_chained=False):
+def add_scenario_group_selector(raw, *, allow_chained=False, empty=False):
+    import integration as api
     parse, serialize = _recipe_codecs()
     if not allow_chained:
-        check(hashlib.sha256(raw).hexdigest()=='f29ed973089e52e6546df871880107b2d072c43b27be7857d0c58bc562c8df6c','UNSUPPORTED_MENU_BASE')
+        expected = (api.platform_io.MENU[0x27f609fb] if api.platform_io else
+                    'f29ed973089e52e6546df871880107b2d072c43b27be7857d0c58bc562c8df6c')
+        check(hashlib.sha256(raw).hexdigest()==expected,'UNSUPPORTED_MENU_BASE')
     base=parse(raw)
     check(serialize(base)==raw,'MENU_ROUNDTRIP')
     check(not any(x.get('name')=='FF_SCENARIO_GROUP_SELECTOR' for x in base['recipes']),'DUPLICATE_SCENARIO_GROUP_SELECTOR')
     editor=Builder(base,None)
-    editor.scenario_group_selector()
+    editor.scenario_group_selector(empty=empty)
     out=serialize(editor.target)
     check(serialize(parse(out))==out,'MENU_ROUNDTRIP')
     return out

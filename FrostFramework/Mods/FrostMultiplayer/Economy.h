@@ -90,5 +90,11 @@ static int32_t MPApplyCity(void *context,int i,int delta) {
     FFTrainerSnapshot *anchor=context,before;
     if(i<0 || i>=6 || !delta || delta< -50 || delta>50 || !anchor->resource[i] ||
        MPSnapshot(&before,YES) || !MPSameCity(anchor,&before)) return 0;
+    // Keep the remainder pending in this session. Recheck capacity on every attempt.
+    if(delta>0 && before.capacity[i]>0) {
+        int32_t available=before.capacity[i]-before.amount[i];
+        if(available<=0) return 0;
+        if(delta>available) delta=available;
+    }
     return MPApplyVerified(before,i,delta,false,NULL);
 }

@@ -384,8 +384,9 @@ private struct FBCompiler {
     }
 
     func run() throws -> FBOutput {
-        if workspace.nodes.values.contains(where: { $0.type == "ff_unknown" || catalog.templates[$0.type] == nil }) {
-            throw FBError("Hay bloques pendientes de migración.")
+        if let missing = workspace.nodes.values.first(where: { $0.type == "ff_unknown" || catalog.templates[$0.type] == nil }) {
+            let label = missing.fields["LABEL"] ?? missing.type
+            throw FBError("El bloque «\(label)» ya no está disponible. Conserva una copia del proyecto y sustituye o retira el bloque antes de aplicar.")
         }
         let roots = workspace.roots.compactMap { workspace.nodes[$0] }.filter(\.enabled)
         let bodies = try definitions(roots)
@@ -422,6 +423,17 @@ private struct FBCompiler {
                     var fields = block.fields
                     if template.inputs.contains(where: { $0.name == "VALUE" && $0.type == "Number" }) {
                         fields["VALUE"] = decimal(try amount(block, variables))
+                    }
+                    if op.hasPrefix("campaign_") {
+                        guard Set(fields.keys) == Set(template.inputs.map(\.name)) else {
+                            throw FBError("Campos incompatibles en \(block.type). Sustituye el bloque por uno de Historias.")
+                        }
+                        if let episode = fields["EPISODE"], UUID(uuidString: episode) == nil {
+                            throw FBError("Selecciona un evento de la campaña en el bloque de Historias.")
+                        }
+                        if let answer = fields["ANSWER"], !["1", "2"].contains(answer) {
+                            throw FBError("Elige la respuesta 1 o 2.")
+                        }
                     }
                     commands.append(FBCommand(owner:id, type:block.type, fields:fields))
                 } else if template.target == "FrostGameplay/1" {

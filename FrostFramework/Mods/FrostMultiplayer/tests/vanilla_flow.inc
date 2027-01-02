@@ -35,6 +35,9 @@
         assert((flagsFor(@"FFMP_ART")&1)==(map>6 || [[mp valueForKey:@"pickerLocked"] boolValue]));
     };
     [mp setValue:@1 forKey:@"mapChoice"];
+    // Frost162 has one Economy row.
+    storePointer(0x960148,0);
+    storeInt(0xf10df8,5); storeInt(0x9601e0,5);
     choose(@"HOME/FF_ACTION_0"); expectMap(1);
     parent.scene=0; parent.hidden=YES; [mp dismiss]; mp.hidden=YES; step();
     assert(stage()==5 && !mp.expanded);
@@ -60,8 +63,12 @@
     storeInt(0x9601a0,2); step();
     assert(!(flagsFor(@"FFMP_OPTIONS")&1) && (flagsFor(@"SCENARIO_CUSTOMISATION_LAYOUT")&1));
     levelFixture((void *)0x963000,3,false);
+    levelFixture((void *)0x965000,2,false);
+    levelFixture((void *)0x966000,0,false);
     fireTest(0); step(); advance();
-    assert(pageID()==4 && [[mp valueForKey:@"gameOptions"] intValue]==MPWithLevel(0,1,3));
+    unsigned custom=MPWithLevel(MPWithLevel(MPWithLevel(0,1,3),3,2),4,0);
+    assert(pageID()==4 && [[mp valueForKey:@"gameOptions"] unsignedIntValue]==custom);
+    fprintf(stderr,"PASS Frost162 five rows, weather and attitudes, optional global slider\n");
     TestHandler original;
     assert(fastRead(testButton(0)+0x440,&original,sizeof original) && original.fn==startMap);
     assert([tick nativeMenuBack]); expectMap(1);
@@ -97,9 +104,22 @@
     assert((flagsFor(@"START_BUTTON/TEXT")&1) && !(flagsFor(@"FFMP_CREATE")&1));
     assert((flagsFor(@"PICTURE_A")&1) && !(flagsFor(@"FFMP_ART")&1));
     [mp setValue:@1 forKey:@"mapChoice"]; [mp setValue:@0 forKey:@"gameOptions"];
+    // Reject rooms with any other number of definitions.
+    storeInt(0xf10df8,4); storeInt(0x9601e0,4);
+    choose(@"HOME/FF_ACTION_0"); advance();
+    assert(!stage() && pageID()==2 && [[mp valueForKey:@"mapUnavailable"] boolValue] && !starts);
+    storeInt(0xf10df8,5); storeInt(0x9601e0,5);
+    // Same size, but the first category now belongs to another row.
+    storePointer(0x962228,0x962880);
+    choose(@"HOME/FF_ACTION_0"); advance();
+    assert(!stage() && pageID()==2 && [[mp valueForKey:@"mapUnavailable"] boolValue] && !starts);
+    storePointer(0x962228,0x962800);
     storeInt(testButton(0)+0x260,0);
     choose(@"HOME/FF_ACTION_0"); advance();
     assert(!stage() && pageID()==2 && [[mp valueForKey:@"mapUnavailable"] boolValue] && !starts);
     step(); assert(visible(@"HOME/FF_NOTICE"));
+    float position[2];
+    assert(fastRead(widget(@"HOME/FF_NOTICE")+0x100,position,sizeof position));
+    assert(position[0]==640 && position[1]==625);
     browsing=NO;
     fprintf(stderr,"PASS one panel 91, 14 markers in both directions, filtered list, modes, controls and restoration, no launch\n");

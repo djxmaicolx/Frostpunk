@@ -1,4 +1,4 @@
-"""Prueba histórica del ZIP 0.5.4. Para 0.6.0 usar package_menu.py."""
+"""Legacy 0.5.4 test with the original native_selector module on PYTHONPATH. Use package_menu.py for 0.6."""
 import os
 from pathlib import Path
 import subprocess
@@ -8,7 +8,6 @@ import zipfile
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(HERE))
-sys.path.insert(0,str(HERE.parents[3]/'Development/Source/SDK'))
 import menu_patch as mp
 from native_selector import read, parse, serialize, node, branch, value
 

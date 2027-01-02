@@ -76,7 +76,7 @@ def export(atlas,folder):
 
 
 def map_roles(folder,assets,donors):
-    """Separate direct clones from instances composed by FrostRoles."""
+    """Separar la clonación directa de la composición de una instancia FrostRoles."""
     import sqlite3
     from contextlib import closing
     import campaigns as c
@@ -89,13 +89,13 @@ def map_roles(folder,assets,donors):
         db.row_factory=sqlite3.Row
         refs={r['key']:r for r in c.spatial.graphics.inventory(db)}
     meshes={r['id']:k for k,r in refs.items() if r['kind']==1}
-    # Fingerprint of roles.meshes in the FrostFramework 0.6 map profile.
-    # A label, thumbnail or eight-digit ID alone cannot establish a model.
+    # Huella de roles.meshes de MapProfile.json en FrostFramework 0.6.
+    # Una etiqueta, una miniatura o tener ocho dígitos no acreditan un modelo.
     c.check(frost.identity(meshes)=='90cabc3cf722e09731d376770ec0adb64e8da72fdc9649e8a52dfa9ddeb93eee'
             and meshes.keys()=={k for k,v in assets.items() if v['parts']}
             and lots.keys()<=direct<=donors.keys(),'Perfil de mallas de FrostMaps incompatible')
-    # A direct clone retains the donor layer in its own scene.
-    # Reuse the terrain mask, including forests.
+    # En su propia escena el clon directo conserva la capa del donante.
+    # Reutilizar la máscara original del terreno, incluidos los bosques.
     masks={}
     for city in json.loads((folder/'Maps.json').read_bytes()):
         if city['preset'] is None or len(city['variants'])<2:
@@ -112,8 +112,8 @@ def map_roles(folder,assets,donors):
         hidden=[scene+'/'+name for i,name in enumerate(names) if not layers[guid] & (1<<i)]
         if hidden:
             assets[mesh]['mapHidden']=hidden
-    # House has a dedicated sector in FrostRoles. For other buildings,
-    # distinguish the donor from templates that share its facade.
+    # La Casa tiene sector propio en FrostRoles. Para los demás edificios
+    # distinguir la plantilla donante de otras que reutilizan la misma fachada.
     buildings={}
     for guid,card in cards.items():
         base=card['models'][0][0]
@@ -123,8 +123,8 @@ def map_roles(folder,assets,donors):
         role='Vivienda' if name in ('Tent','Bunkhouse','House') else 'Construcción'
         row=refs[guid]
         body=codec.decode_template(frost.load(row),row)['body']
-        # Follow replacements for the primary mesh. Ruins, accessories and
-        # construction stages do not inherit the building role.
+        # Seguir los reemplazos de la malla principal. Las ruinas, accesorios y
+        # modelos de obra de una misma carpeta no heredan la función del edificio.
         variants={v['Source compound'] for group in body['Components']
                   if group['$type']=='FrostpunkCompoundElementReplacerComponentTemplate'
                   for v in c.scenes.entities.atlas.walk(group) if 'Source compound' in v}
@@ -145,11 +145,11 @@ def map_roles(folder,assets,donors):
         body=c.spatial.graphics.decode_template(raw,row,codec)
         components={v['$type'] for v in body['Components']}
         if any(abs(point[axis])>10000 for point in body['Static bounding box'] for axis in (0,2)):
-            # FrostMaps checks the local footprint before applying scale.
+            # FrostMaps verifica la huella local antes de aplicar la escala.
             entry['mapLimit']='La huella supera el límite de FrostMaps.'
             continue
         if 'GraphMeshComponentTemplate' in components:
-            # A static instance produces no graph entity or vertices.
+            # La instancia estática no genera Graph entity ni sus vértices.
             entry['mapLimit']='Requiere un grafo de contorno.'
             continue
         if 'LightProbeComponentTemplate' in components and b'MeshSolidDebugView' in raw[body['$end']:]:
@@ -218,8 +218,8 @@ def complete(atlas,folder,result):
         paths=dict(db.execute('select id,path from template where kind=1 and id is not null'))
         codec=c.scenes.entities.Codec(c.scenes.profile.schema())
         palette=c.Palette(db)
-        # Request relief only for visible parts. Variants that share a
-        # material reuse the same image.
+        # El visor solicita el relieve solo para las piezas visibles. Las variantes
+        # que comparten material reutilizan el mismo archivo de imagen.
         for row in c.spatial.graphics.inventory(db):
             if row['kind']!=1:continue
             key=row['id']

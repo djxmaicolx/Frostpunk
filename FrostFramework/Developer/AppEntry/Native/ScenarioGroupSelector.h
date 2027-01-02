@@ -20,9 +20,12 @@
 #define FFSG_WIDGET_ARROW_LEFT  "FF_GROUP_ARROW_LEFT"
 #define FFSG_WIDGET_ARROW_RIGHT "FF_GROUP_ARROW_RIGHT"
 #define FFSG_WIDGET_TITLE       "FF_GROUP_TITLE"
+#define FFSG_WIDGET_EMPTY       "FF_GROUP_EMPTY"
 
 #define FFSG_SELECTION_STATE 0
 #define FFSG_DETAILS_STATE   1
+#define FFSG_CUSTOM_STATE    2
+#define FFSG_APPLY_STATE     3
 #define FFSG_USERDATA_LEFT   0x4646474CULL  
 #define FFSG_USERDATA_RIGHT  0x46464752ULL  
 
@@ -54,9 +57,18 @@ typedef struct {
     const char *sha;
 } FFSGCode;
 
+enum { FFSG_MAX_FRAMES = 32 };
+typedef struct {
+    char text[128];
+    double duration;
+} FFSGTitleFrame;
+
 typedef struct {
     char ident[48];
     char label[64];
+    char emptyText[121];
+    int frameCount;
+    FFSGTitleFrame frames[FFSG_MAX_FRAMES];
 } FFSGGroup;
 
 typedef struct {
@@ -90,6 +102,7 @@ typedef struct {
     bool protectionPending;
     uint8_t saved[8];
     uint8_t jump[8];
+    size_t length;
     FFSGHookState state;
     bool refused;
 } FFSGHook;
@@ -106,13 +119,17 @@ static FFSGGroup *ffSGGroups;
 static int ffSGGroupCount;
 static FFSGScenarioMap *ffSGScenarios;
 static int ffSGScenarioCount;
+static bool ffSGHasEmpty;
 
 static uintptr_t ffSGMenuPanel, ffSGBoundLeft, ffSGBoundRight;
 static int ffSGActiveGroup;
 static int32_t ffSGPanelState = -1;
-static bool ffSGSyncedOpenPanel;
+static int ffSGFrameIndex = -1;
+static double ffSGNextFrame;
 
 static __thread unsigned ffSGDepth[FFSG_HOOK_COUNT];
+ 
+static __thread uintptr_t ffSGOpeningPanel, ffSGOpeningRoot;
 
 static FFSG_TEST_CONST FFSGCode FFSG_FIND_CHILD = {
     0x100e0f3a0ULL, 112, "c3995ef2b8c738d64cd1a6833ca4b9a922a0e0b3c04c76fcd8ae0b69217a7400"
@@ -122,6 +139,9 @@ static FFSG_TEST_CONST FFSGCode FFSG_SET_TEXT = {
 };
 static FFSG_TEST_CONST FFSGCode FFSG_REGISTER_EVENT = {
     0x100c35fb0ULL, 416, "9661e3a314e01812553b64c76951f9e05e4637b63c87dda4131440b10e556c6b"
+};
+static FFSG_TEST_CONST FFSGCode FFSG_VISIBLE = {
+    0x100c36530ULL, 465, "68a5fce2963848f9c24d905c362aa58797ab50ae353df2d2c1b82629fe7b0c23"
 };
 
 static FFSGRet ffSGGoTo(FFSG_ARGS);
@@ -289,12 +309,10 @@ static bool ffSGMatches(FFSGHook *h, const uint8_t *expected)
 static bool ffSGRestoreProtection(FFSGHook *h)
 {
     vm_prot_t current;
-    if (ffSGRegion(h->target, 8, &current) && current == h->originalProtection) {
-        h->protectionPending = false;
-        return true;
-    }
      
-    if (h->protectionPending && ffSGProtect(h->target, 8, h->originalProtection, NULL) &&
+    if (!h->protectionPending)
+        return ffSGRegion(h->target, 8, &current) && current == h->originalProtection;
+    if (ffSGProtect(h->target, 8, h->originalProtection, NULL) &&
         ffSGRegion(h->target, 8, &current) && current == h->originalProtection) {
         h->protectionPending = false;
         return true;
@@ -320,7 +338,11 @@ static bool ffSGWriteCode(FFSGHook *h, bool installing)
     uint64_t expected, desired;
     memcpy(&expected, before, sizeof(expected));
     memcpy(&desired, after, sizeof(desired));
-    bool wrote = ffSGRegion(h->target, 8, &current) && current == writable &&
+     
+
+
+    bool wrote = h->protectionPending && ffSGRegion(h->target, 8, &current) &&
+        (current == writable || current == h->originalProtection) &&
         __atomic_compare_exchange_n((uint64_t *)h->target, &expected, desired, false,
                                     __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
     if (wrote) {
@@ -350,17 +372,78 @@ static bool ffSGRefuse(FFSGHook *h, const char *reason, bool permanent)
     return false;
 }
 
-static bool ffSGNearPage(FFSGHook *h, uintptr_t target)
+static uint8_t *ffSGNearPage(uintptr_t target)
 {
-    uintptr_t aligned = target & ~(uintptr_t)0xffff;
-    for (uintptr_t distance = 0x10000; !h->page && distance < 0x7fe00000; distance += 0x10000)
-        for (int side = 0; side < 2 && !h->page; side++) {
-            if (side && aligned < distance + 0x100000000ULL) continue;
-            mach_vm_address_t at = side ? aligned - distance : aligned + distance;
+     
+
+    const uintptr_t reach = 0x7e000000, low = 0x100000000ULL;
+    if (target < low || target > UINTPTR_MAX - reach) return NULL;
+    mach_vm_address_t cursor = target > low + reach ? target - reach : low;
+    cursor = (cursor + vm_page_size - 1) & ~((uintptr_t)vm_page_size - 1);
+    while (cursor <= target + reach - vm_page_size) {
+        mach_vm_address_t region = cursor;
+        mach_vm_size_t size = 0;
+        vm_region_basic_info_data_64_t info;
+        mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
+        mach_port_t object = MACH_PORT_NULL;
+        kern_return_t kr = mach_vm_region(mach_task_self(), &region, &size, VM_REGION_BASIC_INFO_64,
+                                          (vm_region_info_t)&info, &count, &object);
+        if (object != MACH_PORT_NULL) mach_port_deallocate(mach_task_self(), object);
+        if (kr != KERN_SUCCESS && kr != KERN_INVALID_ADDRESS) return NULL;
+        if (kr == KERN_INVALID_ADDRESS || region >= cursor + vm_page_size) {
+            mach_vm_address_t at = cursor;
             if (mach_vm_allocate(mach_task_self(), &at, vm_page_size, VM_FLAGS_FIXED) == KERN_SUCCESS)
-                h->page = (uint8_t *)at;
+                return (uint8_t *)at;
+            cursor += vm_page_size;
+        } else {
+            if (!size || region + size <= cursor) return NULL;
+            cursor = region + size;
         }
-    return h->page != NULL;
+    }
+    return NULL;
+}
+
+ 
+
+
+static uint8_t *ffSGReservedPage;
+static uintptr_t ffSGReservedTarget;
+
+static void ffSGReleaseReservation(void)
+{
+    if (ffSGReservedPage)
+        mach_vm_deallocate(mach_task_self(), (mach_vm_address_t)ffSGReservedPage, vm_page_size);
+    ffSGReservedPage = NULL;
+    ffSGReservedTarget = 0;
+}
+
+static void ffSGReserveEarly(const char *digest, intptr_t slide, const char *phase)
+{
+    if (!digest || strlen(digest) != 64 || strspn(digest, "0123456789abcdef") != 64 ||
+        ffSGReservedPage || ffSGHooks[0].orig) return;
+    uintptr_t target = FFMenuAddress(ffSGHooks[0].va, slide);
+    if (!target) return;
+    ffSGReservedPage = ffSGNearPage(target);
+    if (ffSGReservedPage) ffSGReservedTarget = target;
+    ffSGSay("RESERVE %s %s", phase, ffSGReservedPage ? "READY" : "DEFERRED");
+}
+
+static uint8_t *ffSGAcquirePage(uintptr_t target)
+{
+    if (ffSGReservedPage) {
+        vm_prot_t protection;
+        if (target == ffSGReservedTarget &&
+            ffSGRegion((uintptr_t)ffSGReservedPage, vm_page_size, &protection) &&
+            protection == (VM_PROT_READ | VM_PROT_WRITE)) {
+            uint8_t *page = ffSGReservedPage;
+            ffSGReservedPage = NULL;
+            ffSGReservedTarget = 0;
+            ffSGSay("RESERVE MENU REUSED");
+            return page;
+        }
+        ffSGReleaseReservation();
+    }
+    return ffSGNearPage(target);
 }
 
 static void ffSGAbsoluteJump(uint8_t *at, uintptr_t to)
@@ -368,7 +451,7 @@ static void ffSGAbsoluteJump(uint8_t *at, uintptr_t to)
     at[0] = 0xff; at[1] = 0x25; memset(at + 2, 0, 4); memcpy(at + 6, &to, 8);
 }
 
-static bool ffSGInstallHook(int index)
+static bool ffSGPrepareHook(int index, uint8_t *relay)
 {
     FFSGHook *h = &ffSGHooks[index];
     if (h->state != FFSG_IDLE) return false;
@@ -391,9 +474,8 @@ static bool ffSGInstallHook(int index)
             return ffSGRefuse(h, "prologo no reubicable", true);
         starts[count] = n; disps[count++] = disp; n += length;
     }
-    if (!h->orig) {
-        if (!ffSGNearPage(h, target)) return ffSGRefuse(h, "sin pagina cercana", false);
-        uint8_t *relay = h->page, *trampoline = h->page + 16;
+    if (relay) {
+        uint8_t *trampoline = relay + 16;
         ffSGAbsoluteJump(relay, (uintptr_t)h->repl);
         memcpy(trampoline, code, n);
         for (size_t k = 0; k < count; k++) if (disps[k]) {
@@ -404,12 +486,9 @@ static bool ffSGInstallHook(int index)
             memcpy(field, &value, 4);
         }
         ffSGAbsoluteJump(trampoline + n, target + n);
-        sys_icache_invalidate(h->page, vm_page_size);
-        if (!ffSGProtect((uintptr_t)h->page, vm_page_size, VM_PROT_READ | VM_PROT_EXECUTE, NULL))
-            return ffSGRefuse(h, "proteccion", false);
+        h->page = relay;
         h->target = target;
         memcpy(h->saved, code, 8);
-        __atomic_store_n(&h->orig, trampoline, __ATOMIC_RELEASE);
     }
     int64_t relative = (int64_t)(uintptr_t)h->page - (int64_t)(target + 5);
     if (!ffSGFits32(relative)) return ffSGRefuse(h, "rele fuera de rango", true);
@@ -417,10 +496,61 @@ static bool ffSGInstallHook(int index)
     memcpy(h->jump, h->saved, 8);
     h->jump[0] = 0xe9; memcpy(h->jump + 1, &rel, 4); memset(h->jump + 5, 0x90, n - 5);
     h->originalProtection = protection;
+    h->length = n;
+    return true;
+}
+
+ 
+
+
+static bool ffSGPrepareHooks(void)
+{
+    enum { stride = 64 };
+    bool cached = ffSGHooks[0].orig != NULL;
+    for (int i = 0; i < FFSG_HOOK_COUNT; ++i) {
+        const FFSGHook *h = &ffSGHooks[i];
+        if (h->refused || h->state != FFSG_IDLE || (h->orig != NULL) != cached) return false;
+    }
+    if (cached) {
+        vm_prot_t protection;
+        for (int i = 0; i < FFSG_HOOK_COUNT; ++i) {
+            FFSGHook *h = &ffSGHooks[i];
+            if (!h->page || h->orig != h->page + 16 ||
+                !ffSGRegion((uintptr_t)h->page, stride, &protection) ||
+                protection != (VM_PROT_READ | VM_PROT_EXECUTE) || !ffSGPrepareHook(i, NULL)) return false;
+        }
+        return true;
+    }
+    if (stride * FFSG_HOOK_COUNT > vm_page_size) return false;
+    uint8_t *page = ffSGAcquirePage(ffSGAddress(ffSGHooks[0].va));
+    if (!page) return ffSGRefuse(&ffSGHooks[0], "sin pagina cercana", false);
+    for (int i = 0; i < FFSG_HOOK_COUNT; ++i)
+        if (!ffSGPrepareHook(i, page + i * stride)) goto failed;
+    sys_icache_invalidate(page, vm_page_size);
+    vm_prot_t protection;
+    if (!ffSGProtect((uintptr_t)page, vm_page_size, VM_PROT_READ | VM_PROT_EXECUTE, NULL) ||
+        !ffSGRegion((uintptr_t)page, vm_page_size, &protection) ||
+        protection != (VM_PROT_READ | VM_PROT_EXECUTE)) {
+        ffSGRefuse(&ffSGHooks[0], "proteccion", false);
+        goto failed;
+    }
+    for (int i = 0; i < FFSG_HOOK_COUNT; ++i)
+        __atomic_store_n(&ffSGHooks[i].orig, ffSGHooks[i].page + 16, __ATOMIC_RELEASE);
+    return true;
+failed:
+    for (int i = 0; i < FFSG_HOOK_COUNT; ++i) ffSGHooks[i].page = NULL;
+    mach_vm_deallocate(mach_task_self(), (mach_vm_address_t)page, vm_page_size);
+    return false;
+}
+
+static bool ffSGInstallHook(int index)
+{
+    FFSGHook *h = &ffSGHooks[index];
+    if (!h->orig || h->state != FFSG_IDLE || h->refused) return false;
     h->state = FFSG_PREPARED;
     if (!ffSGWriteCode(h, true)) return ffSGRefuse(h, "escritura o verificacion RX", false);
     h->state = FFSG_LIVE;
-    ffSGSay("%s instalado (%zu B)", h->name, n);
+    ffSGSay("%s instalado (%zu B)", h->name, h->length);
     return true;
 }
 
@@ -453,14 +583,23 @@ static bool ffSGRemoveHook(int index)
     return true;
 }
 #else
+static void ffSGReleaseReservation(void) {}
+static void ffSGReserveEarly(const char *digest, intptr_t slide, const char *phase)
+{ (void)digest; (void)slide; (void)phase; }
 static bool ffSGVerifyInstalled(void) { return false; }
+static bool ffSGPrepareHooks(void) { return false; }
 static bool ffSGInstallHook(int index) { (void)index; (void)ffSGInstructionLength; return false; }
 static bool ffSGRemoveHook(int index) { (void)index; return true; }
 #endif
 
 static bool ffSGHasExtraCampaignsConfigured(void)
 {
-    return ffSGGroupCount >= 2 && ffSGScenarioCount >= 1;
+    return ffSGGroupCount >= 2 && (ffSGScenarioCount || ffSGHasEmpty);
+}
+
+static bool ffSGEmptyGroup(int index)
+{
+    return index > 0 && index < ffSGGroupCount && ffSGGroups[index].emptyText[0];
 }
 
 static bool ffSGConfigArray(uintptr_t *config, uintptr_t *entries, int32_t *count)
@@ -505,7 +644,7 @@ static bool ffSGGroupCounts(int *countsOut, int32_t *totalOut, int *extraTotalOu
     }
     if (totalOut) *totalOut = count;
     if (extraTotalOut) *extraTotalOut = extraTotal;
-    return extraTotal > 0;
+    return extraTotal > 0 || ffSGHasEmpty;
 }
 
 static bool ffSGSelectorReady(void)
@@ -548,6 +687,7 @@ static void ffSGBindArrows(uintptr_t panel)
     uintptr_t left = box ? ffSGChildWidget(box, FFSG_WIDGET_ARROW_LEFT) : 0;
     uintptr_t right = box ? ffSGChildWidget(box, FFSG_WIDGET_ARROW_RIGHT) : 0;
     if (!ffSGIsScenariosPanel(panel) || !box || !left || !right) return;
+    bool changed = left != ffSGBoundLeft || right != ffSGBoundRight;
     if (left != ffSGBoundLeft) {
         reg(left, panel, handler, 0, 0, FFSG_USERDATA_LEFT, 1);
         if (!ffSGIsScenariosPanel(panel)) return;
@@ -557,6 +697,8 @@ static void ffSGBindArrows(uintptr_t panel)
         reg(right, panel, handler, 0, 0, FFSG_USERDATA_RIGHT, 1);
         if (ffSGIsScenariosPanel(panel)) ffSGBoundRight = right;
     }
+    if (changed && left == ffSGBoundLeft && right == ffSGBoundRight)
+        ffSGSay("Selector UI enlazado");
 }
 
 static void ffSGUpdateTitle(uintptr_t panel)
@@ -580,9 +722,10 @@ static bool ffSGMenuPanelLookup(uintptr_t *panel)
 static void ffSGSetPanel(uintptr_t panel)
 {
     if (!panel || panel != ffSGMenuPanel) {
+        if (ffSGEmptyGroup(ffSGActiveGroup)) ffSGActiveGroup = 0;
         ffSGMenuPanel = panel;
         ffSGBoundLeft = ffSGBoundRight = 0;
-        ffSGSyncedOpenPanel = false;
+        ffSGFrameIndex = -1;
         ffSGPanelState = -1;
     }
 }
@@ -593,8 +736,10 @@ static uintptr_t ffSGCurrentPanel(void)
     uint8_t opened = 0;
     if (!ffSGMenuPanelLookup(&panel) ||
         !FFMenuType(ffSGReadMenu, NULL, panel, ffSGHost->slide, FFSG_SCENARIOS_PANEL_VPTR, FFSG_SCENARIOS_PANEL_TI) ||
-        !ffSGHost->read(panel + FFSG_PANEL_OPENED_OFFSET, &opened, 1) || opened != 1 ||
-        !ffSGSafePtr(panel + FFSG_PANEL_ROOT_SAFEPTR, &root)) panel = 0;
+        !ffSGHost->read(panel + FFSG_PANEL_OPENED_OFFSET, &opened, 1) ||
+        !ffSGSafePtr(panel + FFSG_PANEL_ROOT_SAFEPTR, &root) ||
+        (ffSGOpeningPanel && (panel != ffSGOpeningPanel || root != ffSGOpeningRoot)) ||
+        (opened != 1 && !(opened == 0 && ffSGOpeningPanel && ffSGDepth[FFSG_HOOK_GOTO]))) panel = 0;
     ffSGSetPanel(panel);
     return panel;
 }
@@ -602,6 +747,39 @@ static uintptr_t ffSGCurrentPanel(void)
 static bool ffSGIsScenariosPanel(uintptr_t candidate)
 {
     return ffSGCurrentPanel() == candidate && candidate != 0;
+}
+
+ 
+
+static uintptr_t ffSGEmptyLabel(uintptr_t panel)
+{
+    uintptr_t root = 0, layout = 0;
+    if (!ffSGHasEmpty || !ffSGIsScenariosPanel(panel) ||
+        !ffSGSafePtr(panel + FFSG_PANEL_ROOT_SAFEPTR, &root) ||
+        !ffSGSafePtr(panel + 0xd8, &layout) ||
+        layout != ffSGChildWidget(root, "SCENARIO_SELECTION_LAYOUT")) return 0;
+    uintptr_t label = ffSGChildWidget(root, FFSG_WIDGET_EMPTY);
+    uint8_t busy = 1;
+    if (!label || !ffSGHost->read(label + 0x274, &busy, 1) || busy ||
+        !ffSGVerifyHelper(&FFSG_VISIBLE)) return 0;
+    return label;
+}
+
+static bool ffSGDisplayEmpty(uintptr_t panel, const char *text)
+{
+    uintptr_t label = ffSGEmptyLabel(panel);
+    uint32_t flags = 0;
+    if (!label || !ffSGHost->read(label + 0x270, &flags, 4)) return false;
+    bool show = text[0] != 0;
+    if (show) {
+        void (*setText)(uintptr_t, const char *, const void *) = (void *)ffSGAddress(FFSG_SET_TEXT.va);
+        setText(label, text, (const void *)ffSGAddress(FFSG_UI_TEXT_PARAMS_DEFAULT));
+    }
+    if (!!(flags & 1) == show) return true;
+    if (!ffSGIsScenariosPanel(panel)) return false;
+    void (*visible)(uintptr_t, bool, bool, bool) = (void *)ffSGAddress(FFSG_VISIBLE.va);
+    visible(label, show, false, false);
+    return ffSGHost->read(label + 0x270, &flags, 4) && !!(flags & 1) == show;
 }
 
  
@@ -673,6 +851,34 @@ static bool ffSGLive(void)
            ffSGHooks[FFSG_HOOK_CLICK].state == FFSG_LIVE;
 }
 
+ 
+
+static void ffSGStepTitle(uintptr_t panel, double now, bool start)
+{
+    if (!start && ffSGFrameIndex < 0) return;
+    int32_t state = -1;
+    if (!panel || ffSGLeavePending || !ffSGLive() || !ffSGIsScenariosPanel(panel) ||
+        ffSGActiveGroup <= 0 || ffSGActiveGroup >= ffSGGroupCount ||
+        !ffSGHost->read(panel + FFSG_PANEL_STATE_OFFSET, &state, 4) ||
+        state != ffSGPanelState || (state != FFSG_SELECTION_STATE && state != FFSG_DETAILS_STATE)) {
+        ffSGFrameIndex = -1;
+        return;
+    }
+    const FFSGGroup *group = &ffSGGroups[ffSGActiveGroup];
+    if (!group->frameCount) { ffSGFrameIndex = -1; return; }
+    if (!start && now < ffSGNextFrame) return;
+    uintptr_t root = 0;
+    const char *layout = state == FFSG_SELECTION_STATE ? "SCENARIO_SELECTION_LAYOUT" : "SCENARIO_SELECTOR";
+    if (!ffSGSafePtr(panel + FFSG_PANEL_ROOT_SAFEPTR, &root)) { ffSGFrameIndex = -1; return; }
+    uintptr_t widget = ffSGChildWidget(ffSGChildWidget(root, layout), "TITLE_TEXT");
+    if (!widget || !ffSGIsScenariosPanel(panel)) { ffSGFrameIndex = -1; return; }
+    ffSGFrameIndex = start ? 0 : (ffSGFrameIndex + 1) % group->frameCount;
+    const FFSGTitleFrame *frame = &group->frames[ffSGFrameIndex];
+    ffSGNextFrame = now + frame->duration;
+    void (*setText)(uintptr_t, const char *, const void *) = (void *)ffSGAddress(FFSG_SET_TEXT.va);
+    setText(widget, frame->text, (const void *)ffSGAddress(FFSG_UI_TEXT_PARAMS_DEFAULT));
+}
+
 static void ffSGLeaveMenu(void);
 
 static void ffSGEndCallback(int index)
@@ -681,25 +887,65 @@ static void ffSGEndCallback(int index)
     if (ffSGLeavePending && !ffSGDepth[0] && !ffSGDepth[1]) ffSGLeaveMenu();
 }
 
-static FFSGRet ffSGGoTo(FFSG_ARGS)
+static FFSGRet ffSGTransition(FFSG_ARGS, int requested)
 {
     FFSGFn original = (FFSGFn)__atomic_load_n(&ffSGHooks[FFSG_HOOK_GOTO].orig, __ATOMIC_ACQUIRE);
-    if (!pthread_main_np() || ffSGDepth[FFSG_HOOK_GOTO]) return original(FFSG_PASS);
+    if (!pthread_main_np()) return original(FFSG_PASS);
+    if (ffSGDepth[FFSG_HOOK_GOTO])
+        return a == ffSGMenuPanel && ffSGEmptyGroup(ffSGActiveGroup) ? 0 : original(FFSG_PASS);
     @synchronized (FFScenarioGroupView.class) {
         if (!ffSGLive() || ffSGLeavePending || !ffSGHasExtraCampaignsConfigured())
             return original(FFSG_PASS);
         ffSGDepth[FFSG_HOOK_GOTO]++;
         @try {
-            if (!ffSGIsScenariosPanel(a)) return original(FFSG_PASS);
+             
+
+
+            uintptr_t candidate = 0;
+            int32_t before = -1;
+            uint8_t opened = 1;
+            if (requested < 0 && (int32_t)b == FFSG_SELECTION_STATE && a &&
+                ffSGMenuPanelLookup(&candidate) && candidate == a &&
+                ffSGHost->read(a + FFSG_PANEL_OPENED_OFFSET, &opened, 1) && opened == 0 &&
+                ffSGHost->read(a + FFSG_PANEL_STATE_OFFSET, &before, sizeof before) &&
+                before == FFSG_APPLY_STATE && ffSGSafePtr(a + FFSG_PANEL_ROOT_SAFEPTR, &ffSGOpeningRoot))
+                ffSGOpeningPanel = a;
+            if (!ffSGIsScenariosPanel(a)) return requested >= 0 ? 0 : original(FFSG_PASS);
             int32_t state = (int32_t)b;
             bool selection = state == FFSG_SELECTION_STATE;
+            if (ffSGEmptyGroup(ffSGActiveGroup) && (state == FFSG_DETAILS_STATE || state == FFSG_CUSTOM_STATE))
+                return 0;
+            int previous = ffSGActiveGroup;
+            int target = requested >= 0 ? requested : previous;
+            bool empty = selection && ffSGEmptyGroup(target);
             uintptr_t config = 0, entries = 0;
             int32_t count = 0, kept = 0, enabled = 0;
             bool swapped = false;
             FFSGRet result;
             @try {
-                if (selection || state == FFSG_DETAILS_STATE)
-                    swapped = ffSGSwapConfig(&config, &entries, &count, &kept, &enabled);
+                if (empty) {
+                     
+
+
+                    uint8_t fade = 1;
+                    if (!ffSGHost->read(a + 0x1c4, &fade, 1) || fade ||
+                        !ffSGEmptyLabel(a) || !ffSGConfigArray(&config, &entries, &count) ||
+                        !ffSGReplacePair(config, entries, count, entries, 0, false)) {
+                        ffSGSay("Grupo vacío: vista no disponible");
+                        return 0;
+                    }
+                    swapped = true;
+                    ffSGActiveGroup = target;
+                } else if (selection || state == FFSG_DETAILS_STATE) {
+                    ffSGActiveGroup = target;
+                    if (ffSGScenarioCount)
+                        swapped = ffSGSwapConfig(&config, &entries, &count, &kept, &enabled);
+                    if (ffSGEmptyGroup(previous) && ffSGScenarioCount && !swapped) {
+                        ffSGActiveGroup = previous;
+                        return 0;
+                    }
+                }
+                ffSGFrameIndex = -1;
                 if (selection && swapped)
                     ffSGSay("GoToState(0) grupo=%d (%s): %d->%d entradas (%d habilitadas)",
                             ffSGActiveGroup, ffSGGroups[ffSGActiveGroup].label, count, kept, enabled);
@@ -709,16 +955,36 @@ static FFSGRet ffSGGoTo(FFSG_ARGS)
             }
             if (!ffSGLeavePending && ffSGIsScenariosPanel(a)) {
                 ffSGPanelState = state;
-                if (selection && swapped) {
+                if (empty) {
+                     
+
+                    int32_t privateCount = -1;
+                    if (!ffSGHost->read(a + 0x1b0, &privateCount, 4) || privateCount != 0) {
+                        ffSGActiveGroup = previous;
+                        ffSGSay("Grupo vacío: el panel no confirmó la lista vacía");
+                        return result;
+                    }
+                }
+                if (ffSGHasEmpty && !ffSGDisplayEmpty(a, empty ? ffSGGroups[ffSGActiveGroup].emptyText : ""))
+                    ffSGSay("Grupo vacío: aviso no disponible");
+                if (selection && (swapped || !ffSGScenarioCount)) {
                     ffSGBindArrows(a);
                     if (ffSGIsScenariosPanel(a)) ffSGUpdateTitle(a);
                 }
+                if (swapped && kept == 1 && enabled == 1)
+                    ffSGStepTitle(a, NSProcessInfo.processInfo.systemUptime, true);
             }
             return result;
         } @finally {
+            ffSGOpeningPanel = ffSGOpeningRoot = 0;
             ffSGEndCallback(FFSG_HOOK_GOTO);
         }
     }
+}
+
+static FFSGRet ffSGGoTo(FFSG_ARGS)
+{
+    return ffSGTransition(FFSG_PASS, -1);
 }
 
 static bool ffSGHandleClick(uintptr_t panel, uintptr_t info)
@@ -739,29 +1005,31 @@ static bool ffSGHandleClick(uintptr_t panel, uintptr_t info)
             __attribute__((objc_precise_lifetime)) NSMutableData *storage = [NSMutableData dataWithLength:(NSUInteger)ffSGGroupCount * sizeof(int)];
             int *counts = storage.mutableBytes;
             int extraTotal = 0;
-            if (ffSGGroupCounts(counts, NULL, &extraTotal) && extraTotal > 0 && ffSGIsScenariosPanel(panel)) {
+            if (ffSGGroupCounts(counts, NULL, &extraTotal) && ffSGIsScenariosPanel(panel)) {
                 int candidate = ffSGActiveGroup;
                 for (int tries = 0; tries < ffSGGroupCount; tries++) {
                     candidate = (candidate + step + ffSGGroupCount) % ffSGGroupCount;
-                    if (counts[candidate] > 0) {
-                        ffSGActiveGroup = candidate;
-                        break;
-                    }
+                    if (counts[candidate] > 0 || ffSGEmptyGroup(candidate)) break;
                 }
-                ffSGSay("Selector grupo -> %d (%s)", ffSGActiveGroup, ffSGGroups[ffSGActiveGroup].label);
-                ffSGGoTo(panel, FFSG_SELECTION_STATE, 0, 0, 0, 0);
+                ffSGSay("Selector grupo -> %d (%s)", candidate, ffSGGroups[candidate].label);
+                ffSGTransition(panel, FFSG_SELECTION_STATE, 0, 0, 0, 0, candidate);
             }
             return true;
         }
     }
-    return false;
+     
+    return ffSGEmptyGroup(ffSGActiveGroup) && panel == ffSGMenuPanel;
 }
 
 static void ffSGClick(uintptr_t panel, uintptr_t info)
 {
     FFSGClickFn original = (FFSGClickFn)__atomic_load_n(&ffSGHooks[FFSG_HOOK_CLICK].orig, __ATOMIC_ACQUIRE);
-    if (!pthread_main_np() || ffSGDepth[FFSG_HOOK_CLICK] || ffSGDepth[FFSG_HOOK_GOTO]) {
+    if (!pthread_main_np()) {
         original(panel, info);
+        return;
+    }
+    if (ffSGDepth[FFSG_HOOK_CLICK] || ffSGDepth[FFSG_HOOK_GOTO]) {
+        if (panel != ffSGMenuPanel || !ffSGEmptyGroup(ffSGActiveGroup)) original(panel, info);
         return;
     }
     @synchronized (FFScenarioGroupView.class) {
@@ -805,25 +1073,7 @@ static void ffSGLeaveMenu(void)
     }
 }
 
-static void ffSGSyncOpenPanel(uintptr_t panel)
-{
-    if (!panel || !ffSGLive()) return;
-    int32_t state = -1;
-    if (!ffSGHost->read(panel + FFSG_PANEL_STATE_OFFSET, &state, 4)) {
-        ffSGSetPanel(0);
-        return;
-    }
-    if (state != FFSG_SELECTION_STATE) {
-        ffSGSyncedOpenPanel = false;
-        return;
-    }
-    if ((ffSGPanelState == FFSG_SELECTION_STATE && ffSGBoundLeft && ffSGBoundRight) || ffSGSyncedOpenPanel)
-        return;
-    ffSGSyncedOpenPanel = true;
-    ffSGGoTo(panel, FFSG_SELECTION_STATE, 0, 0, 0, 0);
-}
-
-static void ffSGMenuTick(void)
+static void ffSGEnsureHooks(bool updateMenu)
 {
     if (!pthread_main_np()) return;
     @synchronized (FFScenarioGroupView.class) {
@@ -846,7 +1096,7 @@ static void ffSGMenuTick(void)
                     ffSGReport(@"CONFIGURED", @"SCENARIO_GROUPS_GUARD");
                     return;
                 }
-                if (!ffSGInstallHook(FFSG_HOOK_GOTO) || !ffSGInstallHook(FFSG_HOOK_CLICK)) {
+                if (!ffSGPrepareHooks() || !ffSGInstallHook(FFSG_HOOK_GOTO) || !ffSGInstallHook(FFSG_HOOK_CLICK)) {
                     if (ffSGRemoveBoth()) ffSGReport(@"BLOCKED", @"SCENARIO_GROUPS_INSTALL_FAILED");
                     return;
                 }
@@ -857,12 +1107,16 @@ static void ffSGMenuTick(void)
                 return;
             }
             if (installing) ffSGReport(@"LOADED", @"LIVE");
-            ffSGSyncOpenPanel(ffSGCurrentPanel());
+             
+
+            if (updateMenu) ffSGStepTitle(ffSGCurrentPanel(), NSProcessInfo.processInfo.systemUptime, false);
         } @finally {
             ffSGTicking = false;
         }
     }
 }
+
+static void ffSGMenuTick(void) { ffSGEnsureHooks(true); }
 
 static bool ffSGParseHexGuid(NSString *hex, uint8_t out[16])
 {
@@ -894,6 +1148,7 @@ static void ffSGResetManifest(void)
     ffSGGroupData = ffSGMapData = nil;
     ffSGGroupCount = 0;
     ffSGScenarioCount = 0;
+    ffSGHasEmpty = false;
 }
 
 static bool ffSGCopyUTF8(NSString *value, char *out, size_t capacity)
@@ -904,6 +1159,26 @@ static bool ffSGCopyUTF8(NSString *value, char *out, size_t capacity)
     const char *text = value.UTF8String;
     if (!text || strlen(text) != bytes) return false;  
     memcpy(out, text, bytes + 1);
+    return true;
+}
+
+static bool ffSGReadFrames(NSArray *frames, FFSGGroup *group)
+{
+    if (![frames isKindOfClass:NSArray.class] || !frames.count || frames.count > FFSG_MAX_FRAMES)
+        return false;
+    for (NSDictionary *item in frames) {
+        if (![item isKindOfClass:NSDictionary.class] || item.count != 2) return false;
+        FFSGTitleFrame *frame = &group->frames[group->frameCount];
+        NSString *text = item[@"text"];
+        NSNumber *duration = item[@"duration"];
+        if (!ffSGCopyUTF8(text, frame->text, sizeof(frame->text)) ||
+            [text rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound ||
+            ![duration isKindOfClass:NSNumber.class] ||
+            CFGetTypeID((__bridge CFTypeRef)duration) == CFBooleanGetTypeID()) return false;
+        frame->duration = duration.doubleValue;
+        if (!(frame->duration >= 0.06 && frame->duration <= 60.0)) return false;
+        group->frameCount++;
+    }
     return true;
 }
 
@@ -920,7 +1195,13 @@ static NSString *ffSGConfigureJSON(NSData *jsonBytes)
         return @"SCENARIO_GROUPS_SCHEMA";
     NSArray *groups = doc[@"groups"];
     if (![groups isKindOfClass:NSArray.class]) return @"SCENARIO_GROUPS_LIST";
-    if (groups.count <= 1) return nil;  
+    if (groups.count <= 1) {
+        if ([groups.firstObject isKindOfClass:NSDictionary.class] && groups.firstObject[@"titleFrames"])
+            return @"SCENARIO_GROUPS_FRAMES";
+        if ([groups.firstObject isKindOfClass:NSDictionary.class] && groups.firstObject[@"emptyText"])
+            return @"SCENARIO_GROUPS_EMPTY";
+        return nil;  
+    }
     if (groups.count > INT32_MAX) return @"SCENARIO_GROUPS_LIMIT";
     NSUInteger capacity = 0;
     for (NSDictionary *item in groups) {
@@ -933,8 +1214,9 @@ static NSString *ffSGConfigureJSON(NSData *jsonBytes)
     NSMutableData *mapData = [NSMutableData dataWithLength:capacity * sizeof(FFSGScenarioMap)];
     FFSGGroup *parsedGroups = groupData.mutableBytes;
     FFSGScenarioMap *parsedScenarios = mapData.mutableBytes;
-    if (!parsedGroups || !parsedScenarios) return @"SCENARIO_GROUPS_EMPTY";
+    if (!parsedGroups || (capacity && !parsedScenarios)) return @"SCENARIO_GROUPS_EMPTY";
     int scCount = 0;
+    bool hasEmpty = false;
 
     for (NSUInteger g = 0; g < groups.count; g++) {
         NSDictionary *item = groups[g];
@@ -948,8 +1230,18 @@ static NSString *ffSGConfigureJSON(NSData *jsonBytes)
             return @"SCENARIO_GROUPS_FIELDS";
         if (g == 0 && (![gid isEqualToString:@"main"] || scList.count != 0))
             return @"SCENARIO_GROUPS_MAIN";
-        if (g > 0 && scList.count == 0)
+        if (g > 0 && scList.count == 0) {
+            NSString *text = item[@"emptyText"];
+            if (!ffSGCopyUTF8(text, parsedGroups[g].emptyText, sizeof(parsedGroups[g].emptyText)) ||
+                [text rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound ||
+                ![text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length)
+                return @"SCENARIO_GROUPS_EMPTY";
+            hasEmpty = true;
+        } else if (item[@"emptyText"]) {
             return @"SCENARIO_GROUPS_EMPTY";
+        }
+        if (item[@"titleFrames"] && (scList.count != 1 || !ffSGReadFrames(item[@"titleFrames"], &parsedGroups[g])))
+            return @"SCENARIO_GROUPS_FRAMES";
 
         for (NSString *guidHex in scList) {
             if ((NSUInteger)scCount >= capacity) return @"SCENARIO_GROUPS_SCENARIO_LIMIT";
@@ -964,8 +1256,7 @@ static NSString *ffSGConfigureJSON(NSData *jsonBytes)
             scCount++;
         }
     }
-    if (scCount == 0) return nil;
-
+    ffSGHasEmpty = hasEmpty;
     ffSGGroupData = groupData;
     ffSGMapData = mapData;
     ffSGGroups = parsedGroups;
@@ -977,7 +1268,7 @@ static NSString *ffSGConfigureJSON(NSData *jsonBytes)
 
 @implementation FFScenarioGroupView
 - (BOOL)expanded { return NO; }
-- (void)dismiss {}
+- (void)dismiss { if (pthread_main_np()) ffSGFrameIndex = -1; }
 - (void)cityTick { ffSGLeaveMenu(); }
 - (NSString *)unavailableReason { return nil; }
 - (NSView *)hitTest:(NSPoint)point { (void)point; return nil; }
@@ -994,10 +1285,17 @@ static NSString *ffSGConfigureJSON(NSData *jsonBytes)
 @end
 
 #ifndef FF_SCENARIO_GROUP_STANDALONE_TEST
-static void FFScenarioGroupsLoad(NSView *parent, NSMutableArray *views)
+ 
+
+static bool ffSGSessionRead, ffSGSessionReady;
+
+static bool ffSGReadSession(void)
 {
+    if (!pthread_main_np()) return false;
+    if (ffSGSessionRead) return ffSGSessionReady;
+    ffSGSessionRead = true;
     const char *expectedSha = getenv("FF_SCENARIO_GROUPS");
-    if (!expectedSha || !expectedSha[0] || !pthread_main_np()) return;
+    if (!expectedSha || !expectedSha[0]) { ffSGReleaseReservation(); return false; }
 
     NSString *reason = nil;
     NSString *path = [@(FFDirectoryPath) stringByAppendingPathComponent:@"ScenarioGroups.json"];
@@ -1027,15 +1325,41 @@ static void FFScenarioGroupsLoad(NSView *parent, NSMutableArray *views)
     }
     if (!reason && ffSGHasExtraCampaignsConfigured()) {
         ffSGReport(@"CONFIGURED", @"SCENARIO_GROUPS_WAITING_FOR_MENU");
-        FFScenarioGroupView *view = [[FFScenarioGroupView alloc] initWithFrame:parent.bounds];
-        view.hidden = YES;
-        view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-        [parent addSubview:view];
-        [views addObject:view];
-        if (!FFServices.inCity()) ffSGMenuTick();
+        ffSGSessionReady = true;
     } else {
+        ffSGReleaseReservation();
         ffSGReport(reason ? @"BLOCKED" : @"INACTIVE", reason ?: @"SCENARIO_GROUPS_EMPTY");
     }
+    return ffSGSessionReady;
+}
+
+static void FFScenarioGroupsEarly(void)
+{
+    if (ffSGReadSession() && !ffSGLive() && !FFServices.inCity()) ffSGEnsureHooks(false);
+}
+
+static void FFScenarioGroupsAbort(void)
+{
+    if (!pthread_main_np()) return;
+    ffSGReleaseReservation();
+    ffSGSessionRead = true;
+    if (!ffSGSessionReady) return;
+    ffSGSessionReady = false;
+    ffSGResetManifest();
+    if (ffSGHooks[0].state == FFSG_IDLE && ffSGHooks[1].state == FFSG_IDLE)
+        ffSGReport(@"BLOCKED", @"SCENARIO_GROUPS_HOST_ABORTED");
+}
+
+static void FFScenarioGroupsLoad(NSView *parent, NSMutableArray *views)
+{
+    if (!ffSGReadSession()) return;
+    FFScenarioGroupView *view = [[FFScenarioGroupView alloc] initWithFrame:parent.bounds];
+    view.hidden = YES;
+    view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [parent addSubview:view];
+    [views addObject:view];
+    if (FFServices.inCity()) ffSGLeaveMenu();
+    else ffSGMenuTick();
 }
 #endif
 

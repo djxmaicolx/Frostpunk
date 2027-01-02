@@ -29,17 +29,19 @@ REQUIRED=('Index.sqlite','Catalog.json','BuildingCards.json','Maps.json','Campai
 def reader_id():
     scripts={str(p.relative_to(HERE)):digest(p.read_bytes()) for p in HERE.rglob('*')
              if p.suffix in ('.js','.py','.css','.html','.json','.vertices','.bc3','.tracks')
-             and p.relative_to(HERE).parts[0] not in ('dist','BlocksSDK','FrameworkPins.json','FrostHostBridge.py')
+             and p.relative_to(HERE).parts[0] not in ('dist','BlocksSDK','FrameworkPins.json','FrostHostBridge.py','Frostland')
+             and p.relative_to(HERE).as_posix() not in ('Build/layers.py','Build/framing.js','Build/Exploration.html',
+                                                       'Build/Exploration.css','Build/Exploration.js','Build/Relief.js')
              and p.parent.name not in ('Behaviors','Bank')
              and not p.name.startswith(('Behavior','Bank.'))
-             and p.name not in ('behavior_contract.py','custom_city.py','city_scene.py','editor_tool.py',
+             and p.name not in ('behavior_contract.py','custom_city.py','city_scene.py','editor_tool.py','campaign_export.py',
                                 'Systems.json','system_recipes.py','map_exchange.py','convert_mesh.py','export_map.py','frostsnow.py','prepare.py')}
     scripts['generate']=GENERATION_SHA
     scripts['Thumbnails']=digest((HERE.parent/'MacOS/Thumbnails').read_bytes())
     return identity(scripts)
 
 def portable_cache():
-    # Ready.json identifies the reader version in the shared library.
+    # Ready.json identifica la versión del lector dentro de la biblioteca común.
     base=HERE.parents[2]/'FrostEditor Cache'
     require(not base.is_symlink(),'«FrostEditor Cache» debe ser una carpeta junto a la aplicación.')
     return base/'Recursos'
@@ -168,68 +170,8 @@ def publish(work,target):
 # La selección de la caché puede cambiar sin afectar a los datos que produce generate.
 GENERATION_SHA=identity([inspect.getsource(generate),REQUIRED])
 
-def editor_catalog(root,expected):
-    """Provide an editor-only Library on a clean installation. Preserve any expanded catalog."""
-    index=root/'index.js'
-    prefix=b'window.CATALOG='
-    if index.is_symlink():return
-    try:
-        folder=root/'Editor'
-        ready=json.loads((folder/'Ready.json').read_bytes())
-        if ready['source']!=expected or ready['inventory']!=identity(ready['files']):return
-        previous=None
-        if index.exists():
-            if not index.is_file() or index.stat().st_size>128*1024**2:return
-            previous=index.read_bytes()
-            if not previous.startswith(prefix) or not previous.endswith(b';\n'):return
-            doc=json.loads(previous[len(prefix):-2])
-            if doc.get('scope')!='FrostEditor/1' or doc['schema']!=2:return
-            if doc.get('inventory')==ready['inventory'] and doc.get('reader')==expected['reader']:return
-        assets={a['id']:a for a in json.loads((folder/'Assets.json').read_bytes()) if a['parts']}
-        direct=set(json.loads((folder/'ExportableAssets.json').read_bytes()))
-        files=ready['files']
-        rows=[]
-        for name,stamp_data in sorted(files.items()):
-            path=Path(name)
-            if path.is_absolute() or '..' in name or ':' in name or '\\' in name:return
-            key=path.stem
-            pack=path.parts[0] if len(path.parts)>1 else 'Índices'
-            row=dict(id=key,pack=pack,name=name,bytes=stamp_data[0],origin='FrostEditor',
-                     title=key.replace('_',' '),type='Datos del editor',group=pack,
-                     tags=['Caché'],path='Recursos/Editor/'+name)
-            if pack=='Thumbnails' and key in assets:
-                asset=assets[key]
-                row.update(title=asset['name'],type='Modelos',group=asset['group'],preview=row['path'])
-                row['tags'].append('FrostMaps' if key in direct or 'mapRole' in asset else 'Sin exportación directa')
-                if asset.get('source'):row['info']=asset['source']
-                model='Models/'+key+'.json'
-                if model in files:row['editor']='Recursos/Editor/'+model
-            elif path.suffix.lower() in ('.png','.jpg','.jpeg','.webp'):
-                row['type']='Imágenes'
-            elif path.suffix in ('.image','.bc'):
-                row['type']='Materiales'
-            elif pack=='Terrain':
-                row['type']='Mapas'
-            elif pack in ('Trees','PanelArt','MenuRecipe','Interiors'):
-                row['type']='Interfaz'
-            rows.append(row)
-        rows.sort(key=lambda row:(row['title'].casefold(),row['id'],row['path']))
-        doc=dict(schema=2,scope='FrostEditor/1',source=identity(expected),reader=expected['reader'],
-                 inventory=ready['inventory'],packs={},items=rows)
-        data=prefix+json.dumps(doc,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode()+b';\n'
-        with tempfile.TemporaryDirectory(dir=root,prefix='.index-') as tmp:
-            stage=Path(tmp)/'index.js'
-            stage.write_bytes(data)
-            if previous is None:
-                os.link(stage,index)
-            elif not index.is_symlink() and index.read_bytes()==previous:
-                os.replace(stage,index)
-    except (OSError,ValueError,TypeError,KeyError,AttributeError,RecursionError):
-        print('Could not index the local editor library. Check the cache and reopen FrostEditor.',flush=True)
-
-
 def refresh_catalog(root,expected):
-    # Reuse metadata from the same installation after rebuilding the reader.
+    # Reutilizar los metadatos de la misma instalación tras reconstruir el lector.
     index=root/'index.js'
     if not index.is_file() or index.is_symlink() or index.stat().st_size>128*1024**2:
         return
@@ -238,10 +180,9 @@ def refresh_catalog(root,expected):
         raw=index.read_bytes()
         if not raw.startswith(prefix) or not raw.endswith(b';\n'):return
         doc=json.loads(raw[len(prefix):-2])
-        if doc.get('scope')=='FrostEditor/1':return
-        # Reader updates can add images to Models while preserving Steam
-        # files, languages, paths and artwork.
-        # Require the same installation, supplement and timestamps.
+        # Una revisión del lector puede añadir imágenes a Models sin cambiar
+        # los archivos de Steam, los idiomas, las rutas ni las ilustraciones.
+        # Exigir la misma instalación, incluido el suplemento y sus fechas.
         if doc['schema']!=2 or doc['source']!=identity(dict(expected,reader=doc['reader'])):return
         ready=json.loads((root/'Editor/Ready.json').read_bytes())
         if ready['source']!=expected or ready['inventory']==doc['inventory']:return
@@ -261,7 +202,7 @@ def refresh_catalog(root,expected):
             steam={r['id'] for r in doc['items'] if r['origin']=='Steam' and r['type']=='Modelos'}
             if models!=steam or not supported<=models:return
             for row in doc['items']:
-                # The index also duplicates labels for shared terrain pieces.
+                # El índice también replica etiquetas en las piezas de terreno compartidas.
                 model_row=row['origin']=='Steam' and row['type']=='Modelos'
                 model_file=row['origin']=='FrostEditor' and (row['pack']=='Thumbnails' or row['path'].endswith(('.mesh','.json')))
                 if row['id'] in models and (model_row or model_file):
@@ -279,8 +220,8 @@ def refresh_catalog(root,expected):
                 if ref.get('name'):item['info']=ref['name']
                 if ref.get('preview'):item['preview']=ref['preview']
                 doc['items'].append(item)
-            # Several files can share a mesh name and ID. Apply the same
-            # tie-breaking order as a fresh catalog build.
+            # Varios archivos de una malla comparten nombre e ID. Usar el mismo
+            # orden de desempate que el generador del catálogo desde cero.
             order={base+name:i for i,name in enumerate(files)}
             def sort_key(row):
                 rank=order.get(row['path'],-1 if row['origin'] in ('Steam','Histórico') else len(order))
@@ -323,7 +264,6 @@ def prepare(app,root,references=None,force=False):
             with owner.open('x') as out:out.write(identity_tag)
         require(not owner.is_symlink() and owner.read_text()==identity_tag,'Destino de caché no reconocido.')
         if not force and valid(target,expected):
-            if not (root/'index.js').exists():editor_catalog(root,expected)
             return target,True
         print('Preparando el índice de recursos de Frostpunk…',flush=True)
         ffmpeg=optional_tool('FROST_FFMPEG',['ffmpeg'])
@@ -340,7 +280,6 @@ def prepare(app,root,references=None,force=False):
             (work/'Ready.json').write_text(json.dumps(dict(source=expected,files=files,inventory=identity(files))))
             require(valid(work,expected),'Caché incompleta')
             publish(work,target)
-        editor_catalog(root,expected)
         refresh_catalog(root,expected)
         return target,False
 

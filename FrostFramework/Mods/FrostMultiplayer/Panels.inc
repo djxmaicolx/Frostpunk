@@ -39,8 +39,15 @@
         MPLabel([NSString stringWithFormat:@"Recibir %d · %@",s->offer.amount,materials[s->offer.kind]],
             NSMakeRect(20,264,285,32),14,0xffd18c,NO);
         [self button:Accept text:@"Aceptar" primary:YES]; [self button:Refuse text:@"Rechazar" primary:NO];
-    } else if(!local.readOnly && !s->outgoing.id) {
-        MPLabel(materials[selected],NSMakeRect(20,264,210,32),14,0xffd18c,NO);
+    } else if(s->accepted.id || s->outgoing.id) {
+        MPTrade active=s->accepted.id?s->accepted:s->outgoing;
+        MPLabel([NSString stringWithFormat:@"%@ · %d de %@",s->accepted.id?@"Recibir":@"Enviar",active.amount,materials[active.kind]],
+                NSMakeRect(20,264,295,32),14,0xffd18c,NO);
+        if(s->pendingCredit) [self button:ReturnStock text:@"Devolver resto" primary:NO];
+        else if(s->stage==MPProposed || s->stage==MPAuthorized) [self button:CancelOffer text:@"Cancelar oferta" primary:NO];
+    } else if(!local.readOnly) {
+        [self button:AskAid text:@"Pedir SOS" primary:NO];
+        if(CACurrentMediaTime()<s->aidUntil) [self button:UseAid text:@"Atender" primary:NO];
         [self button:Quantity text:[NSString stringWithFormat:@"%d  ↻",quantity] primary:NO];
         [self button:Pay text:@"Enviar recurso" primary:YES];
     } else MPLabel(local.readOnly?@"Solo lectura":@"Esperando respuesta…",NSMakeRect(20,264,456,32),13,0xffd18c,NO);
@@ -91,7 +98,7 @@
     MPBox(self.badge,online?0x9edce4:0x162935,8);
     MPLabel(@"MP",self.badge,13,online?0x10232d:0xc0eafa,YES);
     if(online) {
-        BOOL offer=local.session.offer.id!=0;
+        BOOL offer=local.session.offer.id || local.session.pendingCredit || local.session.refund || CACurrentMediaTime()<local.session.aidUntil;
         if(local.room.probe) [self drawProbe];
         else for(int tag=Trade;tag<=Chat;tag++) {
             NSRect r=[self side:tag];
@@ -105,7 +112,7 @@
         if(page==Disconnect) {
             NSRect r=[self side:Leave];
             MPBox(r,armed==Leave?0x3e555f:0x172b38,6);
-            MPLabel(local.session.outgoing.id?@"Enviando…":@"Desconectar",r,13,0xffd18c,YES);
+            MPLabel(local.session.outgoing.id || local.session.accepted.id?@"Ver comercio":@"Desconectar",r,13,0xffd18c,YES);
         }
         if(self.showsChat) [self drawChat];
     }
@@ -115,12 +122,12 @@
     [t translateXBy:self.panel.origin.x yBy:self.panel.origin.y]; [t scaleBy:self.zoom]; [t concat];
     MPBox(NSMakeRect(0,0,width,height),0x486573,12);
     MPBox(NSMakeRect(1,1,width-2,height-2),0x101e29,11);
-    NSString *title=page==Setup?@"MULTIJUGADOR   /   ALFA  0.2":
+    NSString *title=page==Setup?@"MULTIJUGADOR   /   ALFA  0.17.0":
         local.link.mode==MPP2P?@"COMERCIO   /   STEAM":@"COMERCIO   /   LAN";
     MPLabel(title,NSMakeRect(20,8,388,34),15,0xe6f4f9,NO);
     [self button:Close text:@"×" primary:NO];
     MPBox(NSMakeRect(20,48,456,1),0x354957,0);
     if(page==Setup) [self drawSetup]; else [self drawMarket];
-    MPLabel(status,NSMakeRect(20,303,456,33),13,0xffd18c,NO);
+    MPLabel(page==Market?self.marketStatus:status,NSMakeRect(20,303,456,33),13,0xffd18c,NO);
     [NSGraphicsContext restoreGraphicsState];
 }

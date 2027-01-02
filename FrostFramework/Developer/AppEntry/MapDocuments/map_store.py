@@ -9,10 +9,19 @@ EXAMPLE = 'Colonia de otoño - calles.frostdesign.json'
 FORMATS = ('.frostproject', '.frostdesign.json', '.frostmap.json', '.zip')
 
 
+def owned(path):
+    if api.platform_io:
+        # Windows carece de geteuid. Rechazar puntos de reanálisis, nombres
+        # reservados y componentes indirectos. read_verified comprueba el fichero.
+        return (path.resolve(strict=True) == path and
+                api.safe_path(path.parent, path.name) == path)
+    return path.lstat().st_uid == os.geteuid()
+
+
 def directory(framework):
     root = api.safe_path(framework, 'Maps')
     root.mkdir(mode=0o700, exist_ok=True)
-    api.require(root.is_dir() and root.stat().st_uid == os.geteuid(), 'EDITOR_DESTINATION')
+    api.require(root.is_dir() and owned(root), 'EDITOR_DESTINATION')
     return root
 
 
@@ -37,8 +46,8 @@ def destination(framework, run, key, revision):
                 and type(revision) is int and revision >= 0, 'EDITOR_DESTINATION')
     folder = api.safe_path(root, run)
     folder.mkdir(mode=0o700, exist_ok=True)
-    api.require(folder.stat().st_uid == os.geteuid(), 'EDITOR_DESTINATION')
-    return folder / f'{key}-{revision}.frostproject'
+    api.require(folder.is_dir() and owned(folder), 'EDITOR_DESTINATION')
+    return api.safe_path(folder, f'{key}-{revision}.frostproject')
 
 
 def import_previous(framework, root, sample):
@@ -54,7 +63,7 @@ def import_previous(framework, root, sample):
     from story import SCENES
 
     maps = directory(framework)
-    profile = api.read_json(framework/'Developer/AppEntry/MapProfile.json')
+    profile = api.read_json(Path(api.__file__).with_name('MapProfile.json'))
     assets = live_catalog(profile, Project.new(SCENES[0], profile))
     reader = Designs(profile, maps, assets)
     candidates = []
@@ -87,11 +96,12 @@ def import_previous(framework, root, sample):
         with tempfile.TemporaryDirectory(dir=parent) as work:
             stage = Path(work)/target.name
             with stage.open('xb') as stream:
-                os.fchmod(stream.fileno(), 0o600)
+                if not api.platform_io:
+                    os.fchmod(stream.fileno(), 0o600)
                 stream.write(raw)
             os.utime(stage, ns=(modified, modified))
             os.link(stage, target)
-        api.require(api.read_verified(target, 0o600, LIMIT)[1]['sha256'] == digest,
+        api.require(api.read_verified(target, None if api.platform_io else 0o600, LIMIT)[1]['sha256'] == digest,
                     'EDITOR_IMPORT_VERIFY')
         copied.append(target)
     api.safe_path(maps, 'Modelos').mkdir(mode=0o700, exist_ok=True)

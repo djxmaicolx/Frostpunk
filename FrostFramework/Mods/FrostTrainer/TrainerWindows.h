@@ -135,7 +135,9 @@ static bool rates(bool gather,int64_t now,Rates *r) {
             uintptr_t pair[2]; Array active;
             if (!ffWinRead(places.data+i*16,pair,16) || !pair[0] || !ffWinType(pair[1],base+0x2051f00) ||
                 !arrayAt(pair[1]+0xe8,4096,&active) || active.count>1024-r->count) return false;
-            for (int j=0;j<active.count;j++) r->values[r->count++]=active.data+j*0x90+0x10;
+            /* Steam build 20303936 keeps the accumulator at row + 8.
+               The hourly calculation reads its factor at row + 0x48. */
+            for (int j=0;j<active.count;j++) r->values[r->count++]=active.data+j*0x90+0x08;
         }
     }
     for (int i=0;i<r->count;i++) {

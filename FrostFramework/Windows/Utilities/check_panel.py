@@ -8,7 +8,7 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from build import FRAMEWORK, compile_panel, digest
+from legacy_checks import FRAMEWORK, compile_panel, digest
 
 
 def check(package, work, runner):

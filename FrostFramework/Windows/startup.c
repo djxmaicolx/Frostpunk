@@ -9,6 +9,7 @@
 
 static wchar_t directory[MAX_PATH];
 static FFWindowsHostV1 hosts[16];
+static volatile LONG active_hosts[16];
 
 static void native_log(const char *text) {
     wchar_t file[MAX_PATH];
@@ -35,7 +36,12 @@ static BOOL load_mods(const wchar_t *home, DWORD count) {
         if (!mod) return FALSE;
         FFWindowsCreateV1 create=(FFWindowsCreateV1)GetProcAddress(mod,"FrostCreateModV1");
         hosts[i]=(FFWindowsHostV1){1,sizeof(FFWindowsHostV1),GetCurrentProcessId(),i,directory,native_log};
-        if (!create || !create(&hosts[i])) return FALSE;
+        if (!create) return FALSE;
+        InterlockedExchange(&active_hosts[i], 1);
+        if (!create(&hosts[i])) {
+            InterlockedExchange(&active_hosts[i], 0);
+            return FALSE;
+        }
         native_log("NATIVE OK");
     }
     return TRUE;
@@ -50,7 +56,7 @@ static PyObject *runtime;
     X(PyPreConfig_InitIsolatedConfig) X(Py_PreInitialize) X(Py_IsInitialized) \
     X(PyConfig_InitIsolatedConfig) X(PyConfig_SetString) X(PyWideStringList_Append) \
     X(Py_InitializeFromConfig) X(PyConfig_Clear) X(PyStatus_Exception) \
-    X(PyImport_ImportModule) X(PyObject_CallMethod) X(PyLong_AsLong) \
+    X(PyImport_ImportModule) X(PyObject_CallMethod) X(PyLong_AsLong) X(PyArg_ParseTuple) \
     X(PyErr_GetRaisedException) X(PyObject_Repr) X(PyUnicode_AsUTF8) \
     X(Py_DecRef) X(PyErr_Clear) X(PyEval_SaveThread) X(PyGILState_Ensure) X(PyGILState_Release)
 #define DECLARE(name) __typeof__(&name) name;
@@ -126,6 +132,7 @@ static BOOL initialize_python(void) {
 // Conservar el ASI y el intérprete hasta que Windows desmonte el proceso.
 static void __cdecl finish_session(void) {
     if (!runtime) return;
+    for (DWORD i=0; i<16; i++) InterlockedExchange(&active_hosts[i], 0);
     PyGILState_STATE state = py.PyGILState_Ensure();
     PyObject *result = py.PyObject_CallMethod(runtime, "on_exit", NULL);
     if (result) py.Py_DecRef(result);
@@ -143,6 +150,45 @@ __declspec(dllexport) BOOL FrostOpenPanelV1(DWORD slot) {
     else python_error("PANEL ERROR");
     py.PyGILState_Release(state);
     return result != NULL;
+}
+
+// Solo un host ya entregado a una DLL de la sesión puede usar el puente.
+// La identidad del emisor evita mezclar respuestas de dos mods cooperantes.
+// Los mods nativos son código de confianza en el mismo espacio de direcciones.
+__declspec(dllexport) BOOL FrostBridgeV1(const FFWindowsHostV1 *host, DWORD operation,
+                                        const char *session, const char *request,
+                                        const char *code, FFWindowsBridgeReplyV1 *reply) {
+    DWORD slot=0;
+    while (slot<16 && host!=&hosts[slot]) slot++;
+    if (!runtime || slot==16 || !InterlockedCompareExchange(&active_hosts[slot], 1, 1) ||
+        !reply || reply->size!=sizeof(*reply) ||
+        operation<FF_BRIDGE_STATUS || operation>FF_BRIDGE_STOP ||
+        (session && strnlen(session,37)>36) || (request && strnlen(request,37)>36) ||
+        (code && strnlen(code,65537)>65536)) return FALSE;
+    PyGILState_STATE state=py.PyGILState_Ensure();
+    PyObject *bridge=py.PyImport_ImportModule("bridge_windows");
+    PyObject *result=bridge ? py.PyObject_CallMethod(bridge, "dispatch", "kksss", slot, operation,
+                                 session ? session : "", request ? request : "", code ? code : "") : NULL;
+    const char *status, *sid, *rid, *output, *error;
+    BOOL ok=result && py.PyArg_ParseTuple(result, "sssss", &status, &sid, &rid, &output, &error) &&
+            strlen(status)<sizeof(reply->status) && strlen(sid)<sizeof(reply->session) &&
+            strlen(rid)<sizeof(reply->request) && strlen(output)<sizeof(reply->output) &&
+            strlen(error)<sizeof(reply->error);
+    if (ok) {
+        memcpy(reply->status, status, strlen(status)+1);
+        memcpy(reply->session, sid, strlen(sid)+1);
+        memcpy(reply->request, rid, strlen(rid)+1);
+        memcpy(reply->output, output, strlen(output)+1);
+        memcpy(reply->error, error, strlen(error)+1);
+    } else {
+        // Evitar volcar el código y la salida privada de una orden en el registro.
+        py.PyErr_Clear();
+        native_log("BRIDGE API FAILED");
+    }
+    if (result) py.Py_DecRef(result);
+    if (bridge) py.Py_DecRef(bridge);
+    py.PyGILState_Release(state);
+    return ok;
 }
 
 static BOOL register_exit(void) {

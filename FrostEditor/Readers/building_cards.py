@@ -183,8 +183,9 @@ def add_statue(db,folder,codec,idx,report,catalog,lang,refs,paths):
     manifest=root/'update.json'
     if not manifest.is_file() or manifest.stat().st_size>8*1024*1024: return {}
     raw=manifest.read_bytes()
-    if frost.digest(raw)!='d94980a97191c3abc355a12d1c3d8853cc980fb347cf8a0ba2cae4873f92e9ab': return {}
-    profile={r['key']:r for r in json.loads(raw)['resources']}
+    import supplement
+    if not supplement.compatible(raw): return {}
+    profile={r['key']:r for r in json.loads(raw)['resources'] if r['family']!='videos'}
     def member(key):
         row=profile[key]
         path=root/(row['family']+'-'+key+'.bin')

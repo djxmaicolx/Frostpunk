@@ -34,19 +34,32 @@ func editorTool(_ folder: URL, _ args: [String]) throws -> String {
 
 enum CookAction: String { case check, zip, scene, play, restore }
 extension ModWorkspace {
+  var packagedInstances: [Placed] {
+    extras.instances.filter { $0.enabled && $0.previewType == nil }
+  }
+  func localDecoration(_ item: Placed, _ engine: Engine) -> Bool {
+    item.role == nil && !engine.exportableAssets.contains(item.asset)
+  }
   func excluded(_ engine: Engine) -> [String] {
-    if extras.customGround != nil { return extras.previews }
-    let trials=(map.layout.objects+extras.instances).filter{$0.previewType != nil}
-    let local = map.layout.objects.filter { $0.enabled && $0.role == nil && !engine.exportableAssets.contains($0.asset) }
+    let objects=map.layout.objects + extras.instances
+    let disabled=objects.filter { !$0.enabled }.count
+    var omitted = extras.previews
+    if extras.campaign != nil && extras.land != nil, let index=omitted.firstIndex(of:"Tierrahelada") {
+      omitted[index] = authorText("Edición directa de Tierrahelada","Direct Frostland edits")
+    }
+    if disabled > 0 { omitted.append(authorText("Objetos desactivados","Disabled objects")+" × \(disabled)") }
+    if extras.customGround != nil { return omitted }
+    let trials=objects.filter{$0.enabled && $0.previewType != nil}
+    let local = map.layout.objects.filter { $0.enabled && $0.previewType == nil && localDecoration($0,engine) }
     let groups = Dictionary(grouping: local, by: \.asset)
-    return extras.previews + trials.map{$0.name+" · simulación"} + groups.keys.sorted().map { key in
+    return omitted + trials.map{$0.name+" · "+authorText("simulación","simulation")} + groups.keys.sorted().map { key in
       let count = groups[key]!.count
       let title = engine.assets[key]?.name ?? key
       return count == 1 ? title : "\(title) × \(count)"
     }
   }
   func staticTextures(_ folder: URL) throws -> [String: Data] {
-    let ids = Set(extras.instances.filter(\.enabled).map(\.asset)).union(extras.typeAssets)
+    let ids = Set(packagedInstances.map(\.asset)).union(extras.typeAssets)
     var result = [String: Data]()
     for id in ids.sorted() {
       guard let asset = extras.assets.first(where: { $0.id == id && !$0.png }),
@@ -226,7 +239,7 @@ extension ModWorkspace {
     }
     var scene = map.withStreetMode(city,mode)
     if var d = scene.design {
-      d.objects.removeAll { !$0.enabled || ($0.role == nil && !engine.exportableAssets.contains($0.asset)) }
+      d.objects.removeAll { !$0.enabled || localDecoration($0,engine) }
       if let o = d.objects.first(where: { $0.role == nil && $0.amount != 1 }) {
         throw Problem("\(o.name) · FrostMaps requiere una cantidad de 1 por objeto. Ajusta la cantidad o desactívalo en el mapa.")
       }
@@ -237,7 +250,7 @@ extension ModWorkspace {
       _ = try engine.loadMap(bytes)
       files["Maps/" + active + scene.suffix] = bytes
     }
-    let imported = extras.instances.filter(\.enabled)
+    let imported = packagedInstances
     if !extras.definitions.isEmpty {
       guard imported.isEmpty, extras.independent != true else {
         throw Problem("Exporta los tipos nuevos sin instancias importadas activas ni mapas independientes. Elige la malla desde la ficha del tipo.")
@@ -279,11 +292,19 @@ extension ModWorkspace {
       files["Maps/" + active + scene.suffix] = try encode(scene)
       }
     }
+    if let draft=extras.campaign {
+      var package = try draft.bundle(self,engine,files)
+      if let png=draft.coverPNG {
+        try CampaignCover.validate(png)
+        package["Expansion/cover.png"]=png
+      }
+      if let card=draft.expansionCard, !card.isEmpty { package["Expansion/card.json"]=try encode(card) }
+      return package
+    }
     if files.isEmpty, project.mods[active]?.changes.isEmpty == true, !excluded(engine).isEmpty {
       throw Problem("Solo hay cambios locales en \(active) · " + excluded(engine).joined(separator: ", ")
         + ". Guarda el proyecto y añade un cambio compatible para probarlo o exportarlo.")
     }
-    if let draft=extras.campaign { return try draft.bundle(self,engine,files) }
     let bundles = try engine.bundleFiles(project, primary: active, title: extras.name,
                                          author: extras.author, additions: files, programs: extras.blockPrograms ?? [:])
     return Dictionary(uniqueKeysWithValues: bundles.map { ("Mods/" + $0.key, $0.value) })
@@ -346,7 +367,7 @@ extension Studio {
     if action != .restore && snapshot.extras.customGround != nil {
       do { try finishCook(action,snapshot,nil) }
       catch { failedCook(error.localizedDescription) }
-    } else if action != .restore && (snapshot.extras.includesTerrain || !snapshot.extras.typeAssets.isEmpty || snapshot.extras.instances.contains(where: { $0.enabled })) {
+    } else if action != .restore && (snapshot.extras.includesTerrain || !snapshot.extras.typeAssets.isEmpty || !snapshot.packagedInstances.isEmpty) {
       busy = true
       report = snapshot.extras.includesTerrain ? "Calculando los cambios del terreno…" : "Generando mapas PBR, albedos y niveles de detalle…"
       DispatchQueue.global(qos: .userInitiated).async {
@@ -373,10 +394,13 @@ extension Studio {
 
   private func finishCook(_ action: CookAction, _ snapshot: ModWorkspace, _ textures: [String: Data]?, _ patch: Data? = nil) throws {
       let folder = engine.folder
+      if action != .restore && snapshot.extras.customGround != nil {
+        try snapshot.extras.campaign?.checkScope(snapshot,engine)
+      }
       let cityPlan = action != .restore && snapshot.extras.customGround != nil ? try CityPlan(snapshot,engine) : nil
       let files = action == .restore || cityPlan != nil ? [:] : try snapshot.cookFiles(engine, textures: textures, terrain: patch)
       let local = action == .restore ? [] : snapshot.excluded(engine)
-      let omitted = local.isEmpty ? "" : "\nSolo en el proyecto · " + local.joined(separator: ", ")
+      let omitted = local.isEmpty ? "" : "\n"+authorText("Solo en el proyecto","Project only")+" · " + local.map{tr($0)}.joined(separator: ", ")
       let target = engine.maps.first { $0.id == snapshot.map.scene }
       let warning = (cityPlan != nil ? "" : snapshot.extras.independent == true ? Valley.warning : snapshot.extras.includesTerrain ? "\n" + (target?.terrainScope ?? "") : "")
         + (action == .restore || snapshot.extras.definitions.isEmpty ? "" : "\nTipos experimentales · Frost162 en Mac · \(snapshot.extras.requiresDevelopmentProfile ? "perfil dev1, solo para validar y exportar. No instalar en el juego." : "FrostFramework 0.6 en Mac. Para Windows consulta el resultado de la exportación.")")
@@ -394,22 +418,34 @@ extension Studio {
         else { return }
       }
       var output: URL?
-      let native = action == .zip && snapshot.extras.campaign?.site == true
+      let delivery = ReleaseTarget(snapshot.extras)
+      let native = action == .zip && delivery == .siteFolder
       if native {
         let picker = NSOpenPanel()
         picker.canChooseFiles=false; picker.canChooseDirectories=true
-        picker.canCreateDirectories=true; picker.prompt="Crear copia"
-        picker.message="Elige la carpeta donde crear una copia de Site113. Conserva el ID de la beta. No instales ambas a la vez."
+        picker.canCreateDirectories=true; picker.prompt=authorText("Crear copia","Create copy")
+        picker.message=authorText("Elige la carpeta donde crear una copia de Site113. Conserva el ID de la beta. No instales ambas a la vez.",
+                                  "Choose a folder for the Site113 copy. It keeps the beta ID. Install only one version at a time.") + omitted
         guard picker.runModal() == .OK, let url=picker.url else { return }
         output = try SiteKit.destination(url)
       } else if action == .zip || action == .scene {
-        if (!omitted.isEmpty || !warning.isEmpty) && !dialog("Revisar el contenido del ZIP", warning + omitted, "Continuar") {
+        var details = warning + omitted
+        if action == .scene && snapshot.extras.behaviors != nil {
+          details += "\n"+authorText("La escena suelta omite la lógica. Exporta el ZIP para incluirla.",
+                                    "A standalone scene omits logic. Export the ZIP to include it.")
+        }
+        if usesLocalMotion { details += "\n"+authorText("MacCity/dev1 · Solo para pruebas en el editor. No lo instales en el juego.",
+                                                     "MacCity/dev1 · For editor tests only. Do not install in the game.") }
+        let title=action == .scene ? authorText("Revisar la escena","Review scene") : tr("Revisar el contenido del ZIP")
+        if !details.isEmpty && !dialog(title, details, "Continuar") {
           return
         }
         let save = NSSavePanel()
         save.allowedContentTypes = action == .scene ? [UTType(filenameExtension:"frostscene") ?? .data] : [.zip]
+        if let message=delivery.guidance {save.message=message}
         save.nameFieldStringValue = snapshot.active + "-" + (snapshot.project.mods[snapshot.active]?.version ?? "1.0.0") + (action == .scene ? ".frostscene" : ".zip")
         guard save.runModal() == .OK, let url = save.url else { return }
+        try ReleaseReview.checkDestination(url,development:developmentNotice != nil)
         output = url
       }
       let dest = output
