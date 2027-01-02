@@ -4,11 +4,15 @@ FrostEditor is a standalone editor for the original Frostpunk. Build a mod in a 
 
 [Download the Apple silicon app](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.40.0-macOS.zip) · [Verify the ZIP](../downloads/SHA256SUMS) · [Install FrostFramework](../docs/install.md) · [Screenshot gallery](../docs/gallery.md) · [Research and tests](../docs/research/)
 
-New releases are on hold while I finish a campaign and its step-by-step authoring guide. The current Mac and Windows downloads remain available.
+## Campaign guide preview
+
+[English PDF](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/docs/campaigns/FrostEditor-Visual-Guide-EN.pdf) · [PDF en español](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/docs/campaigns/FrostEditor-Guia-visual.pdf) · [Version requirements](../docs/campaigns/)
+
+The 12-page guides show **Mac build 99**. Start on page 2 to write a branching decision or on page 9 to adapt *The Last Autumn · What If*. The Mac ZIP above still contains **build 72**. Both builds display version 0.40.0. Follow the instructions below for build 72.
 
 ## First launch
 
-**Check compatibility first.** FrostEditor 0.40.0 can use the base game. If you have Frost162 installed, the editor expects 1.0.0. For validation and export, see the [matching Mac framework and update](../docs/install.md#frosteditor-on-macos).
+**Check compatibility first.** Build 72 can use the base game. If you have Frost162 installed, the editor expects 1.0.0. For validation and export, see the [matching Mac framework and update](../docs/install.md#frosteditor-on-macos).
 
 1. Use an Apple silicon Mac with macOS 14 or later and Steam Frostpunk 1.6.1 installed. Install Apple Command Line Tools with Python 3.9 or later and FFmpeg. Keep at least 5 GiB free for preparation.
 2. Extract the application to a writable folder and keep the adjacent `FrostEditor Cache` folder with it. Back up existing projects before changing versions. The app has an ad hoc signature and is not notarized.

@@ -4,7 +4,11 @@ Create a city, change a recipe or write a campaign for the original **Frostpunk*
 
 [Install or update](docs/install.md) · [Download packages](#source-and-downloads) · [Make a first mod](#make-your-own-mod) · [Screenshots](docs/gallery.md) · [Read the test results](docs/research/)
 
-**FrostEditor release update.** New editor releases are on hold while I finish a campaign and a step-by-step guide to building it in FrostEditor. You can still [download the current editors](#source-and-downloads). FrostFramework and mod updates continue.
+**FrostEditor campaign guide · build 99 preview**
+
+[English PDF](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/docs/campaigns/FrostEditor-Visual-Guide-EN.pdf) · [PDF en español](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/docs/campaigns/FrostEditor-Guia-visual.pdf) · [Chapters and compatibility](docs/campaigns/)
+
+Follow a two-day story with two possible endings, then adapt *The Last Autumn · What If* starting on page 9. The guides preview the new Mac workflow. The [current downloads](#source-and-downloads) are Mac build 72 and the Windows 0.39.0 data editor.
 
 [![Winterhome at dusk in FrostEditor with lit streets around the Generator](docs/images/editor/winterhome.jpg)](docs/gallery.md#city-views)
 
@@ -43,7 +47,7 @@ Choose a ZIP for your platform. Source folders are for development. Back up save
 | Frostland | [Atlas and Python tools](Frostland/) | [Python kit ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/Frostland-Atlas.zip) | — |
 | FrostFramework | [Core and macOS host](FrostFramework/) · [Windows host](FrostFramework/Windows/) | [0.6 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-macOS.zip) | [0.6 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostFramework-0.6-Windows.zip) |
 | Frost162 · Unofficial 1.6.2 update | [Install guide and 1.0.0 generator](FrostFramework/Updates/Frost162/) | [1.0.1 · Nexus Mods → Update files](https://www.nexusmods.com/frostpunk/mods/18?tab=files) | — |
-| FrostEditor | [macOS editor](FrostEditor/) · [Windows editor](FrostEditor/Windows/) | [0.40.0 arm64 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.40.0-macOS.zip) | [0.39.0 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-Windows.zip) |
+| FrostEditor | [macOS editor](FrostEditor/) · [Windows editor](FrostEditor/Windows/) | [0.40.0 build 72 arm64 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.40.0-macOS.zip) | [0.39.0 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostEditor-0.39.0-Windows.zip) |
 | FrostMapEditor | [macOS requirements](docs/install.md#frostmapeditor-for-macos) · [Windows utility](FrostFramework/Windows/Utilities/Map/) | [0.4.0 installer · requires earlier Mac files](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.4.0-macOS-Installer.zip) | [Legacy 0.1.0 · incompatible](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMapEditor-0.1.0-Windows.zip) |
 | FrostTrainer | [Shared HUD and native modules](FrostFramework/Mods/FrostTrainer/) | [1.4.0 universal ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-1.4.0.zip) | [Same 1.4.0 ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostTrainer-1.4.0.zip) |
 | FrostMultiplayer | [macOS mod](FrostFramework/Mods/FrostMultiplayer/) · [test setup](docs/multiplayer.md) | [0.16.1 alpha ZIP](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/main/downloads/FrostMultiplayer-0.16.1-alpha-macOS.zip) | — |

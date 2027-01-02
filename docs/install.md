@@ -36,7 +36,9 @@ Wait for **Updated and verified** or **Already up to date**. If interrupted, ret
 
 ### FrostEditor on macOS
 
-Some validation and export tools in FrostEditor 0.40.0 use the [earlier 0.6 package](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/0762fc3328242c9577a3b45aec22f54b97c7bb1e/downloads/FrostFramework-0.6-macOS.zip) (SHA-256 `8f2a6f3a84aa49ffa95e5cd25878be3d0032c06a6e48bdd1f6ca5d82813cbfd3`) for macOS. The editor can read the base game without Frost162. If the update is installed, this editor expects [Frost162 1.0.0](../FrostFramework/Updates/Frost162/#build-from-your-steam-installations) and rejects the 1.0.1 manifest.
+**The Mac download is 0.40.0 build 72.** The [campaign guides](campaigns/) preview build 99. The current ZIP does not include that build or the What If campaign. Use the requirements below for build 72.
+
+Some validation and export tools in build 72 use the [earlier 0.6 package](https://raw.githubusercontent.com/djxmaicolx/Frostpunk/0762fc3328242c9577a3b45aec22f54b97c7bb1e/downloads/FrostFramework-0.6-macOS.zip) (SHA-256 `8f2a6f3a84aa49ffa95e5cd25878be3d0032c06a6e48bdd1f6ca5d82813cbfd3`) for macOS. The editor can read the base game without Frost162. If the update is installed, this editor expects [Frost162 1.0.0](../FrostFramework/Updates/Frost162/#build-from-your-steam-installations) and rejects the 1.0.1 manifest.
 
 The FrostMapEditor 0.4.0 installer requires **both** the earlier framework and Frost162 1.0.0. Keep this setup separate from the current framework and Frost162 1.0.1 used for playing.
 
@@ -67,6 +69,8 @@ Compatible third-party data updates can load without a signature. A supplied sig
 **Updating Windows**. Close the game. If migrating from the previous edition, first move the old `FrostFramework/Runtime` and its five launchers (`Actualizar.cmd`, `Comprobar.cmd`, `Iniciar.cmd`, `Preparar.cmd`, `Retirar.cmd` in `FrostFramework`) outside the game. Extract the new ZIP beside the executable, merge folders and replace package files. Preserve `Mods`, `Maps`, `updates`, `Behaviors`, `Active` and logs.
 
 ### Windows FrostEditor and utilities
+
+FrostEditor 0.39.0 for Windows is a data editor. The campaign workflow in the [visual guides](campaigns/) is specific to macOS.
 
 Extract FrostEditor outside Steam, open `FrostEditor.exe`, and select the Steam copy of `Frostpunk.exe`. The app uses a local browser and includes its Python runtime. In the editor, save an editable project or export a mod ZIP for use in the game.
 
